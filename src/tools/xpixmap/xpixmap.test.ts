@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { checkText, example, formatPicture, parseColor, randomPicture } from './xpixmap';
+import { describe, expect, it, vi } from 'vitest';
+import { basicColors, checkText, example, formatPicture, parseColor, randomPicture } from './xpixmap';
 
 describe('XPixMap', () => {
   it('accepts a correct image with arbitrary unique symbols', () => {
@@ -23,6 +23,17 @@ describe('XPixMap', () => {
       expect(checkText(formatPicture(picture), picture)).toEqual([]);
     }
   });
+  it('uses the basic palette and occasionally one distinct special color', () => {
+    const random = vi.spyOn(Math, 'random');
+    try {
+      random.mockReturnValue(0.5);
+      expect(randomPicture().colors.every(color => basicColors.includes(color))).toBe(true);
+      random.mockReturnValue(0.1);
+      const colors = randomPicture().colors;
+      expect(colors.filter(color => !basicColors.includes(color))).toHaveLength(1);
+      expect(new Set(colors).size).toBe(4);
+    } finally { random.mockRestore(); }
+  });
   it('identifies pixels with incorrect colors', () => {
     const wrongPixels = new Set<string>();
     const source = formatPicture(example).replace('ddcabdd', 'adcabdd');
@@ -33,6 +44,9 @@ describe('XPixMap', () => {
     expect(parseColor('#aabbcc')).toBe('#AABBCC');
     expect(parseColor('Rot')).toBe('#FF0000');
     expect(parseColor('red')).toBe('#FF0000');
+    expect(parseColor('grün')).toBe('#00FF00');
+    expect(parseColor('cyan')).toBe('#00FFFF');
+    expect(parseColor('magenta')).toBe('#FF00FF');
     expect(parseColor('#fff')).toBeNull();
   });
 });

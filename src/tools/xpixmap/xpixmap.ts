@@ -5,13 +5,23 @@ export const example: Picture = {
   pixels: ['wwhsdww', 'whsssdw', 'hsdsdsd', 'hhdsddd', 'wwhsdww', 'wwhsdww', 'wwhsdww', 'wwhsdww', 'wwhsdww', 'wwhsdww', 'wwhhdww'].map(row => [...row].map(symbol => 'sdhw'.indexOf(symbol))),
 };
 
+export const basicColors = ['#000000', '#FFFFFF', '#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#00FFFF', '#FF00FF'];
+
 export function randomPicture(): Picture {
   const width = 4 + Math.floor(Math.random() * 5);
   const height = 4 + Math.floor(Math.random() * 5);
+  const availableColors = [...basicColors];
   const colors: string[] = [];
   while (colors.length < 4) {
-    const color = `#${Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0').toUpperCase()}`;
-    if (!colors.includes(color)) colors.push(color);
+    const index = Math.floor(Math.random() * availableColors.length);
+    colors.push(availableColors.splice(index, 1)[0]);
+  }
+  if (Math.random() < 0.25) {
+    let specialColor: string;
+    do {
+      specialColor = `#${Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0').toUpperCase()}`;
+    } while (basicColors.includes(specialColor));
+    colors[3] = specialColor;
   }
   const values = Array.from({ length: width * height }, (_, index) => index < 4 ? index : Math.floor(Math.random() * 4));
   for (let index = values.length - 1; index > 0; index--) {
@@ -63,7 +73,7 @@ export function checkText(text: string, picture: Picture, wrongPixels: Set<strin
   return errors;
 }
 
-const colorNames: Record<string, string> = { schwarz: '#000000', black: '#000000', weiß: '#FFFFFF', weiss: '#FFFFFF', white: '#FFFFFF', rot: '#FF0000', red: '#FF0000', grün: '#008000', gruen: '#008000', green: '#008000', blau: '#0000FF', blue: '#0000FF', gelb: '#FFFF00', yellow: '#FFFF00', grau: '#808080', gray: '#808080', grey: '#808080', orange: '#FFA500', lila: '#800080', purple: '#800080', pink: '#FFC0CB', braun: '#A52A2A', brown: '#A52A2A' };
+const colorNames: Record<string, string> = { schwarz: '#000000', black: '#000000', weiß: '#FFFFFF', weiss: '#FFFFFF', white: '#FFFFFF', rot: '#FF0000', red: '#FF0000', grün: '#00FF00', gruen: '#00FF00', green: '#00FF00', blau: '#0000FF', blue: '#0000FF', gelb: '#FFFF00', yellow: '#FFFF00', cyan: '#00FFFF', türkis: '#00FFFF', tuerkis: '#00FFFF', magenta: '#FF00FF', grau: '#808080', gray: '#808080', grey: '#808080', orange: '#FFA500', lila: '#800080', purple: '#800080', pink: '#FFC0CB', braun: '#A52A2A', brown: '#A52A2A' };
 export function parseColor(value: string): string | null {
   const trimmed = value.trim().toLowerCase();
   if (/^#[0-9a-f]{6}$/.test(trimmed)) return trimmed.toUpperCase();

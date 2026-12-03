@@ -3,7 +3,13 @@
 .xpix-layout section { min-width: 0; }
 .xpix-layout h2 { font-size: 20px; }
 .xpix-picture { display: grid; width: min(100%, 350px); border: 1px solid var(--border); }
-.xpix-picture span { aspect-ratio: 1; border: 1px solid #8886; }
+.xpix-picture > span, .xpix-picture > button { aspect-ratio: 1; min-width: 0; border: 1px solid #8886; }
+.xpix-special { position: relative; padding: 0; border-radius: 0; cursor: pointer; }
+.xpix-color-code { display: none; position: absolute; z-index: 3; left: 50%; bottom: 100%; transform: translateX(-50%); padding: 4px; background: #000; color: #fff; font: 14px monospace; white-space: nowrap; }
+.xpix-special:hover .xpix-color-code, .xpix-special:focus-visible .xpix-color-code, .xpix-special[aria-pressed="true"] .xpix-color-code { display: block; }
+.xpix-wheel { margin: 16px 0; }
+.xpix-wheel svg { display: block; width: min(200px, 100%); }
+.xpix-wheel figcaption { margin-top: 8px; }
 .xpix textarea, .xpix input { font: inherit; background: transparent; color: var(--ink); border: 1px solid var(--border); border-radius: 6px; padding: 10px; }
 .xpix textarea { display: block; width: 100%; min-height: 340px; margin-top: 8px; font-family: monospace; resize: vertical; }
 .xpix pre { overflow: auto; padding: 16px; border: 1px solid var(--border); border-radius: 8px; line-height: 1.5; }
@@ -17,4 +23,4 @@
 .xpix-feedback ul { margin-bottom: 0; }
 @media (max-width: 730px) { .xpix-layout { grid-template-columns: 1fr; } }
 
-.xpix-picture span.xpix-wrong, .xpix-canvas button.xpix-wrong { outline: 3px solid #e00000; outline-offset: -3px; position: relative; z-index: 1; }
+.xpix-picture .xpix-wrong, .xpix-canvas button.xpix-wrong { outline: 3px solid #e00000; outline-offset: -3px; position: relative; z-index: 1; }
