@@ -26,6 +26,21 @@ describe("deployment status", () => {
 
 describe("polling", () => {
   afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+  it("reports a queued run without requesting its jobs", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => new Response(JSON.stringify(
+      String(input).includes("api.github")
+        ? { workflow_runs: [{ ...run, status: "queued" }] }
+        : { versions: [stable] },
+    ), { status: 200 }));
+    const onDeployment = vi.fn();
+    const stop = startDeploymentPolling({ onDeployment, onVersions: vi.fn(), onVersionsError: vi.fn() });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onDeployment).toHaveBeenCalledWith({ status: "queued", url: undefined });
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/jobs"))).toBe(false);
+    stop();
+  });
   it("suspends while hidden and stops after cleanup", async () => {
     vi.useFakeTimers();
     let visibility = "visible";

@@ -69,7 +69,7 @@ export function startDeploymentPolling(callbacks: {
       let info: DeploymentInfo = { status: "idle" };
       if (run) {
         let jobs: Job[] = [];
-        if (run.status !== "completed" || run.conclusion !== "success") {
+        if (run.status === "in_progress" || (run.status === "completed" && run.conclusion !== "success")) {
           const result = await getJson(`${api}/runs/${run.id}/jobs?per_page=100`, signal) as { jobs?: Job[] };
           if (!Array.isArray(result.jobs)) throw new Error("Invalid jobs");
           jobs = result.jobs;
