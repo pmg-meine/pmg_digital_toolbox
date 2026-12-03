@@ -16,3 +16,5 @@
 .xpix-hint, .xpix-feedback { margin: 20px 0 0; padding: 16px; border: 1px solid var(--border); border-radius: 8px; }
 .xpix-feedback ul { margin-bottom: 0; }
 @media (max-width: 730px) { .xpix-layout { grid-template-columns: 1fr; } }
+
+.xpix-picture span.xpix-wrong, .xpix-canvas button.xpix-wrong { outline: 3px solid #e00000; outline-offset: -3px; position: relative; z-index: 1; }

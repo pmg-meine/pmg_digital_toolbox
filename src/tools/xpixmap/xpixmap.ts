@@ -6,8 +6,8 @@ export const example: Picture = {
 };
 
 export function randomPicture(): Picture {
-  const width = 6 + Math.floor(Math.random() * 7);
-  const height = 5 + Math.floor(Math.random() * (Math.min(10, width - 1) - 4));
+  const width = 4 + Math.floor(Math.random() * 5);
+  const height = 4 + Math.floor(Math.random() * 5);
   const colors: string[] = [];
   while (colors.length < 4) {
     const color = `#${Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0').toUpperCase()}`;
@@ -26,7 +26,7 @@ export function formatPicture(picture: Picture): string {
   return `Xmp-bild = {\n${lines.join(',\n')}\n};`;
 }
 
-export function checkText(text: string, picture: Picture): string[] {
+export function checkText(text: string, picture: Picture, wrongPixels: Set<string> = new Set()): string[] {
   const match = text.trim().match(/^Xmp-bild\s*=\s*\{\s*([\s\S]*?)\s*\};$/);
   if (!match) return ['Die Datei muss mit „Xmp-bild = {“ beginnen und mit „};“ enden.'];
   const parts = match[1].split(/,\s*/);
@@ -54,7 +54,10 @@ export function checkText(text: string, picture: Picture): string[] {
     for (let col = 0; col < Math.min(width, picture.width); col++) {
       const color = symbols.get(pixels[col]);
       if (!color) errors.push(`Zeile ${row + 1}, Spalte ${col + 1}: Symbol „${pixels[col]}“ ist nicht definiert.`);
-      else if (color !== picture.colors[picture.pixels[row][col]]) errors.push(`Zeile ${row + 1}, Spalte ${col + 1}: falsche Farbe.`);
+      else if (color !== picture.colors[picture.pixels[row][col]]) {
+        errors.push(`Zeile ${row + 1}, Spalte ${col + 1}: falsche Farbe.`);
+        wrongPixels.add(`${row}-${col}`);
+      }
     }
   }
   return errors;

@@ -11,16 +11,23 @@ describe('XPixMap', () => {
     expect(checkText(source.replace('ddcabdd', 'adсabdd'), example).length).toBeGreaterThan(0);
     expect(checkText(source.replace('#000000', '#00000'), example).join(' ')).toContain('Farbdefinition');
   });
-  it('generates wide images with four distinct colors and all colors present', () => {
+  it('generates images within the requested dimensions with four distinct colors and all colors present', () => {
     for (let i = 0; i < 100; i++) {
       const picture = randomPicture();
-      expect(picture.width).toBeGreaterThan(picture.height);
-      expect(picture.width).toBeLessThanOrEqual(12);
-      expect(picture.height).toBeGreaterThanOrEqual(5);
+      expect(picture.width).toBeGreaterThanOrEqual(4);
+      expect(picture.width).toBeLessThanOrEqual(8);
+      expect(picture.height).toBeGreaterThanOrEqual(4);
+      expect(picture.height).toBeLessThanOrEqual(8);
       expect(new Set(picture.colors).size).toBe(4);
       expect(new Set(picture.pixels.flat()).size).toBe(4);
       expect(checkText(formatPicture(picture), picture)).toEqual([]);
     }
+  });
+  it('identifies pixels with incorrect colors', () => {
+    const wrongPixels = new Set<string>();
+    const source = formatPicture(example).replace('ddcabdd', 'adcabdd');
+    expect(checkText(source, example, wrongPixels).join(' ')).toContain('Zeile 1, Spalte 1: falsche Farbe');
+    expect([...wrongPixels]).toEqual(['0-0']);
   });
   it('recognizes hex values and German and English color names', () => {
     expect(parseColor('#aabbcc')).toBe('#AABBCC');
