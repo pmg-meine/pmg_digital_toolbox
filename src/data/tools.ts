@@ -18,6 +18,19 @@ export type Tool = {
 // The catalog is the single source of truth: add an entry when adding a tool.
 export const tools: Tool[] = [
   {
+    slug: "xpixmap",
+    component: lazy(() => import("../tools/xpixmap/XPixMap")),
+    title: "XPixMap – Bildkontrolle",
+    subject: "Informatik",
+    description: "Pixelbilder als XPixMap kodieren und aus einer Datei rekonstruieren.",
+    grades: "Jg. 12–13",
+    tags: ["XPixMap", "Kodierung", "Bild", "Pixel", "Hexadezimal"],
+    learningGoal: "Den Aufbau von XPixMap-Dateien und die Kodierung von Bildern verstehen.",
+    exampleActivity: "Erstelle eine XPixMap-Datei für die Bildvorlage und überprüfe deine Kodierung.",
+    badge: "Interaktiv",
+    icon: "▦",
+  },
+  {
     slug: "lichtausbreitung",
     component: lazy(() => import("../tools/lichtausbreitung/LightPropagation")),
     title: "Lichtausbreitung",
