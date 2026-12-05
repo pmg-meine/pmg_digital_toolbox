@@ -315,7 +315,7 @@ export default function App() {
             <button className="developer-trigger" type="button" onClick={activateDeveloperMode}><strong>PMG Digital Toolbox</strong></button> · Interaktive Werkzeuge für den
             Unterricht
           </span>
-          {(channel === "preview" || developerMode) && <VersionSelector onDisable={() => {
+          {(channel === "preview" || developerMode) && <VersionSelector developerMode={developerMode} onDisable={() => {
             saveDeveloperMode(false);
             setDeveloperMode(false);
             setConfirmation(false);
