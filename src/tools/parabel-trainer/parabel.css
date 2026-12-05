@@ -16,3 +16,5 @@
 .parabel-trainer [aria-invalid="true"] { border: 2px solid #c5221f; }
 .parabel-trainer select { min-height: 44px; }
 .parabel-error { color: #c5221f; font-weight: bold; }
+.parabel-formula > span { font-size: 1.6rem; }
+.parabel-trainer .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
