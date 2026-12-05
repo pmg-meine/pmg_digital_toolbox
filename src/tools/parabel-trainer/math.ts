@@ -1,7 +1,7 @@
 export type Parabola = { a: number; h: number; k: number };
 export type Settings = {
   horizontal: boolean; vertical: boolean; reflected: boolean; scaled: boolean;
-  numbers: "integer" | "half" | "fraction"; properties: boolean; steps: boolean;
+  numbers: "integer" | "half" | "decimal" | "fraction"; properties: boolean; steps: boolean;
   selected: string[];
 };
 export const defaultSettings: Settings = {
@@ -24,8 +24,8 @@ export function matches(text: string, expected: number) {
 }
 export function generate(settings: Settings): Parabola {
   const pick = (items: number[]) => items[Math.floor(Math.random() * items.length)];
-  const shifts = settings.numbers === "integer" ? [-2, -1, 0, 1, 2] : settings.numbers === "half" ? [-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2] : [-1.5, -1.25, -0.75, 0, 0.75, 1.25, 1.5];
-  const scales = settings.numbers === "integer" ? [1, 2, 3] : settings.numbers === "half" ? [0.5, 1, 1.5, 2] : [0.25, 0.5, 0.75, 1, 1.5];
+  const shifts = settings.numbers === "integer" ? [-2, -1, 0, 1, 2] : settings.numbers === "half" ? [-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2] : settings.numbers === "decimal" ? [-1.8, -1.2, -0.6, 0, 0.6, 1.2, 1.8] : [-1.5, -1.25, -0.75, 0, 0.75, 1.25, 1.5];
+  const scales = settings.numbers === "integer" ? [1, 2, 3] : settings.numbers === "half" ? [0.5, 1, 1.5, 2] : settings.numbers === "decimal" ? [0.2, 0.6, 1, 1.2, 1.8] : [0.25, 0.5, 0.75, 1, 1.5];
   return { a: (settings.scaled ? pick(scales) : 1) * (settings.reflected ? pick([-1, 1]) : 1), h: settings.horizontal ? pick(shifts) : 0, k: settings.vertical ? pick(shifts) : 0 };
 }
 export function roots(p: Parabola): number[] {
@@ -34,4 +34,16 @@ export function roots(p: Parabola): number[] {
   if (square === 0) return [p.h];
   return [p.h - Math.sqrt(square), p.h + Math.sqrt(square)];
 }
-export function equation(p: Parabola) { return `f(x) = ${format(p.a)} · (x − (${format(p.h)}))² + (${format(p.k)})`; }
+export function formatFraction(n: number) {
+  for (const denominator of [1, 2, 4, 8, 16]) {
+    const numerator = Math.round(n * denominator);
+    if (Math.abs(n * denominator - numerator) < 0.00001) return denominator === 1 ? `${numerator}` : `${numerator}/${denominator}`;
+  }
+  return format(n);
+}
+export function equation(p: Parabola, name = "f", display = format) {
+  const coefficient = p.a === 1 ? "" : p.a === -1 ? "−" : `${display(p.a)} · `;
+  const base = p.h === 0 ? "x" : `(x ${p.h < 0 ? "+" : "−"} ${display(Math.abs(p.h))})`;
+  const offset = p.k === 0 ? "" : ` ${p.k < 0 ? "−" : "+"} ${display(Math.abs(p.k))}`;
+  return `${name}(x) = ${coefficient}${base}²${offset}`;
+}
