@@ -70,4 +70,43 @@ describe('XPixMap interaction', () => {
     expect(pixel.style.backgroundColor).toBe('rgb(0, 0, 255)');
   });
 
+  it('keeps FIFO palette order, allows rearranging and erases pixels', () => {
+    render(<XPixMap />);
+    fireEvent.click(screen.getByRole('button', { name: 'XPixMap malen' }));
+    fireEvent.change(screen.getByLabelText('Spalten'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Zeilen'), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Raster erstellen' }));
+    for (const name of ['Rot', 'Grün', 'Blau', 'Gelb', 'Rot', 'Cyan']) {
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${name} #`) }));
+    }
+    expect(screen.queryByRole('button', { name: 'Farbe #FF0000 wählen' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Farbe #00FFFF nach vorne verschieben' }));
+    const palette = screen.getByLabelText('Zuletzt gewählte Farben');
+    expect(Array.from(palette.querySelectorAll('.xpix-recent-color > button:first-child')).map(button => button.textContent))
+      .toEqual(['#00FF00', '#0000FF', '#00FFFF', '#FFFF00']);
+    fireEvent.change(screen.getByLabelText('Beschriftung für #00FFFF (optional)'), { target: { value: 'Himmel' } });
+    expect((screen.getByLabelText('Beschriftung für #00FFFF (optional)') as HTMLInputElement).value).toBe('Himmel');
+    const pixel = screen.getByRole('button', { name: /Zeile 1, Spalte 1/ });
+    fireEvent.click(pixel);
+    fireEvent.doubleClick(pixel);
+    expect(pixel.classList.contains('xpix-unpainted')).toBe(true);
+    fireEvent.click(pixel);
+    fireEvent.click(screen.getByRole('button', { name: 'Pixel löschen' }));
+    expect(pixel.classList.contains('xpix-unpainted')).toBe(true);
+  });
+
+  it('gives immediate dimension feedback and a useful hint', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    try {
+      render(<XPixMap />);
+      fireEvent.click(screen.getByRole('button', { name: 'XPixMap malen' }));
+      fireEvent.change(screen.getByLabelText('Spalten'), { target: { value: '1' } });
+      expect(screen.getByText(/Spalten: (Zu klein|Zu groß|richtig)/)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Hinweis' }));
+      expect(screen.getByText(/erste Zeile gibt Spalten/)).toBeTruthy();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
 });
