@@ -5,6 +5,16 @@ import XPixMap from './XPixMap';
 
 afterEach(cleanup);
 
+function createCorrectCanvas() {
+  const file = screen.getByText(/^Xmp-bild =/).textContent || '';
+  const dimensions = file.match(/"(\d+) (\d+) 4"/);
+  if (!dimensions) throw new Error('Missing picture dimensions');
+  fireEvent.change(screen.getByLabelText('Spalten'), { target: { value: dimensions[1] } });
+  fireEvent.change(screen.getByLabelText('Zeilen'), { target: { value: dimensions[2] } });
+  fireEvent.click(screen.getByRole('button', { name: 'Raster erstellen' }));
+}
+
+
 describe('XPixMap interaction', () => {
   it('keeps an editable template in the random picture task and restores it for a new task', () => {
     render(<XPixMap />);
@@ -37,9 +47,7 @@ describe('XPixMap interaction', () => {
   it('uses a contrasting frame for incorrect painted pixels', () => {
     render(<XPixMap />);
     fireEvent.click(screen.getByRole('button', { name: 'XPixMap malen' }));
-    fireEvent.change(screen.getByLabelText('Spalten'), { target: { value: '1' } });
-    fireEvent.change(screen.getByLabelText('Zeilen'), { target: { value: '1' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Raster erstellen' }));
+    createCorrectCanvas();
     const pixel = screen.getByRole('button', { name: /Zeile 1, Spalte 1/ });
     fireEvent.click(pixel);
     expect(pixel.style.outlineColor).toBe('rgb(255, 255, 255)');
@@ -51,9 +59,7 @@ describe('XPixMap interaction', () => {
   it('selects wheel colors, remembers distinct recent colors, and marks unpainted pixels', () => {
     render(<XPixMap />);
     fireEvent.click(screen.getByRole('button', { name: 'XPixMap malen' }));
-    fireEvent.change(screen.getByLabelText('Spalten'), { target: { value: '1' } });
-    fireEvent.change(screen.getByLabelText('Zeilen'), { target: { value: '1' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Raster erstellen' }));
+    createCorrectCanvas();
     const pixel = screen.getByRole('button', { name: /Zeile 1, Spalte 1/ });
     expect(pixel.classList.contains('xpix-unpainted')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Rot #FF0000 wählen' }));
@@ -73,14 +79,12 @@ describe('XPixMap interaction', () => {
   it('keeps FIFO palette order, allows rearranging and erases pixels', () => {
     render(<XPixMap />);
     fireEvent.click(screen.getByRole('button', { name: 'XPixMap malen' }));
-    fireEvent.change(screen.getByLabelText('Spalten'), { target: { value: '1' } });
-    fireEvent.change(screen.getByLabelText('Zeilen'), { target: { value: '1' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Raster erstellen' }));
+    createCorrectCanvas();
     for (const name of ['Rot', 'Grün', 'Blau', 'Gelb', 'Rot', 'Cyan']) {
       fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${name} #`) }));
     }
     expect(screen.queryByRole('button', { name: 'Farbe #FF0000 wählen' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Farbe #00FFFF nach vorne verschieben' }));
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Farbe #00FFFF verschieben' }), { key: 'ArrowLeft' });
     const palette = screen.getByLabelText('Zuletzt gewählte Farben');
     expect(Array.from(palette.querySelectorAll('.xpix-recent-color > button:first-child')).map(button => button.textContent))
       .toEqual(['#00FF00', '#0000FF', '#00FFFF', '#FFFF00']);
@@ -91,8 +95,46 @@ describe('XPixMap interaction', () => {
     fireEvent.doubleClick(pixel);
     expect(pixel.classList.contains('xpix-unpainted')).toBe(true);
     fireEvent.click(pixel);
-    fireEvent.click(screen.getByRole('button', { name: 'Pixel löschen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Alle Pixel löschen' }));
     expect(pixel.classList.contains('xpix-unpainted')).toBe(true);
+  });
+
+  it('shows the insertion position during a drag and moves the color there', () => {
+    render(<XPixMap />);
+    fireEvent.click(screen.getByRole('button', { name: 'XPixMap malen' }));
+    for (const name of ['Rot', 'Grün', 'Blau']) {
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${name} #`) }));
+    }
+    const handle = screen.getByRole('button', { name: 'Farbe #FF0000 verschieben' });
+    const target = screen.getByRole('button', { name: 'Farbe #0000FF wählen' }).closest('.xpix-recent-color') as HTMLElement;
+    handle.setPointerCapture = vi.fn();
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = vi.fn().mockReturnValue(target);
+    const originalPointerEvent = window.PointerEvent;
+    window.PointerEvent = MouseEvent as typeof PointerEvent;
+    try {
+      fireEvent.pointerDown(handle, { pointerId: 1 });
+      fireEvent.pointerMove(handle, { pointerId: 1, clientX: 100 });
+      expect(target.classList.contains('xpix-drop-after')).toBe(true);
+      fireEvent.pointerUp(handle, { pointerId: 1 });
+      const palette = screen.getByLabelText('Zuletzt gewählte Farben');
+      expect(Array.from(palette.querySelectorAll('.xpix-recent-color')).map(item => item.getAttribute('data-color')))
+        .toEqual(['#00FF00', '#0000FF', '#FF0000']);
+      expect(palette.querySelector('.xpix-drop-after')).toBeNull();
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+      window.PointerEvent = originalPointerEvent;
+    }
+  });
+
+  it('rejects incorrect dimensions and removes an existing grid', () => {
+    render(<XPixMap />);
+    fireEvent.click(screen.getByRole('button', { name: 'XPixMap malen' }));
+    createCorrectCanvas();
+    fireEvent.change(screen.getByLabelText('Spalten'), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Raster erstellen' }));
+    expect(screen.queryByRole('button', { name: /Zeile 1, Spalte 1/ })).toBeNull();
+    expect(screen.getByText(/Abmessungen stimmen nicht/)).toBeTruthy();
   });
 
   it('gives immediate dimension feedback and a useful hint', () => {
