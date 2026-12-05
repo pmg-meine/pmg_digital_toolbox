@@ -69,6 +69,7 @@ export default function XPixMap() {
   const [color, setColor] = useState('#000000');
   const [recentColors, setRecentColors] = useState<string[]>([]);
   const draggedColor = useRef<string | null>(null);
+  const [dropPosition, setDropPosition] = useState<{ color: string; side: 'before' | 'after' } | null>(null);
   const [colorLabels, setColorLabels] = useState<Record<string, string>>({});
 
   function selectColor(selectedColor: string) {
@@ -150,18 +151,33 @@ export default function XPixMap() {
     {tab < 2 ? <div className="xpix-layout"><section><h2>Bildvorlage</h2><PictureGrid key={tab === 1 ? picture.colors.join() : 'example'} picture={target} wrongPixels={wrongPixels} revealSpecialColors={tab === 1} />{tab === 1 && picture.colors.some(color => !basicColors.includes(color)) && <p className="sim-caption">Sonderfarbe: Pixel berühren, anklicken oder mit der Tastatur auswählen, um den Hex-Code zu sehen.</p>}{tab === 1 && picture.colors.some(color => ['#FFFF00', '#00FFFF', '#FF00FF'].includes(color)) && <AdditiveColorWheel />}{tab === 0 && <p className="sim-caption">(c) Auszug aus Kultusministerium Niedersachsen - 2011InformatikEAAufg2</p>}</section><section><h2>XPixMap schreiben</h2><label htmlFor="xpix-text">Dateiinhalt</label><textarea id="xpix-text" spellCheck={false} value={text[tab]} onChange={event => { const next = [...text]; next[tab] = event.target.value; setText(next); setFeedback([]); setWrongPixels(new Set()); }} /></section></div> : <div className="xpix-layout"><section><h2>XPixMap-Datei</h2><pre>{formatPicture(drawingPicture)}</pre><AdditiveColorWheel onSelect={selectColor} /></section><section><h2>Bild malen</h2><div className="xpix-fields"><label>Spalten <input type="number" min="1" max="12" value={width} onChange={event => setWidth(event.target.value)} /></label><label>Zeilen <input type="number" min="1" max="10" value={height} onChange={event => setHeight(event.target.value)} /></label><button className="secondary-button" onClick={createCanvas}>Raster erstellen</button></div><div role="status" aria-live="polite">
       {width && <p>{dimensionFeedback(width, drawingPicture.width, 'Spalten')}</p>}
       {height && <p>{dimensionFeedback(height, drawingPicture.height, 'Zeilen')}</p>}
-    </div><p>Zur Farbauswahl auf den Farbkreis{specialColor && ' oder die Sonderfarbe'} klicken.</p><div className="xpix-fields"><span className="xpix-swatch" style={{ backgroundColor: color }} aria-label={`Aktuelle Farbe ${color}`} /> <span>{color}</span>{specialColor && <button type="button" className="xpix-special-color" onClick={() => selectColor(specialColor)} aria-label={`Sonderfarbe ${specialColor} wählen`}><span className="xpix-recent-swatch" style={{ backgroundColor: specialColor }} />Sonderfarbe {specialColor}</button>}</div>{recentColors.length > 0 && <div className="xpix-recent-colors" aria-label="Zuletzt gewählte Farben">{recentColors.map((recentColor, index) => <div className="xpix-recent-color" data-color={recentColor} key={recentColor}>
+    </div><p>Zur Farbauswahl auf den Farbkreis{specialColor && ' oder die Sonderfarbe'} klicken.</p><div className="xpix-fields"><span className="xpix-swatch" style={{ backgroundColor: color }} aria-label={`Aktuelle Farbe ${color}`} /> <span>{color}</span>{specialColor && <button type="button" className="xpix-special-color" onClick={() => selectColor(specialColor)} aria-label={`Sonderfarbe ${specialColor} wählen`}><span className="xpix-recent-swatch" style={{ backgroundColor: specialColor }} />Sonderfarbe {specialColor}</button>}</div>{recentColors.length > 0 && <div className="xpix-recent-colors" aria-label="Zuletzt gewählte Farben">{recentColors.map((recentColor, index) => <div className={`xpix-recent-color${dropPosition?.color === recentColor ? ` xpix-drop-${dropPosition.side}` : ''}`} data-color={recentColor} key={recentColor}>
       <button type="button" onClick={() => selectColor(recentColor)} aria-label={`Farbe ${recentColor} wählen`}><span className="xpix-recent-swatch" style={{ backgroundColor: recentColor }} />{recentColor}</button>
-      <label>Beschriftung für {recentColor} (optional)<input value={colorLabels[recentColor] || ''} onChange={event => setColorLabels(previous => ({ ...previous, [recentColor]: event.target.value }))} /></label>
+      <label className="xpix-color-label"><span className="xpix-visually-hidden">Beschriftung für {recentColor} (optional)</span><input placeholder="Beschriftung" value={colorLabels[recentColor] || ''} onChange={event => setColorLabels(previous => ({ ...previous, [recentColor]: event.target.value }))} /></label>
       <button type="button" className="xpix-drag-color" aria-label={`Farbe ${recentColor} verschieben`} title="Ziehen oder mit den Pfeiltasten verschieben"
         onPointerDown={event => { draggedColor.current = recentColor; event.currentTarget.setPointerCapture(event.pointerId); }}
-        onPointerUp={event => {
+        onPointerMove={event => {
+          if (draggedColor.current !== recentColor) return;
           const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.xpix-recent-color');
-          const destination = recentColors.indexOf(target?.dataset.color || '');
-          if (draggedColor.current === recentColor && destination !== -1) moveColor(index, destination);
-          draggedColor.current = null;
+          if (!target?.dataset.color) {
+            setDropPosition(null);
+            return;
+          }
+          const bounds = target.getBoundingClientRect();
+          setDropPosition({ color: target.dataset.color, side: event.clientX < bounds.left + bounds.width / 2 ? 'before' : 'after' });
         }}
-        onPointerCancel={() => { draggedColor.current = null; }}
+        onPointerUp={() => {
+          if (draggedColor.current === recentColor && dropPosition) {
+            const targetIndex = recentColors.indexOf(dropPosition.color);
+            if (targetIndex !== -1) {
+              const insertionIndex = targetIndex + (dropPosition.side === 'after' ? 1 : 0);
+              moveColor(index, insertionIndex > index ? insertionIndex - 1 : insertionIndex);
+            }
+          }
+          draggedColor.current = null;
+          setDropPosition(null);
+        }}
+        onPointerCancel={() => { draggedColor.current = null; setDropPosition(null); }}
         onKeyDown={event => {
           if (event.key === 'ArrowLeft' || event.key === 'ArrowUp' || event.key === 'ArrowRight' || event.key === 'ArrowDown') {
             event.preventDefault();

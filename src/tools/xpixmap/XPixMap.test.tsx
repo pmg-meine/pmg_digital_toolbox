@@ -99,6 +99,34 @@ describe('XPixMap interaction', () => {
     expect(pixel.classList.contains('xpix-unpainted')).toBe(true);
   });
 
+  it('shows the insertion position during a drag and moves the color there', () => {
+    render(<XPixMap />);
+    fireEvent.click(screen.getByRole('button', { name: 'XPixMap malen' }));
+    for (const name of ['Rot', 'Grün', 'Blau']) {
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${name} #`) }));
+    }
+    const handle = screen.getByRole('button', { name: 'Farbe #FF0000 verschieben' });
+    const target = screen.getByRole('button', { name: 'Farbe #0000FF wählen' }).closest('.xpix-recent-color') as HTMLElement;
+    handle.setPointerCapture = vi.fn();
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = vi.fn().mockReturnValue(target);
+    const originalPointerEvent = window.PointerEvent;
+    window.PointerEvent = MouseEvent as typeof PointerEvent;
+    try {
+      fireEvent.pointerDown(handle, { pointerId: 1 });
+      fireEvent.pointerMove(handle, { pointerId: 1, clientX: 100 });
+      expect(target.classList.contains('xpix-drop-after')).toBe(true);
+      fireEvent.pointerUp(handle, { pointerId: 1 });
+      const palette = screen.getByLabelText('Zuletzt gewählte Farben');
+      expect(Array.from(palette.querySelectorAll('.xpix-recent-color')).map(item => item.getAttribute('data-color')))
+        .toEqual(['#00FF00', '#0000FF', '#FF0000']);
+      expect(palette.querySelector('.xpix-drop-after')).toBeNull();
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+      window.PointerEvent = originalPointerEvent;
+    }
+  });
+
   it('rejects incorrect dimensions and removes an existing grid', () => {
     render(<XPixMap />);
     fireEvent.click(screen.getByRole('button', { name: 'XPixMap malen' }));

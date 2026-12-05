@@ -48,3 +48,13 @@
 .xpix-recent-color > button:first-child { padding-right: 44px; }
 .xpix-drag-color { justify-content: center; cursor: grab; touch-action: none; }
 .xpix-drag-color:active { cursor: grabbing; }
+
+/* Keep the code and its optional label together while retaining touch-sized controls. */
+.xpix-recent-color { display: flex; align-items: center; gap: 4px; padding: 4px 44px 4px 4px; }
+.xpix-recent-color > button:first-child { padding-right: 8px; }
+.xpix-recent-color .xpix-color-label { display: block; }
+.xpix-recent-color .xpix-color-label input { width: 110px; min-height: 44px; }
+.xpix-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.xpix-drop-before::before, .xpix-drop-after::after { content: ''; position: absolute; top: 0; bottom: 0; width: 4px; background: var(--ink); border-radius: 2px; z-index: 1; pointer-events: none; }
+.xpix-drop-before::before { left: -6px; }
+.xpix-drop-after::after { right: -6px; }
