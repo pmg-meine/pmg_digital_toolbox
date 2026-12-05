@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { defaultSettings, equation, format, formatFraction, generate, matches, matchesRoot, parseNumber, propertyClues, propertyNames, roots, valueAt, type Parabola, type Settings } from "./math";
+import { defaultSettings, equation, format, generate, matches, matchesRoot, parseNumber, propertyClues, propertyNames, roots, valueAt, type Parabola, type Settings } from "./math";
 import "./parabel.css";
 
 type Representation = "Graph" | "Tabelle" | "Funktionsterm" | "Eigenschaft";
@@ -12,7 +12,7 @@ function readSettings(): Settings {
     if (!encoded) return defaultSettings;
     const data = JSON.parse(atob(encoded)) as Settings;
     if (!["integer", "half", "decimal", "fraction"].includes(data.numbers) || !Array.isArray(data.selected)) return defaultSettings;
-    return { ...defaultSettings, ...data, properties: false, steps: false, numbers: data.numbers === "decimal" ? "integer" : data.numbers, selected: data.selected.filter(name => propertyNames.includes(name)) };
+    return { ...defaultSettings, ...data, properties: false, steps: false, numbers: data.numbers === "fraction" ? "half" : data.numbers === "decimal" ? "integer" : data.numbers, selected: data.selected.filter(name => propertyNames.includes(name)) };
   } catch { return defaultSettings; }
 }
 
@@ -114,24 +114,16 @@ export default function ParabelTrainer() {
     setInvalid(errors); setFeedback(errors.length ? "Noch nicht richtig. Überprüfe die rot markierten Eingaben und nutze bei Bedarf den Hinweis." : "Richtig! Gut gemacht.");
   };
   const p = task?.parabola;
-  const display = settings.numbers === "fraction" ? formatFraction : format;
-  const field = (key: string, label: string, placeholder?: string) => {
-    if (["y", "roots", "stepLeft", "stepFinalLeft", "stepFinalRight"].includes(key)) {
-      return <Field key={key} label={label} value={answers[key] ?? ""} onChange={value => update(key, value)} invalid={invalid.includes(key)} placeholder={placeholder} />;
-    }
-    const [numerator = "", denominator = ""] = (answers[key] ?? "").split("/");
-    const setFraction = (top: string, bottom: string) => update(key, bottom ? `${top}/${bottom}` : top);
-    return <div className="parabel-field" key={key}><span>{label}</span><div className="parabel-fraction">
-      <label><span className="visually-hidden">{label}: Zähler</span><input value={numerator} onChange={event => setFraction(event.target.value, denominator)} aria-invalid={invalid.includes(key) || undefined} placeholder={placeholder} /></label>
-      <label><span className="visually-hidden">{label}: Nenner (leer für ganze Zahlen)</span><input value={denominator} onChange={event => setFraction(numerator, event.target.value)} aria-invalid={invalid.includes(key) || undefined} placeholder="1" /></label>
-    </div></div>;
-  };
+  const display = format;
+  const field = (key: string, label: string, placeholder?: string) => (
+    <Field key={key} label={label} value={answers[key] ?? ""} onChange={value => update(key, value)} invalid={invalid.includes(key)} placeholder={placeholder} />
+  );
   const direction = (key: string) => <label className="parabel-field"><span className="visually-hidden">Richtung des Graphen</span><select aria-invalid={invalid.includes(key) || undefined} value={answers[key] ?? ""} onChange={e => update(key, e.target.value)}><option value="">Bitte wählen</option><option>fallend</option><option>steigend</option></select></label>;
   return <div className="sim-content parabel-trainer" style={colorToken ? { background: `color-mix(in srgb, hsl(${hue} 60% 50%) 8%, transparent)` } : undefined}>
-    <p>Wähle eine Darstellung und das Ziel. Gib Zahlen als Dezimalzahl ein; bei Brüchen bleibt der Nenner für ganze Zahlen leer.</p>
+    <p>Wähle eine Darstellung und das Ziel. Gib Zahlen als Dezimalzahl ein.</p>
     {!task ? <><details open><summary>Einstellungen</summary>
       <div className="parabel-options">{([["horizontal", "Horizontal verschieben"], ["vertical", "Vertikal verschieben"], ["reflected", "Nach oben oder unten geöffnet"], ["scaled", "Strecken oder stauchen"]] as const).map(([key, label]) => <label key={key}><input type="checkbox" checked={settings[key]} onChange={e => setSettings({ ...settings, [key]: e.target.checked })} /> {label}</label>)}</div>
-      <fieldset><legend>Zahlenbereich</legend>{([["integer", "Ganze Zahlen"], ["half", "Halbe Schritte"], ["fraction", "Einfache Brüche"]] as const).map(([value, label]) => <label key={value}><input type="radio" name="numbers" checked={settings.numbers === value} onChange={() => setSettings({ ...settings, numbers: value })} /> {label} </label>)}</fieldset>
+      <fieldset><legend>Zahlenbereich</legend>{([["integer", "Ganze Zahlen"], ["half", "Halbe Schritte"]] as const).map(([value, label]) => <label key={value}><input type="radio" name="numbers" checked={settings.numbers === value} onChange={() => setSettings({ ...settings, numbers: value })} /> {label} </label>)}</fieldset>
       {settings.properties && <fieldset><legend>Nullstellen bestimmen</legend>{([["symbolic", "symbolisch"], ["approximate", "näherungsweise"]] as const).map(([value, label]) => <label key={value}><input type="radio" name="rootMode" checked={settings.rootMode === value} onChange={() => setSettings({ ...settings, rootMode: value })} /> {label} </label>)}</fieldset>}
       {settings.properties && <fieldset><legend>Eigenschaften</legend>{propertyNames.map(name => <label key={name}><input type="checkbox" checked={settings.selected.includes(name)} onChange={e => setSettings({ ...settings, selected: e.target.checked ? [...settings.selected, name] : settings.selected.filter(item => item !== name) })} /> {name} </label>)}</fieldset>}
       <button className="secondary-button" onClick={makeLink}>Link zu diesen Einstellungen erstellen</button>{link && <label className="parabel-field">Link zum Kopieren<input readOnly value={link} onFocus={e => e.currentTarget.select()} /></label>}</details>
