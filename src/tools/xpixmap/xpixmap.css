@@ -44,3 +44,7 @@
 .xpix-recent-color input { width: 100%; }
 .xpix-color-actions { display: flex; gap: 4px; }
 .xpix-color-actions button { min-width: 44px; justify-content: center; }
+
+.xpix-recent-color > button:first-child { padding-right: 44px; }
+.xpix-drag-color { justify-content: center; cursor: grab; touch-action: none; }
+.xpix-drag-color:active { cursor: grabbing; }
