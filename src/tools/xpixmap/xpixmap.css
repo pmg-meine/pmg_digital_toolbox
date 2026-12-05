@@ -36,3 +36,11 @@
 .xpix-recent-color .xpix-remove-color { position: absolute; top: 0; right: 0; justify-content: center; width: 44px; padding: 0; }
 .xpix-recent-swatch { width: 28px; height: 28px; border: 1px solid #888; }
 .xpix-canvas button.xpix-unpainted { background-image: linear-gradient(135deg, transparent 43%, #f2a5a5 43%, #f2a5a5 57%, transparent 57%); }
+
+.xpix-wheel-black { border: 2px solid #fff; }
+.xpix-recent-color { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+.xpix-recent-color > button:first-child { padding-right: 8px; }
+.xpix-recent-color label { display: grid; gap: 4px; }
+.xpix-recent-color input { width: 100%; }
+.xpix-color-actions { display: flex; gap: 4px; }
+.xpix-color-actions button { min-width: 44px; justify-content: center; }
