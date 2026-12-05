@@ -9,3 +9,10 @@
 .parabel-trainer table { border-collapse: collapse; margin-block: 1rem; }
 .parabel-trainer th, .parabel-trainer td { border: 1px solid currentColor; padding: .5rem; text-align: center; }
 .parabel-trainer button { min-height: 44px; }
+.parabel-table { max-width: 100%; overflow-x: auto; }
+.parabel-table input { width: 7rem; }
+.parabel-formula { display: flex; flex-wrap: wrap; align-items: end; gap: .35rem; }
+.parabel-formula input { width: 8rem; }
+.parabel-trainer [aria-invalid="true"] { border: 2px solid #c5221f; }
+.parabel-trainer select { min-height: 44px; }
+.parabel-error { color: #c5221f; font-weight: bold; }
