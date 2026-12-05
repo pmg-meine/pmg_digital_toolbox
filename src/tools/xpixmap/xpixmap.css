@@ -30,6 +30,9 @@
 .xpix-wheel-color { position: absolute; width: 44px; height: 44px; padding: 0; transform: translate(-50%, -50%); border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
 .xpix-wheel-color:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
 .xpix-recent-colors { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.xpix-recent-colors button { display: flex; align-items: center; gap: 6px; min-height: 44px; }
+.xpix-recent-color { position: relative; }
+.xpix-recent-color button, .xpix-special-color { display: flex; align-items: center; gap: 6px; min-height: 44px; }
+.xpix-recent-color > button:first-child { padding-right: 44px; }
+.xpix-recent-color .xpix-remove-color { position: absolute; top: 0; right: 0; justify-content: center; width: 44px; padding: 0; }
 .xpix-recent-swatch { width: 28px; height: 28px; border: 1px solid #888; }
 .xpix-canvas button.xpix-unpainted { background-image: linear-gradient(135deg, transparent 43%, #f2a5a5 43%, #f2a5a5 57%, transparent 57%); }
