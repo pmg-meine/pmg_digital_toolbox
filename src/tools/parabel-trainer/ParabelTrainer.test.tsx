@@ -22,6 +22,23 @@ describe("ParabelTrainer", () => {
     expect(screen.getByLabelText("Faktor a").getAttribute("aria-invalid")).toBe("true");
   });
 
+  it("snaps, moves, selects and removes graph points", () => {
+    render(<ParabelTrainer />);
+    fireEvent.click(screen.getByRole("button", { name: "Funktionsterm → Graph" }));
+    const graph = screen.getByRole("img", { name: /Koordinatensystem/ });
+    graph.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 300, right: 300, bottom: 300, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.click(graph, { clientX: 150, clientY: 150 });
+    const selected = screen.getByRole("button", { name: /Scheitelpunkt:/ });
+    expect(selected.getAttribute("aria-pressed")).toBe("true");
+    const before = selected.textContent;
+    fireEvent.click(screen.getByRole("button", { name: "Punkt nach rechts verschieben" }));
+    expect(selected.textContent).not.toBe(before);
+    fireEvent.keyDown(graph.parentElement!, { key: "ArrowLeft" });
+    expect(selected.textContent).toBe(before);
+    fireEvent.doubleClick(graph.querySelector("circle")!);
+    expect(screen.getByText("Noch keine Punkte gewählt.")).toBeTruthy();
+  });
+
   it("maps old fraction links to half steps", () => {
     const settings = { ...defaultSettings, numbers: "fraction" };
     history.replaceState(null, "", `/?parabel=${btoa(JSON.stringify(settings))}`);
