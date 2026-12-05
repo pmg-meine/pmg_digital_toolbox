@@ -26,6 +26,7 @@ describe("toolbox routes", () => {
       "halbschatten-kernschatten",
       "lichtquellen-lokalisieren",
       "ohmsches-gesetz",
+      "hamming-code",
       "stack-container",
       "abstract-datatype-visualizer",
       "virtual-memory-visualizer",
