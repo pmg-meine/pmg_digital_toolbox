@@ -2,9 +2,9 @@ import { useState } from "react";
 import { defaultSettings, equation, format, formatFraction, generate, matches, matchesRoot, parseNumber, propertyClues, propertyNames, roots, valueAt, type Parabola, type Settings } from "./math";
 import "./parabel.css";
 
-type Representation = "Graph" | "Tabelle" | "Gleichung" | "Eigenschaft";
+type Representation = "Graph" | "Tabelle" | "Funktionsterm" | "Eigenschaft";
 type Task = { from: Representation; to: Representation; parabola: Parabola; name: string; xs: number[]; property: number };
-const routes: [Representation, Representation][] = [["Graph", "Tabelle"], ["Tabelle", "Graph"], ["Graph", "Gleichung"], ["Gleichung", "Graph"], ["Tabelle", "Gleichung"], ["Gleichung", "Tabelle"], ["Eigenschaft", "Gleichung"]];
+const routes: [Representation, Representation][] = [["Graph", "Tabelle"], ["Tabelle", "Graph"], ["Graph", "Funktionsterm"], ["Funktionsterm", "Graph"], ["Tabelle", "Funktionsterm"], ["Funktionsterm", "Tabelle"], ["Eigenschaft", "Funktionsterm"]];
 
 function readSettings(): Settings {
   try {
@@ -22,12 +22,16 @@ function Graph({ p, xs, points = [], showCurve = true, hintPoint, onPoint }: { p
   const minY = Math.floor(Math.min(0, ...values) - 1), maxY = Math.ceil(Math.max(1, ...values) + 1);
   const sx = (x: number) => 20 + (x - minX) * 260 / (maxX - minX);
   const sy = (y: number) => 280 - (y - minY) * 260 / (maxY - minY);
+  const xStep = Math.max(1, Math.ceil((maxX - minX) / 8));
+  const yStep = Math.max(1, Math.ceil((maxY - minY) / 8));
+  const xTicks = Array.from({ length: Math.floor((maxX - minX) / xStep) + 1 }, (_, i) => minX + i * xStep);
+  const yTicks = Array.from({ length: Math.floor((maxY - minY) / yStep) + 1 }, (_, i) => minY + i * yStep);
   const curve = Array.from({ length: 301 }, (_, i) => { const x = minX + i * (maxX - minX) / 300; return `${sx(x)},${sy(valueAt(p, x))}`; }).join(" ");
   const selected = hintPoint ? [[xs[0], valueAt(p, xs[0])] as [number, number], ...points] : points;
   return <svg className="parabel-graph" viewBox="0 0 300 300" onClick={onPoint ? event => { const bounds = event.currentTarget.getBoundingClientRect(); const x = minX + ((event.clientX - bounds.left) * 300 / bounds.width - 20) * (maxX - minX) / 260; const y = minY + (280 - (event.clientY - bounds.top) * 300 / bounds.height) * (maxY - minY) / 260; onPoint(Math.round(x * 20) / 20, Math.round(y * 20) / 20); } : undefined} role="img" aria-label="Koordinatensystem mit Parabel und Einheitsmarkierungen">
     <defs><clipPath id="parabel-clip"><rect x="20" y="20" width="260" height="260" /></clipPath></defs>
-    {xs.map(x => <g key={x}><line x1={sx(x)} x2={sx(x)} y1="20" y2="280" className="chart-gridline" /><text x={sx(x)} y="295" textAnchor="middle" fill="currentColor" fontSize="8">{format(x)}</text></g>)}
-    {Array.from({ length: 5 }, (_, i) => { const y = minY + (maxY - minY) * i / 4; return <g key={i}><line x1="20" x2="280" y1={sy(y)} y2={sy(y)} className="chart-gridline" /><text x="19" y={sy(y)} textAnchor="end" fill="currentColor" fontSize="8">{format(y)}</text></g>; })}
+    {xTicks.map(x => <g key={x}><line x1={sx(x)} x2={sx(x)} y1="20" y2="280" className="chart-gridline" /><text x={sx(x)} y="295" textAnchor="middle" fill="currentColor" fontSize="8">{format(x)}</text></g>)}
+    {yTicks.map(y => { return <g key={y}><line x1="20" x2="280" y1={sy(y)} y2={sy(y)} className="chart-gridline" /><text x="19" y={sy(y)} textAnchor="end" fill="currentColor" fontSize="8">{format(y)}</text></g>; })}
     <line x1="20" x2="280" y1={sy(0)} y2={sy(0)} stroke="currentColor" /><line x1={sx(0)} x2={sx(0)} y1="20" y2="280" stroke="currentColor" />
     <path d={`M 274 ${sy(0)-4} L 280 ${sy(0)} L 274 ${sy(0)+4} M ${sx(0)-4} 26 L ${sx(0)} 20 L ${sx(0)+4} 26`} fill="none" stroke="currentColor" />
     <line x1={sx(1)} x2={sx(1)} y1={sy(0)-4} y2={sy(0)+4} stroke="currentColor" /><line x1={sx(0)-4} x2={sx(0)+4} y1={sy(1)} y2={sy(1)} stroke="currentColor" />
@@ -78,7 +82,7 @@ export default function ParabelTrainer() {
     const verify = (key: string, valid: boolean) => { if (!valid) errors.push(key); };
     if (phase === "task") {
       if (task.to === "Tabelle") task.xs.forEach(x => verify(`x${x}`, matches(answers[`x${x}`] ?? "", valueAt(p, x))));
-      else if (task.to === "Graph" && graphPoints.length > 0) {
+      else if (task.to === "Graph" && (task.from === "Funktionsterm" || graphPoints.length > 0)) {
         const [vertex, point] = graphPoints;
         verify("graph", graphPoints.length === 2 && Math.abs(vertex[0] - p.h) < 0.001 && Math.abs(vertex[1] - p.k) < 0.001 && Math.abs(point[0] - p.h) > 0.001 && Math.abs(point[1] - valueAt(p, point[0])) < 0.001);
       } else {
@@ -111,10 +115,20 @@ export default function ParabelTrainer() {
   };
   const p = task?.parabola;
   const display = settings.numbers === "fraction" ? formatFraction : format;
-  const field = (key: string, label: string, placeholder?: string) => <Field key={key} label={label} value={answers[key] ?? ""} onChange={value => update(key, value)} invalid={invalid.includes(key)} placeholder={placeholder} />;
+  const field = (key: string, label: string, placeholder?: string) => {
+    if (["y", "roots", "stepLeft", "stepFinalLeft", "stepFinalRight"].includes(key)) {
+      return <Field key={key} label={label} value={answers[key] ?? ""} onChange={value => update(key, value)} invalid={invalid.includes(key)} placeholder={placeholder} />;
+    }
+    const [numerator = "", denominator = ""] = (answers[key] ?? "").split("/");
+    const setFraction = (top: string, bottom: string) => update(key, bottom ? `${top}/${bottom}` : top);
+    return <div className="parabel-field" key={key}><span>{label}</span><div className="parabel-fraction">
+      <label><span className="visually-hidden">{label}: Zähler</span><input value={numerator} onChange={event => setFraction(event.target.value, denominator)} aria-invalid={invalid.includes(key) || undefined} placeholder={placeholder} /></label>
+      <label><span className="visually-hidden">{label}: Nenner (leer für ganze Zahlen)</span><input value={denominator} onChange={event => setFraction(numerator, event.target.value)} aria-invalid={invalid.includes(key) || undefined} placeholder="1" /></label>
+    </div></div>;
+  };
   const direction = (key: string) => <label className="parabel-field"><span className="visually-hidden">Richtung des Graphen</span><select aria-invalid={invalid.includes(key) || undefined} value={answers[key] ?? ""} onChange={e => update(key, e.target.value)}><option value="">Bitte wählen</option><option>fallend</option><option>steigend</option></select></label>;
   return <div className="sim-content parabel-trainer" style={colorToken ? { background: `color-mix(in srgb, hsl(${hue} 60% 50%) 8%, transparent)` } : undefined}>
-    <p>Wähle eine Darstellung und das Ziel. Gib Zahlen als Dezimalzahl oder Bruch ein.</p>
+    <p>Wähle eine Darstellung und das Ziel. Gib Zahlen als Dezimalzahl ein; bei Brüchen bleibt der Nenner für ganze Zahlen leer.</p>
     {!task ? <><details open><summary>Einstellungen</summary>
       <div className="parabel-options">{([["horizontal", "Horizontal verschieben"], ["vertical", "Vertikal verschieben"], ["reflected", "Nach oben oder unten geöffnet"], ["scaled", "Strecken oder stauchen"]] as const).map(([key, label]) => <label key={key}><input type="checkbox" checked={settings[key]} onChange={e => setSettings({ ...settings, [key]: e.target.checked })} /> {label}</label>)}</div>
       <fieldset><legend>Zahlenbereich</legend>{([["integer", "Ganze Zahlen"], ["half", "Halbe Schritte"], ["fraction", "Einfache Brüche"]] as const).map(([value, label]) => <label key={value}><input type="radio" name="numbers" checked={settings.numbers === value} onChange={() => setSettings({ ...settings, numbers: value })} /> {label} </label>)}</fieldset>
@@ -123,11 +137,16 @@ export default function ParabelTrainer() {
       <button className="secondary-button" onClick={makeLink}>Link zu diesen Einstellungen erstellen</button>{link && <label className="parabel-field">Link zum Kopieren<input readOnly value={link} onFocus={e => e.currentTarget.select()} /></label>}</details>
       <h2>Aufgabe wählen</h2><div className="parabel-routes">{routes.map(([from, to]) => <button className="secondary-button" key={`${from}-${to}`} onClick={() => start(from, to)}>{from} → {to}</button>)}</div><button className="primary-button" onClick={() => start(...routes[Math.floor(Math.random() * routes.length)])}>Zufällig</button></> : p && <>
       <h2>{task.from} → {task.to}</h2>
-      {task.from === "Graph" && <Graph p={p} xs={task.xs} hintPoint={hint && phase === "task" && task.to === "Tabelle"} />}{task.from === "Tabelle" && <Table task={task} display={display} />}{task.from === "Gleichung" && <p className="formula-strip">{equation(p, task.name, display)}</p>}
+      {task.from === "Graph" && <Graph p={p} xs={task.xs} hintPoint={hint && phase === "task" && task.to === "Tabelle"} />}{task.from === "Tabelle" && <Table task={task} display={display} />}{task.from === "Funktionsterm" && <p className="formula-strip">{equation(p, task.name, display)}</p>}
       {task.from === "Eigenschaft" && <p>{propertyClues(p, display)[task.property]}</p>}
-      {phase === "properties" && task.to === "Gleichung" && <p className="formula-strip">{equation(p, task.name, display)}</p>}
+      {phase === "properties" && task.to === "Funktionsterm" && <p className="formula-strip">{equation(p, task.name, display)}</p>}
       {phase === "task" ? <><h3>{task.to === "Tabelle" ? "Ergänze die Wertetabelle" : task.to === "Graph" ? "Bestimme den Graphen" : "Bestimme die Scheitelpunktform"}</h3>
-        {task.to === "Tabelle" ? <div className="parabel-table"><table><tbody><tr><th scope="row">x</th>{task.xs.map(x => <td key={x}>{format(x)}</td>)}</tr><tr><th scope="row">{task.name}(x)</th>{task.xs.map(x => <td key={x}>{field(`x${x}`, `${task.name}(${format(x)})`)}</td>)}</tr></tbody></table></div> : <><div className="parabel-formula"><span>{task.name}(x) = </span>{(settings.scaled || settings.reflected) && <>{field("a", "Faktor a")}<span> · </span></>}{settings.horizontal ? <><span>(</span>{field("expression", "Term mit x", "x−")}<span>)²</span></> : <span>x²</span>}{settings.vertical && <><span> + </span>{field("k", "Verschiebung e")}</>}</div>{task.to === "Graph" && <><p>Alternativ: Tippe zuerst den Scheitelpunkt und dann einen weiteren Punkt auf das Koordinatensystem. Die Punkte rasten in Schritten von 0,05 ein.</p><Graph p={p} xs={task.xs} points={graphPoints} showCurve={false} onPoint={(x, y) => setGraphPoints(current => current.length >= 2 ? [[x, y]] : [...current, [x, y]])} /><p aria-live="polite" className={invalid.includes("graph") ? "parabel-error" : undefined}>{graphPoints.map(([x, y], index) => `${index === 0 ? "Scheitelpunkt" : "Weiterer Punkt"}: (${format(x)} | ${format(y)})`).join("; ") || "Noch keine Punkte gewählt."}</p><button className="secondary-button" onClick={() => setGraphPoints([])}>Punkte löschen</button></>}</>}
+        {task.to === "Tabelle" ? <div className="parabel-table"><table><tbody><tr><th scope="row">x</th>{task.xs.map(x => <td key={x}>{format(x)}</td>)}</tr><tr><th scope="row">{task.name}(x)</th>{task.xs.map(x => <td key={x}>{field(`x${x}`, `${task.name}(${format(x)})`)}</td>)}</tr></tbody></table></div> : <>{task.from !== "Funktionsterm" && <div className="parabel-formula"><span>{task.name}(x) = </span>{(settings.scaled || settings.reflected) && <>{field("a", "Faktor a")}<span> · </span></>}{settings.horizontal ? <><span>(</span>{field("expression", "Term mit x", "x−")}<span>)²</span></> : <span>x²</span>}{settings.vertical && <><span> + </span>{field("k", "Verschiebung e")}</>}</div>}{task.to === "Graph" && <><p>{task.from === "Funktionsterm" ? "Tippe" : "Alternativ: Tippe"} zuerst den Scheitelpunkt und dann einen weiteren Punkt auf das Koordinatensystem. Die Punkte rasten in Schritten von 0,05 ein.</p><Graph p={p} xs={task.xs} points={graphPoints} showCurve={false} onPoint={(x, y) => setGraphPoints(current => current.length >= 2 ? [[x, y]] : [...current, [x, y]])} /><div className="parabel-fields">{field("pointX", "Punkt x")}{field("pointY", "Punkt y")}<button className="secondary-button" onClick={() => {
+          const x = parseNumber(answers.pointX ?? ""), y = parseNumber(answers.pointY ?? "");
+          if (!Number.isFinite(x) || !Number.isFinite(y)) { setInvalid(["pointX", "pointY"]); return; }
+          setGraphPoints(current => current.length >= 2 ? [[x, y]] : [...current, [x, y]]);
+          setInvalid([]);
+        }}>Punkt hinzufügen</button></div><p aria-live="polite" className={invalid.includes("graph") ? "parabel-error" : undefined}>{graphPoints.map(([x, y], index) => `${index === 0 ? "Scheitelpunkt" : "Weiterer Punkt"}: (${format(x)} | ${format(y)})`).join("; ") || "Noch keine Punkte gewählt."}</p><button className="secondary-button" onClick={() => setGraphPoints([])}>Punkte löschen</button></>}</>}
       </> : <><h3>Eigenschaften bestimmen</h3><div className="parabel-fields">
         {settings.selected.includes("Scheitelpunkt") && <>{field("sh", "Scheitelpunkt x")}{field("sk", "Scheitelpunkt y")}</>}{settings.selected.includes("Symmetrieachse") && field("axis", "Symmetrieachse x =")}
         {settings.selected.includes("y-Achsenabschnitt") && field("y", "y-Achsenabschnitt: y = … oder (… | …)")}

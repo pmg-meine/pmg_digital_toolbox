@@ -18,3 +18,7 @@
 .parabel-error { color: #c5221f; font-weight: bold; }
 .parabel-formula > span { font-size: 1.6rem; }
 .parabel-trainer .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.parabel-fraction { display: inline-flex; flex-direction: column; width: 7rem; }
+.parabel-fraction label:first-child { border-bottom: 2px solid currentColor; padding-bottom: .15rem; }
+.parabel-fraction label:last-child { padding-top: .15rem; }
+.parabel-fraction input { width: 100%; }
