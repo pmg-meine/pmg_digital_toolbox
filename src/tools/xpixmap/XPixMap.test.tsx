@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import XPixMap from './XPixMap';
 
@@ -17,6 +17,23 @@ describe('XPixMap interaction', () => {
     expect(editor.value).toContain('Breite Höhe 4');
   });
 
+  it('offers the generated special color for painting only when present', () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.1);
+    try {
+      render(<XPixMap />);
+      fireEvent.click(screen.getByRole('button', { name: 'XPixMap malen' }));
+      expect(screen.getByText(/oder die Sonderfarbe/)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Sonderfarbe #199999 wählen' }));
+      expect(screen.getByRole('button', { name: 'Farbe #199999 wählen' })).toBeTruthy();
+      random.mockReturnValue(0.5);
+      fireEvent.click(screen.getByRole('button', { name: 'Neu' }));
+      expect(screen.queryByText(/oder die Sonderfarbe/)).toBeNull();
+      expect(screen.queryByRole('button', { name: /Sonderfarbe .* wählen/ })).toBeNull();
+    } finally {
+      random.mockRestore();
+    }
+  });
+
   it('uses a contrasting frame for incorrect painted pixels', () => {
     render(<XPixMap />);
     fireEvent.click(screen.getByRole('button', { name: 'XPixMap malen' }));
@@ -26,8 +43,7 @@ describe('XPixMap interaction', () => {
     const pixel = screen.getByRole('button', { name: /Zeile 1, Spalte 1/ });
     fireEvent.click(pixel);
     expect(pixel.style.outlineColor).toBe('rgb(255, 255, 255)');
-    fireEvent.change(screen.getByLabelText('Farbe (Hex-Code oder Farbname)'), { target: { value: '#FFFFFF' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Farbe wählen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Weiß #FFFFFF wählen' }));
     fireEvent.click(pixel);
     expect(pixel.style.outlineColor).toBe('rgb(0, 0, 0)');
   });
@@ -48,6 +64,10 @@ describe('XPixMap interaction', () => {
     fireEvent.click(pixel);
     expect(pixel.style.backgroundColor).toBe('rgb(0, 0, 255)');
     expect(pixel.classList.contains('xpix-unpainted')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Farbe #0000FF entfernen' }));
+    expect(screen.queryByRole('button', { name: 'Farbe #0000FF wählen' })).toBeNull();
+    fireEvent.click(pixel);
+    expect(pixel.style.backgroundColor).toBe('rgb(0, 0, 255)');
   });
 
 });

@@ -16,7 +16,7 @@ export function randomPicture(): Picture {
     const index = Math.floor(Math.random() * availableColors.length);
     colors.push(availableColors.splice(index, 1)[0]);
   }
-  if (Math.random() < 0.25) {
+  if (Math.random() < 0.5) {
     let specialColor: string;
     do {
       specialColor = `#${Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0').toUpperCase()}`;
