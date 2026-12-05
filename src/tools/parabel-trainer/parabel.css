@@ -1,0 +1,11 @@
+.parabel-trainer details, .parabel-trainer fieldset { margin-block: 1rem; }
+.parabel-options, .parabel-routes, .parabel-fields, .parabel-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-block: 1rem; }
+.parabel-options label { min-width: 15rem; }
+.parabel-trainer label { line-height: 2; }
+.parabel-trainer input[type="checkbox"], .parabel-trainer input[type="radio"] { width: 1.2rem; height: 1.2rem; vertical-align: middle; }
+.parabel-field { display: flex; flex-direction: column; max-width: 100%; }
+.parabel-field input { min-height: 44px; max-width: 100%; padding: .5rem; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: .4rem; }
+.parabel-graph { display: block; width: min(100%, 360px); color: inherit; }
+.parabel-trainer table { border-collapse: collapse; margin-block: 1rem; }
+.parabel-trainer th, .parabel-trainer td { border: 1px solid currentColor; padding: .5rem; text-align: center; }
+.parabel-trainer button { min-height: 44px; }

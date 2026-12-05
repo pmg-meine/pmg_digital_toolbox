@@ -18,6 +18,19 @@ export type Tool = {
 // The catalog is the single source of truth: add an entry when adding a tool.
 export const tools: Tool[] = [
   {
+    slug: "parabel-trainer",
+    component: lazy(() => import("../tools/parabel-trainer/ParabelTrainer")),
+    title: "Parabel-Trainer",
+    subject: "Mathematik",
+    description: "Quadratische Funktionen in verschiedenen Darstellungen üben.",
+    grades: "Jg. 9",
+    tags: ["quadratische Funktion", "Parabel", "Normalparabel", "Scheitelpunkt"],
+    learningGoal: "Darstellungen und Eigenschaften quadratischer Funktionen miteinander verknüpfen.",
+    exampleActivity: "Vergleiche Graph, Wertetabelle und Scheitelpunktform einer Parabel.",
+    badge: "Interaktiv",
+    icon: "∪",
+  },
+  {
     slug: "xpixmap",
     component: lazy(() => import("../tools/xpixmap/XPixMap")),
     title: "XPixMap – Bildkontrolle",
