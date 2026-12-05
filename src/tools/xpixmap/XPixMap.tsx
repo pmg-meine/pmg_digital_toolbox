@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { basicColors, checkText, example, formatPicture, randomPicture, type Picture } from './xpixmap';
 import './xpixmap.css';
 
@@ -68,6 +68,7 @@ export default function XPixMap() {
   const [canvas, setCanvas] = useState<string[][]>([]);
   const [color, setColor] = useState('#000000');
   const [recentColors, setRecentColors] = useState<string[]>([]);
+  const draggedColor = useRef<string | null>(null);
   const [colorLabels, setColorLabels] = useState<Record<string, string>>({});
 
   function selectColor(selectedColor: string) {
@@ -75,12 +76,12 @@ export default function XPixMap() {
     setRecentColors(previous => previous.includes(selectedColor) ? previous : [...previous, selectedColor].slice(-4));
   }
 
-  function moveColor(index: number, direction: number) {
+  function moveColor(index: number, destination: number) {
     setRecentColors(previous => {
       const next = [...previous];
-      const destination = index + direction;
       if (destination < 0 || destination >= next.length) return previous;
-      [next[index], next[destination]] = [next[destination], next[index]];
+      const [moved] = next.splice(index, 1);
+      next.splice(destination, 0, moved);
       return next;
     });
   }
@@ -109,7 +110,15 @@ export default function XPixMap() {
   function createCanvas() {
     const columns = Number(width), rows = Number(height);
     if (!Number.isInteger(columns) || !Number.isInteger(rows) || columns < 1 || columns > 12 || rows < 1 || rows > 10) {
+      setCanvas([]);
+      setWrongPixels(new Set());
       setFeedback(['Bitte gib ganze Zahlen von 1 bis 12 für Spalten und 1 bis 10 für Zeilen ein.']); return;
+    }
+    if (columns !== drawingPicture.width || rows !== drawingPicture.height) {
+      setCanvas([]);
+      setWrongPixels(new Set());
+      setFeedback(['Die Abmessungen stimmen nicht mit der ersten Zeile der XPixMap überein.']);
+      return;
     }
     setCanvas(Array.from({ length: rows }, () => Array(columns).fill('')));
     setFeedback([]);
@@ -141,11 +150,26 @@ export default function XPixMap() {
     {tab < 2 ? <div className="xpix-layout"><section><h2>Bildvorlage</h2><PictureGrid key={tab === 1 ? picture.colors.join() : 'example'} picture={target} wrongPixels={wrongPixels} revealSpecialColors={tab === 1} />{tab === 1 && picture.colors.some(color => !basicColors.includes(color)) && <p className="sim-caption">Sonderfarbe: Pixel berühren, anklicken oder mit der Tastatur auswählen, um den Hex-Code zu sehen.</p>}{tab === 1 && picture.colors.some(color => ['#FFFF00', '#00FFFF', '#FF00FF'].includes(color)) && <AdditiveColorWheel />}{tab === 0 && <p className="sim-caption">(c) Auszug aus Kultusministerium Niedersachsen - 2011InformatikEAAufg2</p>}</section><section><h2>XPixMap schreiben</h2><label htmlFor="xpix-text">Dateiinhalt</label><textarea id="xpix-text" spellCheck={false} value={text[tab]} onChange={event => { const next = [...text]; next[tab] = event.target.value; setText(next); setFeedback([]); setWrongPixels(new Set()); }} /></section></div> : <div className="xpix-layout"><section><h2>XPixMap-Datei</h2><pre>{formatPicture(drawingPicture)}</pre><AdditiveColorWheel onSelect={selectColor} /></section><section><h2>Bild malen</h2><div className="xpix-fields"><label>Spalten <input type="number" min="1" max="12" value={width} onChange={event => setWidth(event.target.value)} /></label><label>Zeilen <input type="number" min="1" max="10" value={height} onChange={event => setHeight(event.target.value)} /></label><button className="secondary-button" onClick={createCanvas}>Raster erstellen</button></div><div role="status" aria-live="polite">
       {width && <p>{dimensionFeedback(width, drawingPicture.width, 'Spalten')}</p>}
       {height && <p>{dimensionFeedback(height, drawingPicture.height, 'Zeilen')}</p>}
-    </div><p>Zur Farbauswahl auf den Farbkreis{specialColor && ' oder die Sonderfarbe'} klicken.</p><div className="xpix-fields"><span className="xpix-swatch" style={{ backgroundColor: color }} aria-label={`Aktuelle Farbe ${color}`} /> <span>{color}</span>{specialColor && <button type="button" className="xpix-special-color" onClick={() => selectColor(specialColor)} aria-label={`Sonderfarbe ${specialColor} wählen`}><span className="xpix-recent-swatch" style={{ backgroundColor: specialColor }} />Sonderfarbe {specialColor}</button>}</div>{recentColors.length > 0 && <div className="xpix-recent-colors" aria-label="Zuletzt gewählte Farben">{recentColors.map((recentColor, index) => <div className="xpix-recent-color" key={recentColor}>
+    </div><p>Zur Farbauswahl auf den Farbkreis{specialColor && ' oder die Sonderfarbe'} klicken.</p><div className="xpix-fields"><span className="xpix-swatch" style={{ backgroundColor: color }} aria-label={`Aktuelle Farbe ${color}`} /> <span>{color}</span>{specialColor && <button type="button" className="xpix-special-color" onClick={() => selectColor(specialColor)} aria-label={`Sonderfarbe ${specialColor} wählen`}><span className="xpix-recent-swatch" style={{ backgroundColor: specialColor }} />Sonderfarbe {specialColor}</button>}</div>{recentColors.length > 0 && <div className="xpix-recent-colors" aria-label="Zuletzt gewählte Farben">{recentColors.map((recentColor, index) => <div className="xpix-recent-color" data-color={recentColor} key={recentColor}>
       <button type="button" onClick={() => selectColor(recentColor)} aria-label={`Farbe ${recentColor} wählen`}><span className="xpix-recent-swatch" style={{ backgroundColor: recentColor }} />{recentColor}</button>
       <label>Beschriftung für {recentColor} (optional)<input value={colorLabels[recentColor] || ''} onChange={event => setColorLabels(previous => ({ ...previous, [recentColor]: event.target.value }))} /></label>
-      <div className="xpix-color-actions"><button type="button" onClick={() => moveColor(index, -1)} disabled={index === 0} aria-label={`Farbe ${recentColor} nach vorne verschieben`}>←</button><button type="button" onClick={() => moveColor(index, 1)} disabled={index === recentColors.length - 1} aria-label={`Farbe ${recentColor} nach hinten verschieben`}>→</button><button type="button" onClick={() => setRecentColors(previous => previous.filter(item => item !== recentColor))} aria-label={`Farbe ${recentColor} entfernen`}>×</button></div>
-    </div>)}</div>}{canvas.length > 0 && <div className="xpix-canvas" style={{ gridTemplateColumns: `repeat(${canvas[0].length}, 44px)` }}>{canvas.flatMap((row, y) => row.map((pixel, x) => <button key={`${y}-${x}`} className={[!pixel && 'xpix-unpainted', wrongPixels.has(`${y}-${x}`) && 'xpix-wrong'].filter(Boolean).join(' ')} aria-label={`Zeile ${y + 1}, Spalte ${x + 1}: ${pixel || 'ungefärbt'}`} style={{ backgroundColor: pixel || '#FFFFFF', outlineColor: contrastingBorder(pixel) }} onClick={() => updatePixel(y, x, color)} onDoubleClick={() => updatePixel(y, x, '')} onKeyDown={event => { if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); updatePixel(y, x, ''); } }} />))}</div>}{canvas.length > 0 && <><p className="sim-caption">Doppelklick auf ein Pixel löscht es. Mit der Tastatur: Entf oder Rücktaste.</p><button type="button" className="secondary-button" onClick={() => { setCanvas(previous => previous.map(row => row.map(() => ''))); setFeedback([]); setWrongPixels(new Set()); }}>Pixel löschen</button></>}</section></div>}
+      <button type="button" className="xpix-drag-color" aria-label={`Farbe ${recentColor} verschieben`} title="Ziehen oder mit den Pfeiltasten verschieben"
+        onPointerDown={event => { draggedColor.current = recentColor; event.currentTarget.setPointerCapture(event.pointerId); }}
+        onPointerUp={event => {
+          const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.xpix-recent-color');
+          const destination = recentColors.indexOf(target?.dataset.color || '');
+          if (draggedColor.current === recentColor && destination !== -1) moveColor(index, destination);
+          draggedColor.current = null;
+        }}
+        onPointerCancel={() => { draggedColor.current = null; }}
+        onKeyDown={event => {
+          if (event.key === 'ArrowLeft' || event.key === 'ArrowUp' || event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+            event.preventDefault();
+            moveColor(index, index + (event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1));
+          }
+        }}>⋮⋮</button>
+      <button type="button" className="xpix-remove-color" onClick={() => setRecentColors(previous => previous.filter(item => item !== recentColor))} aria-label={`Farbe ${recentColor} entfernen`}>×</button>
+    </div>)}</div>}{canvas.length > 0 && <div className="xpix-canvas" style={{ gridTemplateColumns: `repeat(${canvas[0].length}, 44px)` }}>{canvas.flatMap((row, y) => row.map((pixel, x) => <button key={`${y}-${x}`} className={[!pixel && 'xpix-unpainted', wrongPixels.has(`${y}-${x}`) && 'xpix-wrong'].filter(Boolean).join(' ')} aria-label={`Zeile ${y + 1}, Spalte ${x + 1}: ${pixel || 'ungefärbt'}`} style={{ backgroundColor: pixel || '#FFFFFF', outlineColor: contrastingBorder(pixel) }} onClick={() => updatePixel(y, x, color)} onDoubleClick={() => updatePixel(y, x, '')} onKeyDown={event => { if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); updatePixel(y, x, ''); } }} />))}</div>}{canvas.length > 0 && <><p className="sim-caption">Doppelklick auf ein Pixel löscht es. Mit der Tastatur: Entf oder Rücktaste.</p><button type="button" className="secondary-button" onClick={() => { setCanvas(previous => previous.map(row => row.map(() => ''))); setFeedback([]); setWrongPixels(new Set()); }}>Alle Pixel löschen</button></>}</section></div>}
     <div className="button-line"><button className="primary-button" onClick={() => { if (tab === 2) checkDrawing(); else { const incorrectPixels = new Set<string>(); const errors = checkText(text[tab], target, incorrectPixels); setWrongPixels(incorrectPixels); setFeedback(errors.length ? errors : ['Richtig! Die XPixMap beschreibt das Bild vollständig.']); } }}>Prüfe</button>{tab > 0 && <button className="secondary-button" onClick={newTask}>Neu</button>}<button className="secondary-button" aria-expanded={hint} onClick={() => setHint(!hint)}>Hinweis</button></div>
     {hint && <p className="xpix-hint">{tab === 2 ? 'Die erste Zeile gibt Spalten, Zeilen und die Anzahl der Farben an. Ordne jedes Symbol seiner Farbe zu und lies die Bildzeilen von links nach rechts.' : 'Beginne mit Breite, Höhe und Farbanzahl. Definiere für jede Farbe ein eigenes Zeichen und schreibe dann für jede Bildzeile eine Zeichenfolge. Beispiel: "a c #FFFFFF".'}</p>}
     {feedback.length > 0 && <div className="xpix-feedback" role="status"><strong>Rückmeldung</strong><ul>{feedback.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
