@@ -12,7 +12,7 @@ function readSettings(): Settings {
     if (!encoded) return defaultSettings;
     const data = JSON.parse(atob(encoded)) as Settings;
     if (!["integer", "half", "decimal", "fraction"].includes(data.numbers) || !Array.isArray(data.selected)) return defaultSettings;
-    return { ...defaultSettings, ...data, numbers: data.numbers === "decimal" ? "integer" : data.numbers, selected: data.selected.filter(name => propertyNames.includes(name)) };
+    return { ...defaultSettings, ...data, properties: false, steps: false, numbers: data.numbers === "decimal" ? "integer" : data.numbers, selected: data.selected.filter(name => propertyNames.includes(name)) };
   } catch { return defaultSettings; }
 }
 
@@ -116,7 +116,7 @@ export default function ParabelTrainer() {
   return <div className="sim-content parabel-trainer" style={colorToken ? { background: `color-mix(in srgb, hsl(${hue} 60% 50%) 8%, transparent)` } : undefined}>
     <p>Wähle eine Darstellung und das Ziel. Gib Zahlen als Dezimalzahl oder Bruch ein.</p>
     {!task ? <><details open><summary>Einstellungen</summary>
-      <div className="parabel-options">{([["horizontal", "Horizontal verschieben"], ["vertical", "Vertikal verschieben"], ["reflected", "Nach oben oder unten geöffnet"], ["scaled", "Strecken oder stauchen"], ["properties", "Eigenschaften bestimmen"], ["steps", "Gleichungen schrittweise lösen"]] as const).map(([key, label]) => <label key={key}><input type="checkbox" checked={settings[key]} onChange={e => setSettings({ ...settings, [key]: e.target.checked })} /> {label}</label>)}</div>
+      <div className="parabel-options">{([["horizontal", "Horizontal verschieben"], ["vertical", "Vertikal verschieben"], ["reflected", "Nach oben oder unten geöffnet"], ["scaled", "Strecken oder stauchen"]] as const).map(([key, label]) => <label key={key}><input type="checkbox" checked={settings[key]} onChange={e => setSettings({ ...settings, [key]: e.target.checked })} /> {label}</label>)}</div>
       <fieldset><legend>Zahlenbereich</legend>{([["integer", "Ganze Zahlen"], ["half", "Halbe Schritte"], ["fraction", "Einfache Brüche"]] as const).map(([value, label]) => <label key={value}><input type="radio" name="numbers" checked={settings.numbers === value} onChange={() => setSettings({ ...settings, numbers: value })} /> {label} </label>)}</fieldset>
       {settings.properties && <fieldset><legend>Nullstellen bestimmen</legend>{([["symbolic", "symbolisch"], ["approximate", "näherungsweise"]] as const).map(([value, label]) => <label key={value}><input type="radio" name="rootMode" checked={settings.rootMode === value} onChange={() => setSettings({ ...settings, rootMode: value })} /> {label} </label>)}</fieldset>}
       {settings.properties && <fieldset><legend>Eigenschaften</legend>{propertyNames.map(name => <label key={name}><input type="checkbox" checked={settings.selected.includes(name)} onChange={e => setSettings({ ...settings, selected: e.target.checked ? [...settings.selected, name] : settings.selected.filter(item => item !== name) })} /> {name} </label>)}</fieldset>}

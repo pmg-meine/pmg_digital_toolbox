@@ -20,7 +20,7 @@ export const tools: Tool[] = [
   {
     slug: "parabel-trainer",
     component: lazy(() => import("../tools/parabel-trainer/ParabelTrainer")),
-    title: "Parabel-Trainer",
+    title: "Parabeln umwandeln",
     subject: "Mathematik",
     description: "Quadratische Funktionen in verschiedenen Darstellungen üben.",
     grades: "Jg. 9",
