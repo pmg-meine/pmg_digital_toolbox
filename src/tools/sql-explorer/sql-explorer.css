@@ -19,4 +19,8 @@
 .sql-table-scroll th, .sql-table-scroll td { border: 1px solid var(--border); padding: .4rem .6rem; text-align: left; }
 .sql-workbench pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .sql-error { border: 2px solid #c33; padding: .75rem; }
+.sql-preview-dialog { width: min(90vw, 70rem); max-height: 85vh; border: 1px solid var(--border); border-radius: .5rem; padding: 1.5rem; color: var(--ink); background: #fff; }
+.sql-preview-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.sql-preview-dialog form { margin-top: 1rem; }
+[data-theme="dark"] .sql-preview-dialog { background: #29212f; }
 @media (max-width: 700px) { .sql-layout { grid-template-columns: 1fr; } }

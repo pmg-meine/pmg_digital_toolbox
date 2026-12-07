@@ -29,6 +29,21 @@ function ResultTable({ result }: { result: Results }) {
   return <><p>{rows.length === 0 ? 'Keine Datensätze gefunden.' : `${rows.length} Datensätze gefunden.`}{rows.length > 200 && ` Angezeigt: 200 von ${rows.length}.`}</p><div className="sql-table-scroll"><table><thead><tr>{result.fields.map((field, index) => <th key={index}>{field.name}</th>)}</tr></thead><tbody>{rows.slice(0, 200).map((row, index) => <tr key={index}>{row.map((value, column) => <td key={column}>{value === null ? <em>NULL</em> : value === '' ? <em>„“</em> : value instanceof Date ? value.toISOString() : typeof value === 'object' ? JSON.stringify(value) : String(value)}</td>)}</tr>)}</tbody></table></div></>;
 }
 
+function TablePreview({ result, table, onClose }: { result: Results; table: string; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
+  return <dialog ref={dialog} className="sql-preview-dialog" aria-labelledby="sql-preview-title" onClose={onClose}>
+    <h2 id="sql-preview-title">Vorschau: {table}</h2>
+    <p>Die Vorschau zeigt höchstens 100 Datensätze.</p>
+    <ResultTable result={result} />
+    <form method="dialog"><button type="submit">Schließen</button></form>
+  </dialog>;
+}
+
 export default function SqlExplorer() {
   const [scenarioId, setScenarioId] = useState(scenarios[0].id);
   const scenario = scenarios.find(item => item.id === scenarioId) ?? scenarios[0];
@@ -106,9 +121,10 @@ export default function SqlExplorer() {
     <p>Erkunde eine relationale Datenbank und probiere eigene SQL-Abfragen aus. {scenario.description}</p>
     <label>Szenario <select value={scenarioId} disabled={!!busy} onChange={event => { setInitializing(true); setScenarioId(event.target.value); }}>{scenarios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
     <p>Die Datenbank wird lokal in diesem Browser gespeichert. Beim Löschen der Websitedaten, im privaten Modus oder auf einem anderen Gerät können Änderungen fehlen oder verloren gehen.</p>
-    {busy && <p role="status">{busy}</p>}{error && <pre className="sql-error" role="alert">{error}</pre>}
+    {busy && <p role="status">{busy}</p>}
     <div className="sql-layout"><aside><h2>Tabellen</h2>{tables.map(table => { const id = `${table.table_schema}.${table.table_name}`; return <details key={id}><summary>{id}</summary><button type="button" disabled={!!busy} onClick={() => void showTable(table.table_name, table.table_schema)}>Datensätze ansehen</button><ul>{columns.filter(column => `${column.table_schema}.${column.table_name}` === id).map(column => <li key={column.column_name}><strong>{column.column_name}</strong> · {column.data_type}{column.primary_key && ' · Primärschlüssel'}{column.foreign_key && ` · Fremdschlüssel → ${column.foreign_key}`}{column.is_nullable === 'YES' && ' · NULL möglich'}</li>)}</ul></details>; })}</aside>
-    <main><h2>SQL-Editor</h2><Editor value={query} onChange={setQuery} onRun={() => void runQuery()} /><p><button type="button" disabled={!database || !!busy} onClick={() => void runQuery()}>Ausführen</button> <small>Strg+Enter / Cmd+Enter</small></p><h2>Abfrageergebnis</h2>{results.map((result, index) => <section key={index}>{results.length > 1 && <h3>Ergebnis {index + 1}</h3>}{result.fields.length ? <ResultTable result={result} /> : <p>Abfrage erfolgreich ausgeführt.{result.affectedRows !== undefined && ` ${result.affectedRows} Datensätze betroffen.`}</p>}</section>)}{results.length > 0 && <p>Dauer: {elapsed.toFixed(0)} ms</p>}{preview && <section><h2>Vorschau: {selected}</h2><p>Die Vorschau zeigt höchstens 100 Datensätze.</p><ResultTable result={preview} /></section>}</main></div>
+    <main><h2>SQL-Editor</h2><Editor value={query} onChange={setQuery} onRun={() => void runQuery()} /><p><button type="button" disabled={!database || !!busy} onClick={() => void runQuery()}>Ausführen</button> <small>Strg+Enter / Cmd+Enter</small></p>{error && <pre className="sql-error" role="alert">{error}</pre>}<h2>Abfrageergebnis</h2>{results.map((result, index) => <section key={index}>{results.length > 1 && <h3>Ergebnis {index + 1}</h3>}{result.fields.length ? <ResultTable result={result} /> : <p>Abfrage erfolgreich ausgeführt.{result.affectedRows !== undefined && ` ${result.affectedRows} Datensätze betroffen.`}</p>}</section>)}{results.length > 0 && <p>Dauer: {elapsed.toFixed(0)} ms</p>}</main></div>
+    {preview && <TablePreview result={preview} table={selected} onClose={() => setPreview(null)} />}
     <details><summary>Verlauf</summary>{historyItems.map((item, index) => <p key={index}><button type="button" onClick={() => setQuery(item)}>In den Editor übernehmen</button> <code>{item}</code></p>)}<button type="button" onClick={() => { setHistoryItems([]); try { localStorage.removeItem(`${key}:history`); } catch { /* Storage may be disabled. */ } }}>Verlauf löschen</button></details>
     <details><summary>SQL-Referenz</summary><p>Das niedersächsische Abitur behandelt unter anderem diese Abfragen (Beispiele mit allgemeinen Tabellennamen):</p><pre>{`SELECT DISTINCT name AS person FROM tabelle\nWHERE (alter >= 10 AND ort LIKE 'Ha%') OR name LIKE '_na'\nORDER BY person ASC LIMIT 10;\n\nSELECT gruppe, COUNT(*) AS anzahl, AVG(wert), SUM(wert), MIN(wert), MAX(wert)\nFROM tabelle WHERE wert BETWEEN 1 AND 10 AND gruppe IN ('a', 'b')\nGROUP BY gruppe HAVING COUNT(*) > 2 ORDER BY anzahl DESC;\n\nSELECT a.name, b.name FROM a, b WHERE a.id = b.a_id;`}</pre><p>Vergleiche: =, &lt;&gt;, &lt;, &gt;, &lt;=, &gt;=; Rechenzeichen: +, -, *, /. NOT kehrt Bedingungen um. IS NULL prüft fehlende Werte. LIKE verwendet % für beliebig viele und _ für genau ein Zeichen.</p><p>Zusätzlich unterstützt PostgreSQL unter anderem JOIN sowie Änderungen mit INSERT INTO tabelle (spalte) VALUES (wert), UPDATE tabelle SET spalte = wert WHERE bedingung und DELETE FROM tabelle WHERE bedingung. Ohne WHERE betreffen UPDATE und DELETE alle Zeilen.</p><p>PostgreSQL unterscheidet sich von SQLite bzw. SQL Island: Datentypen werden strenger geprüft; Zeichenketten stehen in einfachen Anführungszeichen. Ganzzahldivision liefert eine Ganzzahl.</p><p><a href="https://cuvo.nibis.de/index.php?p=download&amp;upload=788">Ergänzende Hinweise zum Kerncurriculum, Abschnitt 8</a></p></details>
     <p><button type="button" disabled={!database || !!busy} onClick={() => void resetDatabase()}>Datenbank zurücksetzen</button></p>
