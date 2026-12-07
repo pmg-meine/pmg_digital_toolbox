@@ -1,0 +1,16 @@
+.sql-workbench { min-width: 0; }
+.sql-workbench button, .sql-workbench select { min-height: 44px; }
+.sql-workbench details { margin: .6rem 0; }
+.sql-workbench summary { cursor: pointer; padding: .5rem 0; }
+.sql-layout { display: grid; grid-template-columns: minmax(210px, 1fr) minmax(0, 3fr); gap: 1rem; }
+.sql-layout aside, .sql-layout main { min-width: 0; border: 1px solid var(--border); border-radius: .5rem; padding: 1rem; }
+.sql-layout aside ul { padding-left: 1.2rem; overflow-wrap: anywhere; }
+.sql-editor { border: 1px solid var(--border); min-height: 200px; font-size: 1rem; }
+.sql-editor .cm-editor { min-height: 200px; background: transparent; color: inherit; }
+.sql-editor .cm-gutters { background: transparent; color: inherit; border-color: var(--border); }
+.sql-table-scroll { overflow: auto; max-height: 420px; }
+.sql-table-scroll table { border-collapse: collapse; width: max-content; min-width: 100%; }
+.sql-table-scroll th, .sql-table-scroll td { border: 1px solid var(--border); padding: .4rem .6rem; text-align: left; }
+.sql-workbench pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sql-error { border: 2px solid #c33; padding: .75rem; }
+@media (max-width: 700px) { .sql-layout { grid-template-columns: 1fr; } }

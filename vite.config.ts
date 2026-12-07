@@ -12,6 +12,7 @@ function getBuildHash(): string {
 
 export default defineConfig({
   plugins: [react()],
+  worker: { format: "es" },
   define: {
     "import.meta.env.VITE_BUILD_HASH": JSON.stringify(getBuildHash()),
     "import.meta.env.VITE_BUILD_TIME": JSON.stringify(new Date().toISOString()),

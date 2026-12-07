@@ -1,0 +1,7 @@
+# SQL Explorer PoC
+
+Szenarien werden in `scenarios.ts` registriert. Die Initialisierung erfolgt einmalig in einer Transaktion; die gespeicherte Szenarioversion ist ein Marker, kein automatisches Migrationssignal. Änderungen an bestehenden Datensätzen werden nicht automatisch eingespielt. Inkompatible Änderungen benötigen eine explizite Migration oder einen bestätigten Reset. Der IndexedDB-Name enthält den Vite-Deployment-Basispfad, die Szenario-ID und die Speicherformatversion. PGlites Worker koordiniert Tabs derselben Datenbank. Reset entfernt Datenbankschemas innerhalb dieser einen Datenbank, keine anderen IndexedDB-Datenbanken.
+
+Die Anzeige begrenzt Ergebnisse auf 200 Zeilen; PostgreSQL und PGlite müssen jedoch zunächst das gesamte Ergebnis erzeugen und übertragen. Teure Abfragen können daher viel Speicher und Zeit benötigen. Es gibt derzeit keinen Abbruch und kein Zeitlimit. Das Schließen des Tabs kann bei einer laufenden Abfrage nötig sein. Kein SQL oder Datenbankinhalt wird durch das Werkzeug an einen Dienst übertragen.
+
+Automatisierte Tests verwenden PGlite im Speicher. IndexedDB, gleichzeitige Tabs, Worker-Assets auf GitHub Pages sowie Bedienung und Darstellung in Chromium, Firefox, Safari und iPadOS Safari sind noch manuell zu überprüfen. Der Produktionsbau allein belegt diese Laufzeitfälle nicht.

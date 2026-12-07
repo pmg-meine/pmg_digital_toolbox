@@ -15,6 +15,12 @@
     "prebuild": "npm run build:visualizer"
   },
   "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-sql": "^6.10.0",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
+    "@electric-sql/pglite": "^0.6.1",
     "jspdf": "^4.2.1",
     "qrcode": "^1.5.4",
     "react": "^19.2.0",

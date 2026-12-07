@@ -1,0 +1,107 @@
+import { useEffect, useRef, useState } from 'react';
+import { EditorState } from '@codemirror/state';
+import { EditorView, keymap, lineNumbers } from '@codemirror/view';
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { sql, PostgreSQL } from '@codemirror/lang-sql';
+import { defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import type { PGliteInterface, Results } from '@electric-sql/pglite';
+import { initialize, quoteIdentifier, reset, schema, storageName, type Column } from './database';
+import { scenarios } from './scenarios';
+import './sql-explorer.css';
+
+function Editor({ value, onChange, onRun }: { value: string; onChange: (value: string) => void; onRun: () => void }) {
+  const element = useRef<HTMLDivElement>(null);
+  const view = useRef<EditorView | null>(null);
+  const run = useRef(onRun);
+  run.current = onRun;
+  useEffect(() => {
+    if (!element.current) return;
+    const editor = new EditorView({ parent: element.current, state: EditorState.create({ doc: value, extensions: [lineNumbers(), history(), sql({ dialect: PostgreSQL }), syntaxHighlighting(defaultHighlightStyle), keymap.of([{ key: 'Mod-Enter', run: () => { run.current(); return true; } }, ...defaultKeymap, ...historyKeymap, indentWithTab]), EditorView.lineWrapping, EditorView.updateListener.of(update => { if (update.docChanged) onChange(update.state.doc.toString()); }), EditorView.contentAttributes.of({ 'aria-label': 'SQL-Editor' })] }) });
+    view.current = editor;
+    return () => { editor.destroy(); view.current = null; };
+  }, []);
+  useEffect(() => { const editor = view.current; if (editor && editor.state.doc.toString() !== value) editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: value } }); }, [value]);
+  return <div ref={element} className="sql-editor" />;
+}
+
+function ResultTable({ result }: { result: Results }) {
+  const rows = result.rows as unknown as unknown[][];
+  return <><p>{rows.length === 0 ? 'Keine Datensätze gefunden.' : `${rows.length} Datensätze gefunden.`}{rows.length > 200 && ` Angezeigt: 200 von ${rows.length}.`}</p><div className="sql-table-scroll"><table><thead><tr>{result.fields.map((field, index) => <th key={index}>{field.name}</th>)}</tr></thead><tbody>{rows.slice(0, 200).map((row, index) => <tr key={index}>{row.map((value, column) => <td key={column}>{value === null ? <em>NULL</em> : value === '' ? <em>„“</em> : value instanceof Date ? value.toISOString() : typeof value === 'object' ? JSON.stringify(value) : String(value)}</td>)}</tr>)}</tbody></table></div></>;
+}
+
+export default function SqlExplorer() {
+  const [scenarioId, setScenarioId] = useState(scenarios[0].id);
+  const scenario = scenarios.find(item => item.id === scenarioId) ?? scenarios[0];
+  const [database, setDatabase] = useState<PGliteInterface | null>(null);
+  const [columns, setColumns] = useState<Column[]>([]);
+  const [selected, setSelected] = useState('');
+  const [preview, setPreview] = useState<Results | null>(null);
+  const [query, setQuery] = useState(scenario.example);
+  const [results, setResults] = useState<Results[]>([]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState('Datenbank wird geladen …');
+  const [elapsed, setElapsed] = useState(0);
+  const [historyItems, setHistoryItems] = useState<string[]>([]);
+  const key = storageName(import.meta.env.BASE_URL, scenario);
+
+  useEffect(() => {
+    let cancelled = false;
+    let connection: PGliteInterface | null = null;
+    setDatabase(null); setColumns([]); setPreview(null); setSelected(''); setResults([]); setError(''); setBusy('Datenbank wird geladen …'); setQuery(scenario.example);
+    try { setHistoryItems(JSON.parse(localStorage.getItem(`${key}:history`) || '[]')); } catch { setHistoryItems([]); }
+    (async () => {
+      try {
+        const { PGliteWorker } = await import('@electric-sql/pglite/worker');
+        connection = await PGliteWorker.create(new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }), { dataDir: `idb://${key}`, id: key });
+        await initialize(connection, scenario);
+        const discovered = await schema(connection);
+        if (!cancelled) { setColumns(discovered); setDatabase(connection); setBusy(''); }
+        else await connection.close();
+      } catch (problem) { if (!cancelled) { setError(String(problem)); setBusy(''); } if (connection) await connection.close(); }
+    })();
+    return () => { cancelled = true; if (connection) void connection.close(); };
+  }, [key]);
+
+  async function runQuery() {
+    if (!database || busy || !query.trim()) return;
+    setBusy('Abfrage wird ausgeführt …'); setError(''); setResults([]);
+    const nextHistory = [query, ...historyItems.filter(item => item !== query)].slice(0, 50);
+    setHistoryItems(nextHistory);
+    try { localStorage.setItem(`${key}:history`, JSON.stringify(nextHistory)); } catch { /* Storage may be disabled. */ }
+    const start = performance.now();
+    try {
+      const output = await database.exec(query, { rowMode: 'array' });
+      setElapsed(performance.now() - start); setResults(output);
+    } catch (problem) { setError(problem instanceof Error ? problem.message : String(problem)); }
+    finally {
+      try { setColumns(await schema(database)); setPreview(null); } catch { /* The query may have changed the schema. */ }
+      setBusy('');
+    }
+  }
+  async function showTable(table: string, tableSchema: string) {
+    if (!database || busy) return;
+    setSelected(`${tableSchema}.${table}`); setBusy('Vorschau wird geladen …'); setError('');
+    try { setPreview(await database.query(`SELECT * FROM ${quoteIdentifier(tableSchema)}.${quoteIdentifier(table)} LIMIT 100`, [], { rowMode: 'array' })); }
+    catch (problem) { setError(String(problem)); setPreview(null); }
+    finally { setBusy(''); }
+  }
+  async function resetDatabase() {
+    if (!database || busy || !window.confirm(`Datenbank „${scenario.name}“ wirklich zurücksetzen? Alle Änderungen an diesem Szenario gehen verloren.`)) return;
+    setBusy('Datenbank wird zurückgesetzt …'); setError('');
+    try { await reset(database, scenario); setColumns(await schema(database)); setPreview(null); setSelected(''); setResults([]); }
+    catch (problem) { setError(String(problem)); }
+    finally { setBusy(''); }
+  }
+  const tables = Array.from(new Map(columns.map(column => [`${column.table_schema}.${column.table_name}`, column])).values());
+  return <div className="sql-workbench">
+    <p>Erkunde eine relationale Datenbank und probiere eigene SQL-Abfragen aus. {scenario.description}</p>
+    <label>Szenario <select value={scenarioId} disabled={!!busy} onChange={event => setScenarioId(event.target.value)}>{scenarios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+    <p>Die Datenbank wird lokal in diesem Browser gespeichert. Beim Löschen der Websitedaten, im privaten Modus oder auf einem anderen Gerät können Änderungen fehlen oder verloren gehen.</p>
+    {busy && <p role="status">{busy}</p>}{error && <pre className="sql-error" role="alert">{error}</pre>}
+    <div className="sql-layout"><aside><h2>Tabellen</h2>{tables.map(table => { const id = `${table.table_schema}.${table.table_name}`; return <details key={id}><summary>{id}</summary><button type="button" disabled={!!busy} onClick={() => void showTable(table.table_name, table.table_schema)}>Datensätze ansehen</button><ul>{columns.filter(column => `${column.table_schema}.${column.table_name}` === id).map(column => <li key={column.column_name}><strong>{column.column_name}</strong> · {column.data_type}{column.primary_key && ' · Primärschlüssel'}{column.foreign_key && ` · Fremdschlüssel → ${column.foreign_key}`}{column.is_nullable === 'YES' && ' · NULL möglich'}</li>)}</ul></details>; })}</aside>
+    <main><h2>SQL-Editor</h2><Editor value={query} onChange={setQuery} onRun={() => void runQuery()} /><p><button type="button" disabled={!database || !!busy} onClick={() => void runQuery()}>Ausführen</button> <small>Strg+Enter / Cmd+Enter</small></p><h2>Abfrageergebnis</h2>{results.map((result, index) => <section key={index}>{results.length > 1 && <h3>Ergebnis {index + 1}</h3>}{result.fields.length ? <ResultTable result={result} /> : <p>Abfrage erfolgreich ausgeführt.{result.affectedRows !== undefined && ` ${result.affectedRows} Datensätze betroffen.`}</p>}</section>)}{results.length > 0 && <p>Dauer: {elapsed.toFixed(0)} ms</p>}{preview && <section><h2>Vorschau: {selected}</h2><p>Die Vorschau zeigt höchstens 100 Datensätze.</p><ResultTable result={preview} /></section>}</main></div>
+    <details><summary>Verlauf</summary>{historyItems.map((item, index) => <p key={index}><button type="button" onClick={() => setQuery(item)}>In den Editor übernehmen</button> <code>{item}</code></p>)}<button type="button" onClick={() => { setHistoryItems([]); try { localStorage.removeItem(`${key}:history`); } catch { /* Storage may be disabled. */ } }}>Verlauf löschen</button></details>
+    <details><summary>SQL-Referenz</summary><p>Das niedersächsische Abitur behandelt unter anderem diese Abfragen (Beispiele mit allgemeinen Tabellennamen):</p><pre>{`SELECT DISTINCT name AS person FROM tabelle\nWHERE (alter >= 10 AND ort LIKE 'Ha%') OR name LIKE '_na'\nORDER BY person ASC LIMIT 10;\n\nSELECT gruppe, COUNT(*) AS anzahl, AVG(wert), SUM(wert), MIN(wert), MAX(wert)\nFROM tabelle WHERE wert BETWEEN 1 AND 10 AND gruppe IN ('a', 'b')\nGROUP BY gruppe HAVING COUNT(*) > 2 ORDER BY anzahl DESC;\n\nSELECT a.name, b.name FROM a, b WHERE a.id = b.a_id;`}</pre><p>Vergleiche: =, &lt;&gt;, &lt;, &gt;, &lt;=, &gt;=; Rechenzeichen: +, -, *, /. NOT kehrt Bedingungen um. IS NULL prüft fehlende Werte. LIKE verwendet % für beliebig viele und _ für genau ein Zeichen.</p><p>Zusätzlich unterstützt PostgreSQL unter anderem JOIN sowie Änderungen mit INSERT INTO tabelle (spalte) VALUES (wert), UPDATE tabelle SET spalte = wert WHERE bedingung und DELETE FROM tabelle WHERE bedingung. Ohne WHERE betreffen UPDATE und DELETE alle Zeilen.</p><p>PostgreSQL unterscheidet sich von SQLite bzw. SQL Island: Datentypen werden strenger geprüft; Zeichenketten stehen in einfachen Anführungszeichen. Ganzzahldivision liefert eine Ganzzahl.</p><p><a href="https://cuvo.nibis.de/index.php?p=download&amp;upload=788">Ergänzende Hinweise zum Kerncurriculum, Abschnitt 8</a></p></details>
+    <p><button type="button" disabled={!database || !!busy} onClick={() => void resetDatabase()}>Datenbank zurücksetzen</button></p>
+  </div>;
+}
