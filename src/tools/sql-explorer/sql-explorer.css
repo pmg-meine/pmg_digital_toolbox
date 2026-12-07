@@ -1,4 +1,10 @@
 .sql-workbench { min-width: 0; }
+.sql-loading { min-height: 18rem; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 2rem; border: 1px solid var(--border); border-radius: .5rem; }
+.sql-loading h2 { margin-bottom: .5rem; }
+.sql-loading p { margin: .25rem 0; }
+.sql-loading-spinner { width: 2.5rem; height: 2.5rem; border: .25rem solid var(--border); border-top-color: currentColor; border-radius: 50%; animation: sql-loading-spin 1s linear infinite; }
+@keyframes sql-loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sql-loading-spinner { animation: none; } }
 .sql-workbench button, .sql-workbench select { min-height: 44px; }
 .sql-workbench details { margin: .6rem 0; }
 .sql-workbench summary { cursor: pointer; padding: .5rem 0; }

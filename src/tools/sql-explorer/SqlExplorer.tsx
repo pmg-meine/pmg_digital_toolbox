@@ -40,6 +40,7 @@ export default function SqlExplorer() {
   const [results, setResults] = useState<Results[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('Datenbank wird geladen …');
+  const [initializing, setInitializing] = useState(true);
   const [elapsed, setElapsed] = useState(0);
   const [historyItems, setHistoryItems] = useState<string[]>([]);
   const key = storageName(import.meta.env.BASE_URL, scenario);
@@ -47,7 +48,7 @@ export default function SqlExplorer() {
   useEffect(() => {
     let cancelled = false;
     let connection: PGliteInterface | null = null;
-    setDatabase(null); setColumns([]); setPreview(null); setSelected(''); setResults([]); setError(''); setBusy('Datenbank wird geladen …'); setQuery(scenario.example);
+    setInitializing(true); setDatabase(null); setColumns([]); setPreview(null); setSelected(''); setResults([]); setError(''); setBusy('Datenbank wird geladen …'); setQuery(scenario.example);
     try { setHistoryItems(JSON.parse(localStorage.getItem(`${key}:history`) || '[]')); } catch { setHistoryItems([]); }
     (async () => {
       try {
@@ -55,9 +56,9 @@ export default function SqlExplorer() {
         connection = await PGliteWorker.create(new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }), { dataDir: `idb://${key}`, id: key });
         await initialize(connection, scenario);
         const discovered = await schema(connection);
-        if (!cancelled) { setColumns(discovered); setDatabase(connection); setBusy(''); }
+        if (!cancelled) { setColumns(discovered); setDatabase(connection); setBusy(''); setInitializing(false); }
         else await connection.close();
-      } catch (problem) { if (!cancelled) { setError(String(problem)); setBusy(''); } if (connection) await connection.close(); }
+      } catch (problem) { if (!cancelled) { setError(String(problem)); setBusy(''); setInitializing(false); } if (connection) await connection.close(); }
     })();
     return () => { cancelled = true; if (connection) void connection.close(); };
   }, [key]);
@@ -93,9 +94,17 @@ export default function SqlExplorer() {
     finally { setBusy(''); }
   }
   const tables = Array.from(new Map(columns.map(column => [`${column.table_schema}.${column.table_name}`, column])).values());
+  if (initializing) {
+    return <div className="sql-loading" role="status" aria-live="polite">
+      <div className="sql-loading-spinner" aria-hidden="true" />
+      <h2>Datenbank wird vorbereitet …</h2>
+      <p>Der SQL Explorer lädt die Datenbank. Das kann beim ersten Öffnen einen Moment dauern.</p>
+      <p>Bitte warte, bis die Datenbank bereit ist.</p>
+    </div>;
+  }
   return <div className="sql-workbench">
     <p>Erkunde eine relationale Datenbank und probiere eigene SQL-Abfragen aus. {scenario.description}</p>
-    <label>Szenario <select value={scenarioId} disabled={!!busy} onChange={event => setScenarioId(event.target.value)}>{scenarios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+    <label>Szenario <select value={scenarioId} disabled={!!busy} onChange={event => { setInitializing(true); setScenarioId(event.target.value); }}>{scenarios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
     <p>Die Datenbank wird lokal in diesem Browser gespeichert. Beim Löschen der Websitedaten, im privaten Modus oder auf einem anderen Gerät können Änderungen fehlen oder verloren gehen.</p>
     {busy && <p role="status">{busy}</p>}{error && <pre className="sql-error" role="alert">{error}</pre>}
     <div className="sql-layout"><aside><h2>Tabellen</h2>{tables.map(table => { const id = `${table.table_schema}.${table.table_name}`; return <details key={id}><summary>{id}</summary><button type="button" disabled={!!busy} onClick={() => void showTable(table.table_name, table.table_schema)}>Datensätze ansehen</button><ul>{columns.filter(column => `${column.table_schema}.${column.table_name}` === id).map(column => <li key={column.column_name}><strong>{column.column_name}</strong> · {column.data_type}{column.primary_key && ' · Primärschlüssel'}{column.foreign_key && ` · Fremdschlüssel → ${column.foreign_key}`}{column.is_nullable === 'YES' && ' · NULL möglich'}</li>)}</ul></details>; })}</aside>
