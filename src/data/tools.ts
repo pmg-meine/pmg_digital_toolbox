@@ -18,6 +18,19 @@ export type Tool = {
 // The catalog is the single source of truth: add an entry when adding a tool.
 export const tools: Tool[] = [
   {
+    slug: "sql-explorer",
+    component: lazy(() => import("../tools/sql-explorer/SqlExplorer")),
+    title: "SQL Explorer",
+    subject: "Informatik",
+    description: "Eine relationale Datenbank mit SQL erkunden und verändern.",
+    grades: "Jg. 10–13",
+    tags: ["SQL", "Datenbank", "PostgreSQL", "Abfragen", "Informatik"],
+    learningGoal: "Relationale Datenbanken mit SQL untersuchen und verändern.",
+    exampleActivity: "Untersuche, welche Bücher noch nicht zurückgegeben wurden.",
+    badge: "Interaktiv",
+    icon: "▤",
+  },
+  {
     slug: "parabel-trainer",
     component: lazy(() => import("../tools/parabel-trainer/ParabelTrainer")),
     title: "Parabeln umwandeln",
