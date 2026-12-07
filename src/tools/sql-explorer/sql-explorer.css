@@ -27,3 +27,8 @@
 .sql-preview-dialog form { margin-top: 1rem; }
 [data-theme="dark"] .sql-preview-dialog { background: #29212f; }
 @media (max-width: 700px) { .sql-layout { grid-template-columns: 1fr; } }
+.sql-history-item { display: flex; align-items: center; gap: .75rem; }
+.sql-history-item code { flex: 0 1 auto; min-width: 0; }
+.sql-history-item span { color: #666; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sql-history-success { background: #e3f3e5; color: #172a1a; }
+.sql-history-error { background: #f9e3e3; color: #391b1b; }

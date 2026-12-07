@@ -30,6 +30,44 @@ function ResultTable({ result }: { result: Results }) {
   return <><p>{rows.length === 0 ? 'Keine Datensätze gefunden.' : `${rows.length} Datensätze gefunden.`}{rows.length > 200 && ` Angezeigt: 200 von ${rows.length}.`}</p><div className="sql-table-scroll"><table><thead><tr>{result.fields.map((field, index) => <th key={index}>{field.name}</th>)}</tr></thead><tbody>{rows.slice(0, 200).map((row, index) => <tr key={index}>{row.map((value, column) => <td key={column}>{value === null ? <em>NULL</em> : value === '' ? <em>„“</em> : value instanceof Date ? value.toISOString() : typeof value === 'object' ? JSON.stringify(value) : String(value)}</td>)}</tr>)}</tbody></table></div></>;
 }
 
+function openResults(results: Results[], elapsed: number) {
+  const tab = window.open('', '_blank');
+  if (!tab) {
+    window.alert('Der neue Tab konnte nicht geöffnet werden. Bitte erlaube Pop-ups für diese Seite.');
+    return;
+  }
+  tab.opener = null;
+  const doc = tab.document;
+  doc.title = 'SQL-Abfrageergebnis';
+  const heading = doc.createElement('h1');
+  heading.textContent = 'SQL-Abfrageergebnis';
+  doc.body.append(heading);
+  results.forEach((result, index) => {
+    const title = doc.createElement('h2');
+    title.textContent = `Ergebnis ${index + 1}`;
+    doc.body.append(title);
+    const summary = doc.createElement('p');
+    summary.textContent = result.fields.length ? `${result.rows.length} Datensätze gefunden.` : `Abfrage erfolgreich ausgeführt. ${result.affectedRows ?? 0} Datensätze betroffen.`;
+    doc.body.append(summary);
+    if (!result.fields.length) return;
+    const table = doc.createElement('table');
+    const header = table.createTHead().insertRow();
+    result.fields.forEach(field => { const cell = doc.createElement('th'); cell.textContent = field.name; header.append(cell); });
+    const body = table.createTBody();
+    (result.rows as unknown as unknown[][]).forEach(row => {
+      const tr = body.insertRow();
+      row.forEach(value => { const cell = tr.insertCell(); cell.textContent = value === null ? 'NULL' : value === '' ? '„“' : value instanceof Date ? value.toISOString() : typeof value === 'object' ? JSON.stringify(value) : String(value); });
+    });
+    doc.body.append(table);
+  });
+  const duration = doc.createElement('p');
+  duration.textContent = `Dauer: ${elapsed.toFixed(0)} ms`;
+  doc.body.append(duration);
+  const style = doc.createElement('style');
+  style.textContent = 'body { font: 16px system-ui, sans-serif; margin: 2rem; } table { border-collapse: collapse; } th, td { border: 1px solid #888; padding: .4rem .6rem; text-align: left; }';
+  doc.head.append(style);
+}
+
 function TablePreview({ result, table, page, total, busy, onPage, onClose }: { result: Results; table: string; page: number; total: number; busy: boolean; onPage: (page: number) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -46,8 +84,12 @@ function TablePreview({ result, table, page, total, busy, onPage, onClose }: { r
   </dialog>;
 }
 
-function QueryHistory({ items, onSelect, onClear }: { items: string[]; onSelect: (query: string) => void; onClear: () => void }) {
+type HistoryItem = { query: string; success?: boolean; detail?: string };
+
+function QueryHistory({ items, onSelect, onClear }: { items: HistoryItem[]; onSelect: (query: string) => void; onClear: () => void }) {
   const list = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { if (list.current) list.current.scrollTop = list.current.scrollHeight; }, [items]);
 
   return <details onToggle={event => {
     if (event.currentTarget.open && list.current) list.current.scrollTop = list.current.scrollHeight;
@@ -55,7 +97,7 @@ function QueryHistory({ items, onSelect, onClear }: { items: string[]; onSelect:
     <summary>Abfrageverlauf</summary>
     {items.length === 0 ? <p>Der Verlauf ist leer.</p> : <>
       <div className="sql-history-list" ref={list} aria-label="Bisherige Abfragen">
-        {[...items].reverse().map((item, index) => <button className="sql-history-item" type="button" key={index} onClick={() => onSelect(item)} title={item}><code>{item}</code></button>)}
+        {[...items].reverse().map((item, index) => <button className={`sql-history-item ${item.success === undefined ? '' : item.success ? 'sql-history-success' : 'sql-history-error'}`} type="button" key={index} onClick={() => onSelect(item.query)} title={[item.query, item.detail].filter(Boolean).join(' — ')}><code>{item.query}</code>{item.detail && <span>{item.detail}</span>}</button>)}
       </div>
       <button type="button" onClick={onClear}>Verlauf löschen</button>
     </>}
@@ -78,7 +120,7 @@ export default function SqlExplorer() {
   const [busy, setBusy] = useState('Datenbank wird geladen …');
   const [initializing, setInitializing] = useState(true);
   const [elapsed, setElapsed] = useState(0);
-  const [historyItems, setHistoryItems] = useState<string[]>([]);
+  const [historyItems, setHistoryItems] = useState<HistoryItem[]>([]);
   const key = storageName(import.meta.env.BASE_URL, scenario);
 
   useEffect(() => {
@@ -97,7 +139,10 @@ export default function SqlExplorer() {
     let cancelled = false;
     let connection: PGliteInterface | null = null;
     setInitializing(true); setDatabase(null); setColumns([]); setPreview(null); setSelected(''); setResults([]); setError(''); setBusy('Datenbank wird geladen …'); setQuery(scenario.example);
-    try { setHistoryItems(JSON.parse(localStorage.getItem(`${key}:history`) || '[]')); } catch { setHistoryItems([]); }
+    try {
+      const saved: (string | HistoryItem)[] = JSON.parse(localStorage.getItem(`${key}:history`) || '[]');
+      setHistoryItems(saved.map(item => typeof item === 'string' ? { query: item } : item));
+    } catch { setHistoryItems([]); }
     (async () => {
       try {
         const { PGliteWorker } = await import('@electric-sql/pglite/worker');
@@ -114,14 +159,22 @@ export default function SqlExplorer() {
   async function runQuery() {
     if (!database || busy || !query.trim()) return;
     setBusy('Abfrage wird ausgeführt …'); setError(''); setResults([]);
-    const nextHistory = [query, ...historyItems.filter(item => item !== query)].slice(0, 50);
-    setHistoryItems(nextHistory);
-    try { localStorage.setItem(`${key}:history`, JSON.stringify(nextHistory)); } catch { /* Storage may be disabled. */ }
+    function saveHistory(item: HistoryItem) {
+      const nextHistory = [item, ...historyItems].slice(0, 50);
+      setHistoryItems(nextHistory);
+      try { localStorage.setItem(`${key}:history`, JSON.stringify(nextHistory)); } catch { /* Storage may be disabled. */ }
+    }
     const start = performance.now();
     try {
       const output = await database.exec(query, { rowMode: 'array' });
       setElapsed(performance.now() - start); setResults(output);
-    } catch (problem) { setError(problem instanceof Error ? problem.message : String(problem)); }
+      const count = output.reduce((total, result) => total + (result.fields.length ? result.rows.length : (result.affectedRows ?? 0)), 0);
+      saveHistory({ query, success: true, detail: `${count} Datensätze` });
+    } catch (problem) {
+      const message = problem instanceof Error ? problem.message : String(problem);
+      setError(message);
+      saveHistory({ query, success: false, detail: message });
+    }
     finally {
       try { setColumns(await schema(database)); setPreview(null); } catch { /* The query may have changed the schema. */ }
       setBusy('');
@@ -159,14 +212,11 @@ export default function SqlExplorer() {
     </div>;
   }
   return <div className="sql-workbench">
-    <p>Erkunde eine relationale Datenbank und probiere eigene SQL-Abfragen aus. {scenario.description}</p>
-    <label>Szenario <select value={scenarioId} disabled={!!busy} onChange={event => { setScenarioId(event.target.value); }}>{scenarios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
     <p>Die Datenbank wird lokal in diesem Browser gespeichert. Beim Löschen der Websitedaten, im privaten Modus oder auf einem anderen Gerät können Änderungen fehlen oder verloren gehen.</p>
     {busy && <p role="status">{busy}</p>}
-    <div className="sql-layout"><aside><h2>Tabellen</h2>{tables.map(table => { const id = `${table.table_schema}.${table.table_name}`; return <details key={id}><summary>{id}</summary><button type="button" disabled={!!busy} onClick={() => void showTable(table.table_name, table.table_schema)}>Datensätze ansehen</button><ul>{columns.filter(column => `${column.table_schema}.${column.table_name}` === id).map(column => <li key={column.column_name}><strong>{column.column_name}</strong> · {column.data_type}{column.primary_key && ' · Primärschlüssel'}{column.foreign_key && ` · Fremdschlüssel → ${column.foreign_key}`}{column.is_nullable === 'YES' && ' · NULL möglich'}</li>)}</ul></details>; })}</aside>
-    <main><h2>SQL-Editor</h2><QueryHistory items={historyItems} onSelect={setQuery} onClear={() => { setHistoryItems([]); try { localStorage.removeItem(`${key}:history`); } catch { /* Storage may be disabled. */ } }} /><Editor value={query} onChange={setQuery} onRun={() => void runQuery()} /><p><button type="button" disabled={!database || !!busy} onClick={() => void runQuery()}>Ausführen</button> <small>Strg+Enter / Cmd+Enter</small></p>{error && <pre className="sql-error" role="alert">{error}</pre>}<h2>Abfrageergebnis</h2>{results.map((result, index) => <section key={index}>{results.length > 1 && <h3>Ergebnis {index + 1}</h3>}{result.fields.length ? <ResultTable result={result} /> : <p>Abfrage erfolgreich ausgeführt.{result.affectedRows !== undefined && ` ${result.affectedRows} Datensätze betroffen.`}</p>}</section>)}{results.length > 0 && <p>Dauer: {elapsed.toFixed(0)} ms</p>}</main></div>
+    <div className="sql-layout"><aside><h2>Tabellen</h2><label>Szenario <select value={scenarioId} disabled={!!busy} onChange={event => { setScenarioId(event.target.value); }}>{scenarios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><p><button type="button" disabled={!database || !!busy} onClick={() => void resetDatabase()}>Datenbank zurücksetzen</button></p>{tables.map(table => { const id = `${table.table_schema}.${table.table_name}`; return <details key={id}><summary>{id}</summary><button type="button" disabled={!!busy} onClick={() => void showTable(table.table_name, table.table_schema)}>Datensätze ansehen</button><ul>{columns.filter(column => `${column.table_schema}.${column.table_name}` === id).map(column => <li key={column.column_name}><strong>{column.column_name}</strong> · {column.data_type}{column.primary_key && ' · Primärschlüssel'}{column.foreign_key && ` · Fremdschlüssel → ${column.foreign_key}`}{column.is_nullable === 'YES' && ' · NULL möglich'}</li>)}</ul></details>; })}</aside>
+    <main><h2>SQL-Editor</h2><QueryHistory items={historyItems} onSelect={setQuery} onClear={() => { setHistoryItems([]); try { localStorage.removeItem(`${key}:history`); } catch { /* Storage may be disabled. */ } }} /><Editor value={query} onChange={setQuery} onRun={() => void runQuery()} /><p><button type="button" disabled={!database || !!busy} onClick={() => void runQuery()}>Ausführen</button> <small>Strg+Enter / Cmd+Enter</small></p>{error && <pre className="sql-error" role="alert">{error}</pre>}<h2>Abfrageergebnis</h2>{results.length > 0 && <button type="button" onClick={() => openResults(results, elapsed)}>Ergebnisse in neuem Tab öffnen</button>}{results.map((result, index) => <section key={index}>{results.length > 1 && <h3>Ergebnis {index + 1}</h3>}{result.fields.length ? <ResultTable result={result} /> : <p>Abfrage erfolgreich ausgeführt.{result.affectedRows !== undefined && ` ${result.affectedRows} Datensätze betroffen.`}</p>}</section>)}{results.length > 0 && <p>Dauer: {elapsed.toFixed(0)} ms</p>}</main></div>
     {preview && previewTable && <TablePreview result={preview} table={selected} page={previewPage} total={previewTotal} busy={!!busy} onPage={page => void showTable(previewTable.name, previewTable.schema, page)} onClose={() => setPreview(null)} />}
     <details><summary>SQL-Referenz</summary><p>Das niedersächsische Abitur behandelt unter anderem diese Abfragen (Beispiele mit allgemeinen Tabellennamen):</p><pre>{`SELECT DISTINCT name AS person FROM tabelle\nWHERE (alter >= 10 AND ort LIKE 'Ha%') OR name LIKE '_na'\nORDER BY person ASC LIMIT 10;\n\nSELECT gruppe, COUNT(*) AS anzahl, AVG(wert), SUM(wert), MIN(wert), MAX(wert)\nFROM tabelle WHERE wert BETWEEN 1 AND 10 AND gruppe IN ('a', 'b')\nGROUP BY gruppe HAVING COUNT(*) > 2 ORDER BY anzahl DESC;\n\nSELECT a.name, b.name FROM a, b WHERE a.id = b.a_id;`}</pre><p>Vergleiche: =, &lt;&gt;, &lt;, &gt;, &lt;=, &gt;=; Rechenzeichen: +, -, *, /. NOT kehrt Bedingungen um. IS NULL prüft fehlende Werte. LIKE verwendet % für beliebig viele und _ für genau ein Zeichen.</p><p>Zusätzlich unterstützt PostgreSQL unter anderem JOIN sowie Änderungen mit INSERT INTO tabelle (spalte) VALUES (wert), UPDATE tabelle SET spalte = wert WHERE bedingung und DELETE FROM tabelle WHERE bedingung. Ohne WHERE betreffen UPDATE und DELETE alle Zeilen.</p><p>PostgreSQL unterscheidet sich von SQLite bzw. SQL Island: Datentypen werden strenger geprüft; Zeichenketten stehen in einfachen Anführungszeichen. Ganzzahldivision liefert eine Ganzzahl.</p><p><a href="https://cuvo.nibis.de/index.php?p=download&amp;upload=788">Ergänzende Hinweise zum Kerncurriculum, Abschnitt 8</a></p></details>
-    <p><button type="button" disabled={!database || !!busy} onClick={() => void resetDatabase()}>Datenbank zurücksetzen</button></p>
   </div>;
 }
