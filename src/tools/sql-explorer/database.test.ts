@@ -16,6 +16,13 @@ describe('SQL Explorer database', () => {
     const other = await PGlite.create();
     try { await initialize(other, school); expect((await other.query('SELECT * FROM schueler ORDER BY id')).rows).toEqual((await db.query('SELECT * FROM schueler ORDER BY id')).rows); } finally { await other.close(); }
   }, 60000);
+  it('retrieves successive preview pages without truncating the table', async () => {
+    const first = await db.query('SELECT * FROM schueler LIMIT 100 OFFSET $1', [0], { rowMode: 'array' });
+    const last = await db.query('SELECT * FROM schueler LIMIT 100 OFFSET $1', [800], { rowMode: 'array' });
+    expect(first.rows).toHaveLength(100);
+    expect(last.rows).toHaveLength(50);
+    expect(first.rows).not.toContainEqual(last.rows[0]);
+  });
   it('supports curriculum queries and SQL modifications', async () => {
     const queries = [
       "SELECT * FROM schueler WHERE klasse = '10a'",
