@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nullstellen der Normalparabel</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--tx:#1d2330;--mut:#5b6475;--ac:#2f6fed;--ok:#1a8f4c;--bad:#cf3a3a;--ln:#d9dde5;--par:#d6336c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171d;--card:#1e232c;--tx:#e8ebf1;--mut:#9aa3b5;--ac:#6b9bff;--ok:#4cc884;--bad:#ff7070;--ln:#343b48;--par:#ff7aa8}}
+:root[data-theme="dark"]{--bg:#14171d;--card:#1e232c;--tx:#e8ebf1;--mut:#9aa3b5;--ac:#6b9bff;--ok:#4cc884;--bad:#ff7070;--ln:#343b48;--par:#ff7aa8}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:0 0 12px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tab{flex:1;padding:10px;border:1px solid var(--ln);background:var(--card);color:var(--tx);border-radius:10px;font:inherit;font-weight:600;cursor:pointer}
+.tab.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:16px}
+.row{display:flex;gap:16px;flex-wrap:wrap}
+.row>*{flex:1 1 300px;min-width:0}
+svg{width:100%;max-width:360px;height:auto;background:var(--card);border:1px solid var(--ln);border-radius:8px;cursor:crosshair;touch-action:manipulation}
+button.b{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--ln);background:var(--card);color:var(--tx);cursor:pointer}
+button.b.p{background:var(--ac);border-color:var(--ac);color:#fff}
+button.b.on{outline:2px solid var(--ac)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+input,select{font:inherit;width:4.2em;padding:4px 6px;border:2px solid var(--ln);border-radius:6px;background:var(--bg);color:var(--tx);text-align:center}
+select{width:auto}
+input.ok,select.ok{border-color:var(--ok)}input.bad,select.bad{border-color:var(--bad)}
+.fb{min-height:1.5em;font-weight:600}.fb.ok{color:var(--ok)}.fb.bad{color:var(--bad)}.fb.hint{color:var(--ac)}
+.mut{color:var(--mut)}
+.eq{font-size:1.15rem;padding:6px 0;border-bottom:1px dashed var(--ln);display:flex;justify-content:space-between;gap:8px}
+.eq small{color:var(--ok);font-size:.85rem;align-self:center}
+.opt{display:block;width:100%;text-align:left;margin:6px 0}
+h2{font-size:1.05rem;margin:14px 0 6px}
+[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Nullstellen einer verschobenen Normalparabel</h1>
+<div class="tabs"><button class="tab on" data-t="1">1 · Am Graphen</button><button class="tab" data-t="2">2 · Rechnerisch</button></div>
+
+<section id="t1" class="card"><div class="row">
+ <div><svg id="g" viewBox="0 0 360 480"></svg><div class="mut" style="font-size:.85rem">Klicke auf einen Punkt, um ihn zu setzen; nochmal klicken entfernt ihn.</div></div>
+ <div>
+  <p><b id="fn1"></b></p>
+  <h2>Aufgabe 1</h2>
+  <p>Markiere alle Nullstellen im Koordinatensystem und gib an, wie viele es gibt.</p>
+  <div class="btns" id="cnt"><span>Anzahl:</span><button class="b" data-n="0">0</button><button class="b" data-n="1">1</button><button class="b" data-n="2">2</button></div>
+  <div id="a1btns" class="btns"><button class="b p" id="chk1">Prüfen</button></div>
+  <div id="l" hidden><h2>Aufgabe 2</h2><div id="lt"></div><div class="btns"><button class="b p" id="chk2">Prüfen</button></div>
+  <div id="a3" hidden><h2>Aufgabe 3</h2><div id="nt"></div><div class="btns"><button class="b p" id="chk4">Prüfen</button></div></div></div>
+  <div class="btns"><button class="b" id="h1">Hinweis</button><button class="b" id="n1">Neu</button></div>
+  <div class="fb" id="fb1"></div>
+ </div></div></section>
+
+<section id="t2" class="card" hidden>
+ <p><b id="fn2"></b></p>
+ <p>Berechne die Nullstellen, d. h. löse <span id="eq0"></span>. Wähle jeweils die passende Umformung.</p>
+ <div id="lines"></div><div id="opts"></div>
+ <div id="fin" hidden><h2>Lösungsmenge</h2>
+  <p>L = { <input id="sol" style="width:9em" autocomplete="off"> } <button class="b p" id="chk3">Prüfen</button></p>
+  <div class="mut" style="font-size:.85rem">Mehrere Lösungen mit Semikolon trennen (z. B. 2; −2). Gibt es keine Lösung, lasse das Feld leer.</div></div>
+ <div class="btns"><button class="b" id="h2">Hinweis</button><button class="b" id="n2">Neu</button></div>
+ <div class="fb" id="fb2"></div>
+</section>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const f=n=>String(Math.round(n*100)/100).replace('.',',').replace('-','−');
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const parse=s=>{s=s.trim().replace(',','.').replace('−','-');return s===''||isNaN(s)?NaN:parseFloat(s)};
+function newC(){const r=Math.random();if(r<.6){const a=rnd([.5,1,1.5,2,2.5,3]);return -(a*a)}return r<.75?0:rnd([1,2,3,4])}
+const zeros=c=>c<0?[-Math.sqrt(-c),Math.sqrt(-c)]:c==0?[0]:[];
+const fterm=c=>'f(x) = x²'+(c==0?'':c<0?' − '+f(-c):' + '+f(c)); 
+const say=(id,t,k)=>{const e=$(id);e.textContent=t;e.className='fb '+(k||'')};
+
+/* Tabs */
+$$('.tab').forEach(b=>b.onclick=()=>{$$('.tab').forEach(x=>x.classList.toggle('on',x===b));$('#t1').hidden=b.dataset.t!=='1';$('#t2').hidden=b.dataset.t!=='2'});
+
+/* ---------- Tab 1 ---------- */
+const U=30,px=x=>(x+6)*U,py=y=>(6-y)*U;
+let c1,marks,cnt,stage,checked;
+function draw(){
+ let s='<clipPath id="cp"><rect width="360" height="480"/></clipPath>';
+ for(let x=-6;x<=6;x++)s+=`<line x1="${px(x)}" y1="0" x2="${px(x)}" y2="480" stroke="var(--ln)" stroke-width="${x?.6:0}"/>`;
+ for(let y=-10;y<=6;y++)s+=`<line x1="0" y1="${py(y)}" x2="360" y2="${py(y)}" stroke="var(--ln)" stroke-width=".6"/>`;
+ s+=`<line x1="0" y1="${py(0)}" x2="360" y2="${py(0)}" stroke="var(--tx)"/><line x1="${px(0)}" y1="0" x2="${px(0)}" y2="480" stroke="var(--tx)"/>`;
+ for(let x=-5;x<=5;x++)if(x)s+=`<text x="${px(x)}" y="${py(0)+13}" font-size="10" text-anchor="middle" fill="var(--mut)">${f(x)}</text>`;
+ for(let y=-9;y<=5;y++)if(y)s+=`<text x="${px(0)+4}" y="${py(y)+3}" font-size="10" fill="var(--mut)">${f(y)}</text>`;
+ let d='';for(let i=0;i<=120;i++){const x=-6+i*.1;d+=(i?'L':'M')+px(x).toFixed(1)+' '+py(x*x+c1).toFixed(1)}
+ s+=`<path d="${d}" fill="none" stroke="var(--par)" stroke-width="2.5" clip-path="url(#cp)"/>`;
+ const Z=zeros(c1);
+ marks.forEach(k=>{const [x,y]=k.split(',').map(Number);const good=y===0&&Z.includes(x);
+  const col=!checked?'var(--ac)':good?'var(--ok)':'var(--bad)';
+  s+=`<circle cx="${px(x)}" cy="${py(y)}" r="6" fill="${col}" stroke="#fff" stroke-width="1.5"/>`});
+ $('#g').innerHTML=s;
+}
+$('#g').addEventListener('click',e=>{
+ if(stage>0)return;const r=e.currentTarget.getBoundingClientRect();
+ const x=Math.round(((e.clientX-r.left)/r.width*12-6)*2)/2,y=Math.round((6-(e.clientY-r.top)/r.height*16)*2)/2;
+ const k=x+','+y;marks.has(k)?marks.delete(k):marks.add(k);checked=false;draw();
+});
+$$('#cnt .b').forEach(b=>b.onclick=()=>{if(stage>0)return;cnt=+b.dataset.n;$$('#cnt .b').forEach(x=>x.classList.toggle('on',x===b))});
+function reset1(c){
+ c1=c===undefined?newC():c;marks=new Set();cnt=null;stage=0;checked=false;
+ $('#fn1').textContent=fterm(c1).replace('f(x)','Normalparabel: y');
+ $$('#cnt .b').forEach(x=>x.classList.remove('on'));$('#l').hidden=true;$('#a3').hidden=true;$('#a1btns').hidden=false;say('#fb1','');draw();
+}
+$('#n1').onclick=newAll;
+$('#chk1').onclick=()=>{
+ const Z=zeros(c1);checked=true;draw();
+ if(cnt===null)return say('#fb1','Gib zuerst an, wie viele Nullstellen es gibt.','bad');
+ const pts=[...marks].map(k=>k.split(',').map(Number)),wrong=pts.filter(([x,y])=>!(y===0&&Z.includes(x))).length,found=Z.filter(z=>marks.has(z+',0')).length;
+ const msg=[];
+ if(cnt!==Z.length)msg.push('Die Anzahl der Nullstellen stimmt noch nicht.');
+ if(wrong)msg.push('Mindestens ein markierter Punkt ist keine Nullstelle (rot).');
+ if(found<Z.length)msg.push('Es fehlen noch Nullstellen.');
+ if(msg.length)return say('#fb1',msg.join(' '),'bad');
+ stage=1;$('#a1btns').hidden=true;buildL();
+ say('#fb1',Z.length?'Richtig! Jetzt bestimme die Koordinaten im Lückentext.':'Richtig! Die Parabel hat keine Nullstellen. Ergänze den Lückentext.','ok');
+};
+function buildL(){
+ const Z=zeros(c1),I=(c,i)=>`<input class="${c}" data-i="${i}" autocomplete="off">`;
+ let h=`<p>Der Scheitelpunkt ist S( <input id="sx" autocomplete="off"> | <input id="sy" autocomplete="off"> ).</p>`;
+ if(Z.length==2)h+=`<p>Die Parabel schneidet die x-Achse in N₁( ${I('zx',0)} | ${I('zy',0)} ) und N₂( ${I('zx',1)} | ${I('zy',1)} ) (N₁ liegt links von N₂).</p>`;
+ else if(Z.length==1)h+=`<p>Die Parabel berührt die x-Achse nur im Punkt N( ${I('zx',0)} | ${I('zy',0)} ).</p>`;
+ else h+=`<p>Die Parabel hat keine Nullstellen, weil der Scheitelpunkt <select id="sel"><option value="">?</option><option value="oben">oberhalb</option><option value="unten">unterhalb</option></select> der x-Achse liegt und die Parabel nach oben geöffnet ist.</p>`;
+ $('#lt').innerHTML=h;$('#l').hidden=false;
+}
+$('#chk2').onclick=()=>{
+ let all=true;const set=(el,ok)=>{el.className=ok?'ok':'bad';if(!ok)all=false};
+ const Z=zeros(c1);
+ set($('#sx'),parse($('#sx').value)===0);set($('#sy'),parse($('#sy').value)===c1);
+ if(Z.length){const xs=$$('.zx'),v=xs.map(e=>parse(e.value));
+  xs.forEach((e,i)=>set(e,Z.includes(v[i])&&v.indexOf(v[i])===i));
+  $$('.zy').forEach(e=>set(e,parse(e.value)===0));
+ }else set($('#sel'),$('#sel').value==='oben');
+ if(!all)return say('#fb1','Grün = richtig, rot = noch falsch. Prüfe die roten Felder.','bad');
+ if(!Z.length)return say('#fb1','Sehr gut! Alles richtig. Da es keine Nullstellen gibt, bist du fertig. Mit „Neu“ gibt es eine neue Parabel.','ok');
+ if($('#a3').hidden)buildN();
+ say('#fb1','Sehr gut! Nun die letzte Aufgabe: Gib die Nullstellen an.','ok');
+};
+function buildN(){const Z=zeros(c1),I=()=>'<input class="nx" autocomplete="off">';
+ $('#nt').innerHTML='<p>Die Nullstellen der Funktion sind '+(Z.length==2?'x₁ = '+I()+' und x₂ = '+I():'x₁ = '+I())+'.</p><div class="mut" style="font-size:.85rem">Die Nullstellen sind nur die x-Werte der Schnittpunkte mit der x-Achse. Schreibe sie mit Vorzeichen, z. B. x₁ = −2 und x₂ = +2.</div>';
+ $('#a3').hidden=false}
+$('#chk4').onclick=()=>{const Z=zeros(c1),xs=$$('.nx'),v=xs.map(e=>parse(e.value));let all=true;
+ xs.forEach((e,i)=>{const ok=Z.includes(v[i])&&v.indexOf(v[i])===i;e.className=ok?'ok':'bad';if(!ok)all=false});
+ say('#fb1',all?'Perfekt! Die Nullstellen sind '+Z.map((z,i)=>'x'+'₁₂'[i]+' = '+(z>0?'+':'')+f(z)).join(' und ')+'. Mit „Neu“ gibt es eine neue Parabel.':'Noch nicht richtig. Nullstellen sind nur die x-Werte der Schnittpunkte mit der x-Achse.',all?'ok':'bad')};
+$('#h1').onclick=()=>{
+ const Z=zeros(c1);let t;
+ if(stage===0){
+  if(cnt===null||cnt!==Z.length)t='Nullstellen sind die Schnittpunkte des Graphen mit der x-Achse. Schau, wo der Scheitelpunkt liegt: Liegt er über, auf oder unter der x-Achse? Die Parabel ist nach oben geöffnet.';
+  else t='Nullstellen haben die y-Koordinate 0, sie liegen also auf der x-Achse. Klicke genau auf die Stellen, an denen die Parabel die x-Achse trifft.';
+ }else if(!$('#a3').hidden)t='Die Nullstellen sind nur die x-Werte der Schnittpunkte mit der x-Achse (dort ist y = 0). Du hast die Punkte oben schon bestimmt: Übernimm nur die x-Koordinaten, mit Vorzeichen, z. B. x₁ = −2.';else t='Der Scheitelpunkt liegt auf der y-Achse (x = 0). Nullstellen haben immer y = 0. Lies die x-Werte am Gitter ab – es können auch halbe Schritte vorkommen. Dezimalzahlen schreibst du mit Komma, z. B. −1,5.';
+ say('#fb1','Hinweis: '+t,'hint');
+};
+
+/* ---------- Tab 2 ---------- */
+let c2,steps,si;
+function mkSteps(c){
+ const k=f(Math.abs(c)),Z=zeros(c),a=f(Math.sqrt(-c));
+ if(c<0)return{eq:`x² − ${k} = 0`,steps:[
+  {o:[[`+ ${k} auf beiden Seiten`,1],[`− ${k} auf beiden Seiten`],[`Wurzel ziehen`],[`durch ${k} teilen`]],res:`x² = ${k}`,note:`| + ${k}`,h:'Du willst x² allein auf einer Seite haben. Mit welcher Rechenoperation wird aus „− '+k+'“ eine 0?'},
+  {o:[['Wurzel ziehen (positive und negative Lösung beachten)',1],['Durch 2 teilen'],['Quadrieren'],[`+ ${k} auf beiden Seiten`]],res:`x₁ = ${a}  oder  x₂ = −${a}`,note:'| √ ziehen',h:'Die Umkehrung des Quadrierens ist das Wurzelziehen. Es gibt zwei Zahlen, deren Quadrat '+k+' ist.'}]};
+ if(c==0)return{eq:'x² = 0',steps:[{o:[['Wurzel ziehen',1],['Durch x teilen'],['+ 0 auf beiden Seiten']],res:'x = 0',note:'| √ ziehen',h:'Welche Zahl ergibt quadriert 0?'}]};
+ return{eq:`x² + ${k} = 0`,steps:[
+  {o:[[`− ${k} auf beiden Seiten`,1],[`+ ${k} auf beiden Seiten`],[`Wurzel ziehen`],[`durch ${k} teilen`]],res:`x² = −${k}`,note:`| − ${k}`,h:'Du willst x² allein auf einer Seite haben. Mit welcher Rechenoperation wird aus „+ '+k+'“ eine 0?'},
+  {o:[['Keine Lösung: Ein Quadrat ist nie negativ',1],[`Wurzel ziehen: x = ±√(−${k})`],['Beide Seiten durch x teilen']],res:'Keine reelle Zahl hat ein negatives Quadrat.',note:'',h:'Kann das Quadrat einer Zahl negativ sein? Probiere ein paar Zahlen aus.'}]};
+}
+function render2(){
+ $('#lines').innerHTML=shown.map(l=>`<div class="eq"><span>${l[0]}</span><small>${l[1]}</small></div>`).join('');
+ const st=steps.steps[si];$('#fin').hidden=!!st;
+ $('#opts').innerHTML=st?'<h2>Welche Umformung ist nötig?</h2>':'';
+ if(st){shuffle(st.o).forEach(([t,ok])=>{const b=document.createElement('button');b.className='b opt';b.textContent=t;
+  b.onclick=()=>{if(ok){shown[shown.length-1][1]=st.note;shown.push([st.res,'']);si++;say('#fb2','Richtig!','ok');render2()}else say('#fb2','Das führt nicht zum Ziel. Überlege noch einmal oder nutze den Hinweis.','bad')};$('#opts').append(b)})}
+}
+let shown;
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function reset2(c){
+ c2=c===undefined?newC():c;steps=mkSteps(c2);si=0;shown=[[steps.eq,'']];
+ $('#fn2').textContent=fterm(c2);$('#eq0').textContent='f(x) = 0';$('#sol').value='';$('#sol').className='';say('#fb2','');render2();
+}
+$('#n2').onclick=newAll;
+$('#chk3').onclick=()=>{
+ const Z=zeros(c2).sort((a,b)=>a-b),v=$('#sol').value.split(/[;\s]+/).filter(Boolean).map(parse).sort((a,b)=>a-b);
+ const ok=!v.some(isNaN)&&v.length===Z.length&&v.every((x,i)=>x===Z[i]);
+ $('#sol').className=ok?'ok':'bad';
+ say('#fb2',ok?(Z.length?'Richtig! L = { '+Z.map(f).join('; ')+' }':'Richtig! Die Lösungsmenge ist leer: L = { }'):'Noch nicht richtig. Lies die Lösungen aus der letzten Zeile ab.',ok?'ok':'bad');
+};
+$('#h2').onclick=()=>{
+ const st=steps.steps[si];
+ say('#fb2','Hinweis: '+(st?st.h:'Lies die Lösung(en) aus der letzten Zeile ab. Gibt es zwei Lösungen, schreibe beide mit Semikolon getrennt. Bei „keine Lösung“ bleibt das Feld leer.'),'hint');
+};
+
+function newAll(){const c=newC();reset1(c);reset2(c)}
+newAll();
+</script></main></body></html>

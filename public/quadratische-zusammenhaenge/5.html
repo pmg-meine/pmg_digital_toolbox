@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quadratische Gleichungen üben</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#1d2330;--card:#fff;--mut:#8a93a3;--acc:#2f5fd0;--ok:#1b7f3b;--bad:#c0392b;--bd:#d9dde5;--btn:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171d;--fg:#e8ebf2;--card:#1d222b;--mut:#7d8697;--acc:#7da2ff;--ok:#5fcf80;--bad:#ff8a7a;--bd:#323946;--btn:#14171d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14171d;--fg:#e8ebf2;--card:#1d222b;--mut:#7d8697;--acc:#7da2ff;--ok:#5fcf80;--bad:#ff8a7a;--bd:#323946;--btn:#14171d;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:1.3rem;margin:.2em 0 .6em}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px}
+.gen{font:1.35rem Georgia,serif;text-align:center;padding:6px 0 12px}
+.gen .off{color:var(--mut);opacity:.45}
+.opts p{margin:.6em 0 .2em;font-weight:600;font-size:.9rem}
+.opts label{display:inline-block;margin:2px 14px 2px 0}
+button{font:inherit;background:var(--acc);color:var(--btn);border:0;border-radius:8px;padding:8px 16px;cursor:pointer}
+button.o{background:var(--card);color:var(--fg);border:1px solid var(--bd);text-align:left;display:block;width:100%;margin:6px 0}
+button.o:hover{border-color:var(--acc)}
+#start{margin-top:12px}
+table.eqs{border-collapse:collapse;margin:8px 0 14px;font:1.2rem Georgia,serif}
+td.e{padding:4px 18px 4px 0}
+td.c{padding:4px 0 4px 12px;border-left:2px solid var(--fg);font-family:ui-monospace,monospace;font-size:1rem;white-space:nowrap}
+td.n{border-left:0}
+input[type=text]{font:1.1rem Georgia,serif;width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);margin:6px 0 8px}
+.q{font-weight:600}.hint{color:var(--mut);font-size:.85rem;margin-top:6px}
+.msg{margin-top:10px;font-weight:600}.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
+.ed{font:1.1rem Georgia,serif;min-height:1.6em;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);margin:6px 0 8px;outline:none;white-space:pre-wrap;line-height:1.8}
+.ed:empty::before{content:attr(data-ph);color:var(--mut)}
+.ed:focus{border-color:var(--acc)}
+.tb button{background:var(--card);color:var(--fg);border:1px solid var(--bd);padding:2px 14px;margin-right:6px;font-size:1.1rem}
+.rt{display:inline-flex;align-items:stretch;vertical-align:middle;margin:0 1px}
+.rt .sg{position:relative;width:.75em;flex:none}
+.rt .sg svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.rt .rad{border-top:1.5px solid currentColor;padding:1px 3px 0;min-width:.6em;min-height:1.1em;outline:none;line-height:1.1;display:inline-block}
+.rt.sqb .rad{border-top:0;padding:0 2px;min-width:.5em;line-height:1.3}
+.sqb .pl{line-height:1.3}
+.sqb sup{font-size:.65em;line-height:0}
+button.o2{background:var(--card);color:var(--fg);border:1px solid var(--bd)}
+.eqs td.l{text-align:right;padding:4px 0}.eqs td.q2{padding:4px 8px}.eqs td.o{padding:4px 8px 4px 0;font:.85rem system-ui,sans-serif;color:var(--mut)}
+.irow{display:flex;align-items:center;gap:8px}.irow .ed{flex:1;margin:6px 0 8px}.ll{font-size:1.2rem}
+</style></head><body><main>
+<h1>Quadratische Gleichungen lösen</h1>
+<section class="card" id="set">
+ <div class="gen" id="gen"></div>
+ <div class="opts">
+  <p>Diese Parameter auf den Standardwert setzen (ausblenden):</p>
+  <label><input type="checkbox" id="oa"> a = 1</label>
+  <label><input type="checkbox" id="od"> d = 0</label>
+  <label><input type="checkbox" id="oe"> e = 0</label>
+  <p>Koeffizienten</p>
+  <label><input type="checkbox" id="t_int" checked> ganzzahlig</label>
+  <label><input type="checkbox" id="t_half"> halbe Schritte (Vielfache von 0,5)</label>
+  <label><input type="checkbox" id="t_dec"> Dezimalbrüche</label>
+  <label><input type="checkbox" id="t_irr"> irrationale Zahlen</label>
+  <label><input type="checkbox" id="t_var"> Variablen</label>
+  <p>Lösungsweg</p>
+  <label><input type="checkbox" id="ost" checked> schrittweise lösen</label>
+  <p>Lösungen</p>
+  <label><input type="radio" name="lm" value="sym" checked> symbolisch (Wurzeln stehen lassen)</label>
+  <label><input type="radio" name="lm" value="app"> näherungsweise (2 Nachkommastellen)</label>
+  <div><button id="start">Aufgabe erzeugen</button> <button id="mk" class="o2">Link erzeugen</button></div><div id="lk" class="hint"></div>
+ </div>
+</section>
+<section class="card" id="task" hidden></section>
+</main>
+<script>
+const $=id=>document.getElementById(id),M='−';
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
+const sg=n=>n<0?M+Math.abs(n):''+n;
+let S=null,genV='x';
+function updGen(){
+ $('gen').innerHTML=`<span class="${$('oa').checked?'off':''}">a</span>·(${genV} ${M} <span class="${$('od').checked?'off':''}">d</span>)² + <span class="${$('oe').checked?'off':''}">e</span> = f`;
+}
+['oa','od','oe'].forEach(i=>$(i).onchange=updGen);updGen();
+
+/* ---------- Eingabe-Parser ---------- */
+const PTS=[0.7,1.9,-2.3,3.1,5.3];
+function toFn(str,v){
+ let s=str.toLowerCase().replace(/\s+/g,'').replace(/[−–—]/g,'-').replace(/[·×⋅]/g,'*').replace(/,/g,'.').replace(/²/g,'^2').replace(/sqrt|wurzel/g,'√');
+ if(!/^[0-9a-z+\-*/^().√]*$/.test(s))return null;
+ s=s.replace(/--/g,'+').replace(/\+\++/g,'+').replace(/^\++/,'');
+ if(/[a-z]/.test(s.split(v).join('')))return null;
+ s=s.replace(/(\d|\)|[a-z])(?=\(|[a-z]|√)/g,'$1*').replace(/\)(?=\d)/g,')*');
+ s=s.replace(/(\([^()]*\)|[a-z0-9.]+)\^(\d+)/g,'Math.pow($1,$2)');
+ s=s.replace(/√(\d+(\.\d+)?)/g,'Math.sqrt($1)').replace(/√\(/g,'Math.sqrt(');
+ if(s.includes('√')||s.includes('^'))return null;
+ try{const f=new Function(v,'return '+s);f(1);return f}catch(e){return null}
+}
+function eqVecs(txt,v){
+ const out=[];
+ for(const p of txt.toLowerCase().split(/oder|∨|;/).map(x=>x.trim()).filter(Boolean)){
+  for(const q of(p.includes('±')?[p.replace('±','+'),p.replace('±','-')]:[p])){
+   const sd=q.split('=');if(sd.length!=2)return null;
+   const l=toFn(sd[0],v),r=toFn(sd[1],v);if(!l||!r)return null;
+   const vec=PTS.map(t=>l(t)-r(t));if(vec.some(x=>!isFinite(x)))return null;
+   out.push(vec);
+  }}
+ return out.length?out:null;
+}
+const same=(a,b)=>a.every((x,i)=>Math.abs(x-b[i])<1e-6)||a.every((x,i)=>Math.abs(x+b[i])<1e-6);
+function cmpEq(txt,exp,v){
+ const sv=eqVecs(txt,v);if(!sv)return null;
+ const ev=exp.map(e=>eqVecs(e,v)[0]);
+ return sv.every(a=>ev.some(b=>same(a,b)))&&ev.every(b=>sv.some(a=>same(a,b)));
+}
+function cmpSol(txt,sols,tol){
+ let s=txt.toLowerCase().replace(/\s+/g,'').replace(/^l=/,'').replace(/[{}]/g,'');
+ const vals=[];
+ for(const p of s.split(/;|und|\|/).filter(Boolean)){
+  const f=toFn(p,'q');if(!f)return null;const x=f(0);if(!isFinite(x))return null;vals.push(x);
+ }
+ if(!vals.length)return null;
+ vals.sort((a,b)=>a-b);const ex=[...sols].sort((a,b)=>a-b);
+ return vals.length==ex.length&&vals.every((x,i)=>Math.abs(x-ex[i])<tol);
+}
+
+/* ---------- Aufgabe erzeugen ---------- */
+function gen(){
+ const o={a1:$('oa').checked,d0:$('od').checked,e0:$('oe').checked};
+ const v=Math.random()<.9?'x':pick(['t','k']);genV=v;
+ const r=Math.random()<.3?pick([1,4,9,16,25]):pick([2,3,5,6,7,8,10,11,12,13,15,18,20]);
+ const a=o.a1?1:pick([2,3,4,5,-1,-2,-3]);
+ const d=o.d0?0:pick([-6,-5,-4,-3,-2,-1,1,2,3,4,5,6]);
+ const e=o.e0?0:pick([-9,-8,-7,-6,-5,-4,-3,-2,-1,1,2,3,4,5,6,7,8,9]);
+ const f=a*r+e,s=Math.sqrt(r),isq=Number.isInteger(s),rs=isq?''+s:'√'+r;
+ const xd=d==0?v:`${v} ${d>0?M:'+'} ${Math.abs(d)}`;
+ const sqr=d==0?`${v}²`:`(${xd})²`;
+ const lhs=(a==1?'':a==-1?M:a)+sqr;
+ const eq0=lhs+(e?` ${e>0?'+':M} ${Math.abs(e)}`:'')+` = ${sg(f)}`;
+ const steps=[],mk=(label,cmd,eqs,disp,noPm)=>steps.push({label,cmd,eqs,noPm,disp:disp||eqs.join(' oder ')});
+ if(e)mk(e>0?`${e} subtrahieren`:`${-e} addieren`,`${e>0?M:'+'} ${Math.abs(e)}`,[`${lhs} = ${sg(f-e)}`]);
+ if(a!=1)mk(`durch ${a} dividieren`,`: ${a<0?'('+sg(a)+')':a}`,[`${sqr} = ${r}`]);
+ mk('Wurzel ziehen (±)','± √',[`${xd} = ${rs}`,`${xd} = ${M}${rs}`],`${xd} = ±${rs}`);
+ if(d)mk(d>0?`${d} addieren`:`${-d} subtrahieren`,`${d>0?'+':M} ${Math.abs(d)}`,[`${v} = ${sg(d)} + ${rs}`,`${v} = ${sg(d)} ${M} ${rs}`],null,1);
+ const extra=[e?(e>0?`${e} addieren`:`${-e} subtrahieren`):null,d?(d>0?`${d} subtrahieren`:`${-d} addieren`):null,'beide Seiten quadrieren','Klammer ausmultiplizieren',`mit ${a==1?2:a} multiplizieren`].filter(Boolean);
+ const ex=k=>d==0?(k<0?M:'')+rs:`${sg(d)} ${k<0?M:'+'} ${rs}`;
+ S={v,steps,i:0,hist:[{eq:eq0,cmd:''}],extra,sols:[d+s,d-s],
+  exact:isq?`{${sg(d-s)}; ${sg(d+s)}}`:`{${ex(-1)}; ${ex(1)}}`,
+  approx:`{${(d-s).toFixed(2).replace('.',',')}; ${(d+s).toFixed(2).replace('.',',')}}`,
+  mode:document.querySelector('input[name=lm]:checked').value,
+  stepwise:$('ost').checked,phase:'direct',msg:'',ok:false,opts:[]};
+ if(S.stepwise)setChoose();
+ updGen();render();
+}
+function setChoose(){
+ const st=S.steps[S.i];S.phase='choose';
+ const pool=[...new Set([...S.steps.map(x=>x.label),...S.extra])].filter(l=>l!==st.label);
+ S.opts=shuffle([st.label,...shuffle(pool).slice(0,3)]);
+}
+
+/* ---------- Anzeige ---------- */
+function render(){
+ const t=$('task');t.hidden=false;
+ let h=`<div>Löse die Gleichung nach <b>${S.v}</b>:</div><table class="eqs">`;
+ S.hist.forEach(r=>h+=`<tr><td class="e">${nat(r.eq)}</td><td class="c ${r.cmd?'':'n'}">${r.cmd}</td></tr>`);
+ h+='</table>';
+ const hintSol=S.mode=='sym'?'Gib die Lösungen exakt an (Wurzeln stehen lassen), z. B. L = {2 − √3; 2 + √3}. Trenne mit Semikolon.':'Gib die Lösungen auf 2 Nachkommastellen gerundet an, z. B. L = {−1,46; 5,46}. Trenne mit Semikolon.';
+ const inp=(ph,fn,pm)=>`<div class="tb"><button type="button" title="Wurzel einfügen" onmousedown="event.preventDefault();insRoot()">√</button><button type="button" title="Quadrieren" onmousedown="event.preventDefault();insRoot('sq')">( )²</button>${pm?'<button type="button" title="Plus-Minus" onmousedown="event.preventDefault();insPm()">±</button>':''}</div><div id="in" class="ed" contenteditable="true" data-ph="${ph}" onkeydown="edKey(event,'${fn}')"></div><button onclick="${fn}()">Prüfen</button>`;
+ if(S.phase=='direct')h+=`<div class="q">Gib die Lösungsmenge an:</div>${inp('L = {…; …}','submitSol')}<div class="hint">${hintSol}</div>`;
+ else if(S.phase=='choose'){
+  h+='<div class="q">Was ist der nächste Umformungsschritt?</div>';
+  S.opts.forEach((o,i)=>h+=`<button class="o" onclick="choose(${i})">${o}</button>`);
+ }else if(S.phase=='enter')h+=`<div class="q">Wie lautet die Gleichung nach dem Schritt „${S.steps[S.i].label}“?</div>${inp('Gleichung eingeben','submitEq',!S.steps[S.i].noPm)}<div class="hint">Wurzel mit dem Button √ einfügen und im Radikanden schreiben; mit → (oder Klick rechts daneben) verlässt du ihn.${S.steps[S.i].noPm?' Schreibe die beiden Lösungen als zwei Gleichungen mit „oder“.':' Zwei Gleichungen mit „oder“ trennen, ± ist erlaubt.'}</div>`;
+ else if(S.phase=='final')h+=`<div class="q">Gib die Lösungsmenge an:</div>${inp('L = {…; …}','submitSol')}<div class="hint">${hintSol}</div>`;
+ else h+=`<div class="msg ok">Richtig! L = ${nat(S.mode=='sym'?S.exact:S.approx)}${S.mode=='sym'&&S.exact!=S.approx?' ≈ '+S.approx:''}</div><p><button onclick="gen()">Neue Aufgabe</button></p>`;
+ if(S.msg&&S.phase!='done')h+=`<div class="msg ${S.ok?'ok':'bad'}">${S.msg}</div>`;
+ t.innerHTML=h;const i=$('in');if(i){if(S.phase=='final'&&S.keep)i.innerHTML=S.keep;i.focus()}
+}
+function say(m,ok,keep){if(keep==null&&!ok&&$('in'))keep=$('in').innerHTML;S.msg=m;S.ok=ok;render();const e=$('in');if(keep!=null&&e){e.innerHTML=keep;e.focus();const r=document.createRange(),s=getSelection();r.selectNodeContents(e);r.collapse(false);s.removeAllRanges();s.addRange(r)}}
+
+/* ---------- Interaktion ---------- */
+function choose(i){
+ const st=S.steps[S.i];
+ if(S.opts[i]!==st.label)return say('Das ist hier nicht der passende nächste Schritt. Überlege noch einmal.',false);
+ S.hist[S.hist.length-1].cmd=st.cmd;S.phase='enter';say('Richtig! Wie sieht die Gleichung jetzt aus?',true);
+}
+function submitEq(){
+ const st=S.steps[S.i],r=cmpEq(getVal(),st.eqs,S.v);
+ if(r===null)return say('Diese Eingabe kann ich nicht lesen. Beachte die Hinweise zur Schreibweise.',false);
+ if(!r)return say(st.eqs.length>1?'Nicht ganz. Denke an beide Lösungen (±) und verbinde sie mit „oder“.':'Das stimmt noch nicht. Rechne den Schritt auf beiden Seiten nach.',false);
+ S.hist.push({eq:st.disp,cmd:''});S.i++;
+ if(S.i>=S.steps.length){S.phase='final';say('Richtig! Nun die Lösungsmenge.',true)}
+ else{setChoose();say('Richtig!',true)}
+}
+function submitSol(){
+ const r=cmpSol(getVal(),S.sols,S.mode=='sym'?1e-9:0.0051);
+ if(r===null)return say('Diese Eingabe kann ich nicht lesen. Trenne die Lösungen mit Semikolon, z. B. {1; 3}.',false,$('in').innerHTML);
+ if(r){S.phase='done';return render()}
+ if(S.phase=='direct'){S.keep=$('in').innerHTML;S.stepwise=true;setChoose();return say('Das stimmt leider nicht. Wir lösen die Gleichung jetzt Schritt für Schritt.',false)}
+ say(S.mode=='sym'?'Das stimmt noch nicht. Prüfe die Vorzeichen und die Wurzel.':'Das stimmt noch nicht. Prüfe die Vorzeichen und die Rundung.',false,$('in').innerHTML);
+}
+const RAD='<svg viewBox="0 0 10 20" preserveAspectRatio="none"><path d="M0 12 L2.5 10 L5.5 19 L10 0" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
+const nat=s=>s.replace(/√(\d+)/g,(m,n)=>`<span class="rt"><span class="sg">${RAD}</span><span class="rad">${n}</span></span>`);
+function ser(n){let s='';n.childNodes.forEach(c=>{if(c.nodeType==3)s+=c.nodeValue.replace(/\u200b/g,'');else if(c.classList&&c.classList.contains('rt'))s+=c.classList.contains('sqb')?'(('+ser(c.querySelector('.rad'))+')**2)':'√('+ser(c.querySelector('.rad'))+')';else s+=ser(c)});return s}
+const getVal=()=>ser($('in'));
+function insPm(){$('in').focus();document.execCommand('insertText',false,'±')}
+function insRoot(k){
+ const ed=$('in');ed.focus();const sel=getSelection();
+ if(!sel.rangeCount||!ed.contains(sel.anchorNode)){const r=document.createRange();r.selectNodeContents(ed);r.collapse(false);sel.removeAllRanges();sel.addRange(r)}
+ const rg=sel.getRangeAt(0);rg.deleteContents();
+ const rt=document.createElement('span');rt.className=k=='sq'?'rt sqb':'rt';rt.contentEditable='false';
+ const rd='<span class="rad" contenteditable="true">\u200b</span>';rt.innerHTML=k=='sq'?'<span class="pl">(</span>'+rd+'<span class="pl">)<sup>2</sup></span>':`<span class="sg">${RAD}</span>`+rd;
+ rg.insertNode(document.createTextNode('\u200b'));rg.insertNode(rt);
+ const r=document.createRange();r.setStart(rt.querySelector('.rad').firstChild,1);r.collapse(true);sel.removeAllRanges();sel.addRange(r);
+}
+function edKey(e,fn){
+ if(e.key=='Enter'){e.preventDefault();window[fn]();return}
+ const sel=getSelection();if(!sel.rangeCount||!sel.isCollapsed)return;
+ const rg=sel.getRangeAt(0),nd=rg.startContainer,el=nd.nodeType==3?nd.parentNode:nd,rad=el.closest&&el.closest('.rad');
+ const go=(n,o)=>{const r=document.createRange();r.setStart(n,o);r.collapse(true);sel.removeAllRanges();sel.addRange(r)};
+ const into=(rd,end)=>{const r=document.createRange();r.selectNodeContents(rd);r.collapse(!end);sel.removeAllRanges();sel.addRange(r)};
+ const txt=(a,b,c,d)=>{const r=document.createRange();r.setStart(a,b);r.setEnd(c,d);return r.toString().replace(/\u200b/g,'')};
+ const isRt=n=>n&&n.classList&&n.classList.contains('rt');
+ if(rad){
+  const rt=rad.parentNode,head=txt(rad,0,nd,rg.startOffset),tail=txt(nd,rg.startOffset,rad,rad.childNodes.length);
+  const out=after=>{if(after){let nx=rt.nextSibling;if(!nx||nx.nodeType!=3){nx=document.createTextNode('\u200b');rt.after(nx)}go(nx,nx.length)}else{let pv=rt.previousSibling;if(!pv||pv.nodeType!=3){pv=document.createTextNode('\u200b');rt.before(pv)}go(pv,pv.length)}};
+  if(e.key=='ArrowRight'&&!tail){e.preventDefault();out(true)}
+  else if(e.key=='ArrowLeft'&&!head){e.preventDefault();out(false)}
+  else if(e.key=='Backspace'&&!head){e.preventDefault();out(false);if(!tail)rt.remove()}
+ }else if(nd.nodeType==3){
+  const before=nd.nodeValue.slice(0,rg.startOffset).replace(/\u200b/g,''),after=nd.nodeValue.slice(rg.startOffset).replace(/\u200b/g,'');
+  if(!before&&isRt(nd.previousSibling)&&(e.key=='Backspace'||e.key=='ArrowLeft')){e.preventDefault();into(nd.previousSibling.querySelector('.rad'),true)}
+  else if(!after&&isRt(nd.nextSibling)&&e.key=='ArrowRight'){e.preventDefault();into(nd.nextSibling.querySelector('.rad'),false)}
+ }
+}
+/* ---------- Erweiterung: Koeffizienten, Ausrichtung, Link ---------- */
+const IRR=[['√2',Math.SQRT2],['√3',Math.sqrt(3)],['√5',Math.sqrt(5)],['√6',Math.sqrt(6)],['π',Math.PI],['2√2',2*Math.SQRT2],['3√2',3*Math.SQRT2]];
+const fmtN=x=>{x=+(+x).toFixed(4);return(x<0?M:'')+String(Math.abs(x)).replace('.',',')};
+const f2=x=>(x<0?M:'')+Math.abs(x).toFixed(2).replace('.',',');
+function tf(str,v,pv){let s=str.toLowerCase().replace(/π/g,'(3.14159265358979)');if(S&&S.pn)s=s.split(S.pn).join('('+pv+')');return toFn(s,v)}
+function eqVecs(txt,v){
+ const out=[],pvs=S.pn?[1.3,2.9]:[0];
+ for(const p of txt.toLowerCase().split(/oder|∨|;/).map(x=>x.trim()).filter(Boolean))
+  for(const q of(p.includes('±')?[p.replace('±','+'),p.replace('±','-')]:[p])){
+   const sd=q.split('=');if(sd.length!=2)return null;
+   const L=pvs.map(w=>tf(sd[0],v,w)),R=pvs.map(w=>tf(sd[1],v,w));
+   if(L.some(f=>!f)||R.some(f=>!f))return null;
+   const vec=[];pvs.forEach((w,k)=>PTS.forEach(t=>vec.push(L[k](t)-R[k](t))));
+   if(vec.some(x=>!isFinite(x)))return null;out.push(vec)}
+ return out.length?out:null}
+function cmpSol(txt,_,tol){
+ const s=txt.toLowerCase().replace(/\s+/g,'').replace(/^(l|𝕃)=/,'').replace(/[{}]/g,''),parts=s.split(/;|und|\|/).filter(Boolean);
+ for(const pv of(S.pn?[1.3,2.9]:[0])){
+  const fs=parts.map(p=>tf(p,'q',pv));if(!fs.length||fs.some(f=>!f))return null;
+  const vals=fs.map(f=>f(0)).sort((a,b)=>a-b),ex=S.sf(pv).sort((a,b)=>a-b);
+  if(vals.some(x=>!isFinite(x)))return null;
+  if(!(vals.length==ex.length&&vals.every((x,i)=>Math.abs(x-ex[i])<tol)))return false}
+ return true}
+function insPm(c){$('in').focus();document.execCommand('insertText',false,c||'±')}
+function gen(){
+ const o={a1:$('oa').checked,d0:$('od').checked,e0:$('oe').checked},T={};
+ ['int','half','dec','irr','var'].forEach(k=>T[k]=$('t_'+k).checked);
+ const rt=['int','half','dec'].filter(k=>T[k]),al=Object.keys(T).filter(k=>T[k]),R1=rt.length?rt:['int'];
+ const nz=(ts,m)=>{const t=pick(ts),R=Math.random,x=t=='int'?1+Math.floor(R()*m):t=='half'?(1+Math.floor(R()*2*m))*.5:R()<.5?(1+Math.floor(R()*m*10))/10:(1+Math.floor(R()*m*100))/100;return +(R()<.5?-x:x).toFixed(4)};
+ const v=Math.random()<.9?'x':pick(['t','k']);genV=v;
+ const r=Math.random()<.3?pick([1,4,9,16,25]):pick([2,3,5,6,7,8,10,11,12,13,15,18,20]);
+ const a=o.a1?1:nz(R1,5),e=o.e0?0:nz(R1,9),f=+(a*r+e).toFixed(4);
+ let d=null;
+ if(!o.d0){const t=pick(al.length?al:['int']);
+  if(t=='irr'){const q=pick(IRR);d={t:q[0],val:q[1],irr:1,neg:Math.random()<.5}}
+  else if(t=='var')d={t:pick(['p','a','b','c','m']),pv:1,neg:Math.random()<.5};
+  else{const x=nz([t],6);d={t:fmtN(Math.abs(x)),val:Math.abs(x),neg:x<0}}}
+ const s=Math.sqrt(r),isq=Number.isInteger(s),rs=isq?''+s:'√'+r,pn=d&&d.pv?d.t:null;
+ const ds=d?(d.neg?M:'')+d.t:'',xd=d?`${v} ${d.neg?'+':M} ${d.t}`:v,sqr=d?`(${xd})²`:`${v}²`;
+ const lhs=(a==1?'':a==-1?M:fmtN(a))+sqr;
+ const eq0=lhs+(e?` ${e>0?'+':M} ${fmtN(Math.abs(e))}`:'')+` = ${fmtN(f)}`;
+ const steps=[],mk=(label,cmd,eqs,disp,noPm)=>steps.push({label,cmd,eqs,noPm,disp:disp||eqs.join(' oder ')});
+ if(e)mk(e>0?`${fmtN(e)} subtrahieren`:`${fmtN(-e)} addieren`,`${e>0?M:'+'} ${fmtN(Math.abs(e))}`,[`${lhs} = ${fmtN(f-e)}`]);
+ if(a!=1)mk(`durch ${fmtN(a)} dividieren`,`: ${a<0?'('+fmtN(a)+')':fmtN(a)}`,[`${sqr} = ${r}`]);
+ mk('Wurzel ziehen (±)','± √',[`${xd} = ${rs}`,`${xd} = ${M}${rs}`],`${xd} = ±${rs}`);
+ if(d)mk(d.neg?`${d.t} subtrahieren`:`${d.t} addieren`,`${d.neg?M:'+'} ${d.t}`,[`${v} = ${ds} + ${rs}`,`${v} = ${ds} ${M} ${rs}`],null,1);
+ const extra=[e?(e>0?`${fmtN(e)} addieren`:`${fmtN(-e)} subtrahieren`):null,d?(d.neg?`${d.t} addieren`:`${d.t} subtrahieren`):null,'beide Seiten quadrieren','Klammer ausmultiplizieren',`mit ${a==1?2:fmtN(a)} multiplizieren`].filter(Boolean);
+ const dv=pv=>d?(d.neg?-1:1)*(d.pv?pv:d.val):0,sf=pv=>[dv(pv)+s,dv(pv)-s],sc=s.toFixed(2).replace('.',',');
+ const exact=!d?(isq?`{${fmtN(-s)}; ${fmtN(s)}}`:`{${M}${rs}; ${rs}}`):(isq&&!d.pv&&!d.irr?`{${fmtN(dv()-s)}; ${fmtN(dv()+s)}}`:`{${ds} ${M} ${rs}; ${ds} + ${rs}}`);
+ const approx=d&&d.pv?`{${ds} ${M} ${sc}; ${ds} + ${sc}}`:`{${f2(dv()-s)}; ${f2(dv()+s)}}`;
+ S={v,steps,i:0,hist:[{eq:eq0,cmd:''}],extra,sf,pn,irr:T.irr,exact,approx,isv:!!pn,
+  mode:document.querySelector('input[name=lm]:checked').value,stepwise:$('ost').checked,phase:'direct',msg:'',ok:false,opts:[]};
+ if(S.stepwise)setChoose();
+ updGen();render();
+}
+function render(){
+ const t=$('task');t.hidden=false;
+ const anyOr=S.hist.some(r=>r.eq.includes(' oder '));
+ let h=`<div>Löse die Gleichung nach <b>${S.v}</b>:</div><table class="eqs">`;
+ S.hist.forEach(r=>{const ps=r.eq.split(' oder ');ps.forEach((p,i)=>{const k=p.indexOf(' = ');h+=`<tr>${anyOr?`<td class="o">${i?'oder':''}</td>`:''}<td class="l">${nat(p.slice(0,k))}</td><td class="q2">=</td><td class="e">${nat(p.slice(k+3))}</td>${i?'':`<td class="c ${r.cmd?'':'n'}" rowspan="${ps.length}">${r.cmd}</td>`}</tr>`})});
+ h+='</table>';
+ const sym=S.mode=='sym';
+ const hintSol=sym?'Gib die Lösungen exakt an (Wurzeln stehen lassen), z. B. {2 − √3; 2 + √3}. Trenne mit Semikolon.':'Gib die Lösungen auf 2 Nachkommastellen gerundet an, z. B. {−1,46; 5,46}. Trenne mit Semikolon.';
+ const inp=(ph,fn,pm,sol)=>`<div class="tb"><button type="button" title="Wurzel einfügen" onmousedown="event.preventDefault();insRoot()">√</button><button type="button" title="Quadrieren" onmousedown="event.preventDefault();insRoot('sq')">( )²</button>${pm?'<button type="button" title="Plus-Minus" onmousedown="event.preventDefault();insPm()">±</button>':''}${S.irr?'<button type="button" title="Pi" onmousedown="event.preventDefault();insPm(\'π\')">π</button>':''}</div><div class="irow">${sol?'<span class="ll">𝕃 =</span>':''}<div id="in" class="ed" contenteditable="true" data-ph="${ph}" onkeydown="edKey(event,'${fn}')"></div></div><button onclick="${fn}()">Prüfen</button>`;
+ if(S.phase=='direct'||S.phase=='final')h+=`<div class="q">Gib die Lösungsmenge an:</div>${inp('{…; …}','submitSol',0,1)}<div class="hint">${hintSol}</div>`;
+ else if(S.phase=='choose'){
+  h+='<div class="q">Was ist der nächste Umformungsschritt?</div>';
+  S.opts.forEach((o,i)=>h+=`<button class="o" onclick="choose(${i})">${o}</button>`);
+ }else if(S.phase=='enter')h+=`<div class="q">Wie lautet die Gleichung nach dem Schritt „${S.steps[S.i].label}“?</div>${inp('Gleichung eingeben','submitEq',!S.steps[S.i].noPm)}<div class="hint">Wurzel mit dem Button √ einfügen und im Radikanden schreiben; mit → (oder Klick rechts daneben) verlässt du ihn.${S.steps[S.i].noPm?' Schreibe die beiden Lösungen als zwei Gleichungen mit „oder“.':' Zwei Gleichungen mit „oder“ trennen, ± ist erlaubt.'}</div>`;
+ else h+=`<div class="msg ok">Richtig! 𝕃 = ${nat(sym?S.exact:S.approx)}${sym&&S.exact!=S.approx&&!S.isv?' ≈ '+S.approx:''}</div><p><button onclick="gen()">Neue Aufgabe</button></p>`;
+ if(S.msg&&S.phase!='done')h+=`<div class="msg ${S.ok?'ok':'bad'}">${S.msg}</div>`;
+ t.innerHTML=h;const i=$('in');if(i){if(S.phase=='final'&&S.keep)i.innerHTML=S.keep;i.focus()}
+}
+/* Link: Einstellungen + Hintergrundfarbe, verschleiert in einer Zahl */
+const KEYS=['oa','od','oe','ost','t_int','t_half','t_dec','t_irr','t_var'],XC=0x5A3C9E,BASE=location.href.split('#')[0];
+const rotl=x=>((x<<7)|(x>>>17))&0xFFFFFF,rotr=x=>((x>>>7)|(x<<17))&0xFFFFFF,appR=()=>document.querySelector('input[name=lm][value=app]'),symR=()=>document.querySelector('input[name=lm][value=sym]');
+function encode(){
+ let b=0;KEYS.forEach((k,i)=>{if($(k).checked)b|=1<<i});if(appR().checked)b|=1<<9;
+ const hue=Math.floor(Math.random()*360),v=b|(hue<<10)|(((b+hue)%32)<<19);
+ return rotl((v^XC)&0xFFFFFF).toString(36);
+}
+function decode(s){
+ if(!/^[0-9a-z]{1,5}$/.test(s))return null;
+ const n=parseInt(s,36);if(!(n<=0xFFFFFF))return null;
+ const v=rotr(n)^XC,b=v&1023,hue=(v>>>10)&511;
+ return (v>>>19)==(b+hue)%32&&hue<360?{b,hue}:null;
+}
+function setHue(h){let st=$('hue');if(!st){st=document.createElement('style');st.id='hue';document.head.appendChild(st)}
+ st.textContent=`:root{--bg:hsl(${h} 38% 94%)}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:hsl(${h} 18% 13%)}}:root[data-theme="dark"]{--bg:hsl(${h} 18% 13%)}`}
+function applyHash(){
+ const d=decode(location.hash.slice(1));if(!d)return false;
+ KEYS.forEach((k,i)=>$(k).checked=!!(d.b&(1<<i)));
+ (d.b&512?appR():symR()).checked=true;
+ setHue(d.hue);$('set').hidden=true;gen();return true;
+}
+$('mk').onclick=()=>{const u=BASE+'#'+encode();
+ $('lk').innerHTML='Link zum Weitergeben (bei jedem Klick mit neuer Hintergrundfarbe):<input type="text" readonly value="'+u+'" onfocus="this.select()">';
+ try{navigator.clipboard.writeText(u).catch(()=>{})}catch(e){}};
+addEventListener('hashchange',()=>{if(!applyHash())$('set').hidden=false});
+$('start').onclick=gen;
+applyHash();
+</script></body></html>

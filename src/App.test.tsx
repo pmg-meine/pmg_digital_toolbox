@@ -21,6 +21,12 @@ function open(path: string, base = "/pmg_digital_toolbox/") {
 describe("toolbox routes", () => {
   it("registers all tools with unique slugs and components", () => {
     expect(tools.map((tool) => tool.slug)).toEqual([
+      "normalparabel-horizontal",
+      "normalparabel-verschieben",
+      "normalparabel-vertikal-horizontal",
+      "normalparabel-nullstellen",
+      "quadratische-gleichungen",
+      "normalparabel-y-achsenabschnitt",
       "sql-explorer",
       "parabel-trainer",
       "xpixmap",
