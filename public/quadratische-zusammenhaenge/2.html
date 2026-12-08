@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Normalparabel verschieben</title>
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--tx:#18241f;--mut:#58665f;--line:#cfd9d3;--pri:#0b6e5c;--prit:#fff;--ok:#18813f;--okbg:#e3f4e9;--bad:#c62a3a;--badbg:#fde7ea;--hint:#8a5a00;--hintbg:#fff3d6;--grid:#d6ded9;--ax:#18241f;--cur:#d6006f;--np:#8a948e;--np2:#2457d6;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101815;--card:#18231f;--tx:#e8f0ec;--mut:#a3b2aa;--line:#2f3f38;--pri:#3cc2a5;--prit:#06261f;--ok:#56d17f;--okbg:#17351f;--bad:#ff6b7a;--badbg:#3a1c21;--hint:#ffc659;--hintbg:#3a2f12;--grid:#2c3b34;--ax:#e8f0ec;--cur:#ff5db1;--np:#8b9a92}}
+:root[data-theme="dark"]{--bg:#101815;--card:#18231f;--tx:#e8f0ec;--mut:#a3b2aa;--line:#2f3f38;--pri:#3cc2a5;--prit:#06261f;--ok:#56d17f;--okbg:#17351f;--bad:#ff6b7a;--badbg:#3a1c21;--hint:#ffc659;--hintbg:#3a2f12;--grid:#2c3b34;--ax:#e8f0ec;--cur:#ff5db1;--np:#8b9a92}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:18px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:900px;margin:0 auto;padding:16px 14px 60px}
+h1{font:700 28px/1.2 "Iowan Old Style","Palatino",Georgia,serif;margin:8px 0 4px}
+h2{font:700 24px/1.25 "Iowan Old Style","Palatino",Georgia,serif;margin:28px 0 10px}
+h3{font-size:19px;margin:0 0 6px}
+p{margin:6px 0}
+.sub{color:var(--mut)}
+.chips{display:flex;gap:8px;margin:10px 0}
+.chip{padding:6px 14px;border:2px solid var(--line);border-radius:99px;font-weight:600;color:var(--mut)}
+.chip.on{border-color:var(--pri);color:var(--pri)}
+.chip.done{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+.hidden{display:none}
+.work{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.work .card{margin:14px 0 0}
+.tc{flex:0 0 250px}
+.pc{flex:1 1 340px;min-width:0}
+.tw{overflow-x:auto;max-width:100%}
+table{border-collapse:collapse;margin:10px 0}
+th,td{border:2px solid var(--line);padding:6px 4px;text-align:center;min-width:56px}
+th{background:var(--bg);padding:6px 12px}
+input,select{font:inherit;font-size:20px;color:var(--tx);background:var(--card);border:2px solid var(--line);border-radius:8px;padding:6px;text-align:center}
+td input{width:62px}
+input.gap{width:64px}
+select.gap{padding:6px 4px}
+input.ok,select.ok{border-color:var(--ok);background:var(--okbg)}
+input.bad,select.bad{border-color:var(--bad);background:var(--badbg)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+button{font:inherit;font-weight:600;min-height:48px;padding:8px 20px;border-radius:10px;border:2px solid var(--pri);background:var(--card);color:var(--pri);touch-action:manipulation;cursor:pointer}
+button.pri{background:var(--pri);color:var(--prit)}
+.msg{margin-top:10px;padding:0;border-radius:10px}
+.msg:not(:empty){padding:10px 14px}
+.msg.ok{background:var(--okbg);color:var(--ok)}
+.msg.bad{background:var(--badbg);color:var(--bad)}
+.msg.hint{background:var(--hintbg);color:var(--hint)}
+svg{display:block;width:100%;max-width:440px;margin:8px auto;touch-action:manipulation;user-select:none;-webkit-user-select:none;background:var(--card);border:2px solid var(--line);border-radius:10px}
+.cnt{font-weight:600}
+.pulse{animation:pl 1s ease-in-out infinite}
+@keyframes pl{50%{opacity:.15}}
+.lt p{line-height:2.4}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>Die Normalparabel verschieben</h1>
+<p class="sub">Berechne, zeichne und beschreibe: erst f, dann g.</p>
+<div class="chips"><span class="chip on" id="c0">Aufgabe 1: f</span><span class="chip" id="c1">Aufgabe 2: g</span></div>
+<div id="app"></div>
+</main>
+<script>
+const XS=[-3,-2,-1,0,1,2,3];
+const FN=[{n:"f",e:2,y0:-1,y1:11},{n:"g",e:-3,y0:-4,y1:7}];
+const $=(r,s)=>r.querySelector(s);
+const fmt=x=>x<0?"−"+(-x):""+x;
+const parse=s=>{s=(s||"").replace(/[−–—]/g,"-").replace(",",".").replace(/\s/g,"");return s===""||isNaN(+s)?NaN:+s};
+const app=document.getElementById("app");
+const msg=(el,t,c)=>{el.className="msg "+(c||"");el.textContent=t};
+const reveal=el=>el.classList.remove("hidden");
+const NS="http://www.w3.org/2000/svg";
+function chips(i,done){FN.forEach((_,k)=>{const c=document.getElementById("c"+k);c.className="chip"+(k===i?" on":"")+(k<i||(k===i&&done)?" done":"")})}
+
+function build(i){
+  const F=FN[i],n=F.n,e=F.e,ea=Math.abs(e),sg=e<0?"−":"+",Y=x=>x*x+e;
+  const sec=document.createElement("section");
+  sec.innerHTML=`
+  <h2>Aufgabe ${i+1}: ${n}(x) = x² ${sg} ${ea}</h2>
+  <div class="work"><div class="card tc">
+    <h3>Schritt 1: Wertetabelle</h3>
+    <p>Berechne die Funktionswerte und trage sie ein. Ein Minuszeichen schreibst du mit „−“ oder „-“.</p>
+    <table><tr><th>x</th><th>${n}(x)</th></tr>${XS.map(x=>`<tr><td>${fmt(x)}</td><td><input class="tin" data-x="${x}" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="${n}(${fmt(x)})"></td></tr>`).join("")}</table>
+    <div class="btns"><button class="pri chkT">Prüfen</button><button class="hintT">Hinweis</button></div>
+    <div class="msg tmsg" aria-live="polite"></div>
+  </div>
+  <div class="card hidden pc">
+    <h3>Schritt 2: Punkte eintragen</h3>
+    <p>Tippe im Koordinatensystem auf den Kreuzungspunkt, der zu einem Wertepaar (x | ${n}(x)) gehört. Tippe auf einen gesetzten Punkt, um ihn zu entfernen.</p>
+    <p class="cnt">Punkte: <span class="num">0</span> von 7</p>
+    <svg class="plot" role="img" aria-label="Koordinatensystem"></svg>
+    <div class="btns"><button class="hintP">Hinweis</button></div>
+    <div class="msg pmsg" aria-live="polite"></div>
+  </div></div>
+  <div class="card hidden lc lt">
+    <h3>Schritt 3: Eigenschaften der Funktion ${n}</h3>
+    <p>Ergänze den Text. Er gehört zum Satz über Funktionen der Form y = x² + e.</p>
+    <div class="ltext"></div>
+    <div class="btns"><button class="pri chkL">Prüfen</button><button class="hintL">Hinweis</button></div>
+    <div class="msg lmsg" aria-live="polite"></div>
+    <div class="btns nxt"></div>
+  </div>`;
+  app.appendChild(sec);
+  chips(i,false);
+  if(i>0) sec.scrollIntoView({behavior:"smooth"});
+
+  /* ---- Tabelle ---- */
+  const inputs=[...sec.querySelectorAll(".tin")],tm=$(sec,".tmsg"),hn={};
+  $(sec,".chkT").onclick=()=>{
+    let bad=[],empty=0,ok=0;
+    inputs.forEach(inp=>{
+      if(inp.readOnly){ok++;return}
+      const x=+inp.dataset.x,v=parse(inp.value);
+      inp.classList.remove("bad");
+      if(isNaN(v)){empty++;return}
+      if(v===Y(x)){inp.classList.add("ok");inp.readOnly=true;ok++}
+      else{inp.classList.add("bad");bad.push([x,v])}
+    });
+    if(ok===7){msg(tm,"Alle Werte stimmen. Weiter zum Koordinatensystem!","ok");const pc=$(sec,".pc");reveal(pc);if(pc.offsetTop>$(sec,".tc").offsetTop+20)pc.scrollIntoView({behavior:"smooth"});return}
+    let t="";
+    if(bad.length){
+      const [x,v]=bad[0];
+      t=`Bei x = ${fmt(x)} stimmt der Wert nicht. `;
+      if(v===x*x) t+=`Du hast ${sg} ${ea} vergessen.`;
+      else if(x<0&&v===-(x*x)+e) t+="Beachte: (−a)² ist positiv, denn Minus mal Minus ergibt Plus.";
+      else if(v===2*x+e) t+="Quadrieren heißt x · x, nicht 2 · x.";
+      else t+="Rechne noch einmal nach.";
+      if(bad.length>1) t+=` Auch ${bad.length-1} weitere${bad.length>2?" Werte sind":"r Wert ist"} falsch.`;
+    }
+    if(empty) t+=(t?" ":"")+`Noch ${empty} Feld${empty>1?"er sind":" ist"} leer.`;
+    msg(tm,t,"bad");
+  };
+  $(sec,".hintT").onclick=()=>{
+    const inp=inputs.find(k=>!k.readOnly);
+    if(!inp){msg(tm,"Alle Werte sind schon richtig.","ok");return}
+    const x=+inp.dataset.x,k=hn[x]=(hn[x]||0)+1;inp.focus();
+    if(k===1) msg(tm,`Setze x = ${fmt(x)} ein: ${n}(${fmt(x)}) = (${fmt(x)})² ${sg} ${ea}.`+(x<0?" Denke daran: Minus mal Minus ergibt Plus.":""),"hint");
+    else msg(tm,`Zwischenschritt: (${fmt(x)})² = ${x*x}. Jetzt ${ea} ${e<0?"abziehen":"addieren"}.`,"hint");
+  };
+
+  /* ---- Koordinatensystem ---- */
+  const U=40,xm=4.5,y0=F.y0-.6,y1=F.y1+.6,W=2*xm*U,H=(y1-y0)*U;
+  const px=x=>(x+xm)*U,py=y=>(y1-y)*U;
+  const svg=$(sec,".plot");
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  let s="";
+  for(let x=-4;x<=4;x++) s+=`<line x1="${px(x)}" y1="0" x2="${px(x)}" y2="${H}" stroke="var(--grid)" stroke-width="1"/>`;
+  for(let y=F.y0;y<=F.y1;y++) s+=`<line x1="0" y1="${py(y)}" x2="${W}" y2="${py(y)}" stroke="var(--grid)" stroke-width="1"/>`;
+  s+=`<line x1="0" y1="${py(0)}" x2="${W-4}" y2="${py(0)}" stroke="var(--ax)" stroke-width="2"/><path d="M${W-2} ${py(0)}l-9 -5v10z" fill="var(--ax)"/>`;
+  s+=`<line x1="${px(0)}" y1="${H}" x2="${px(0)}" y2="6" stroke="var(--ax)" stroke-width="2"/><path d="M${px(0)} 1l-5 9h10z" fill="var(--ax)"/>`;
+  for(let x=-4;x<=4;x++) if(x) s+=`<text x="${px(x)}" y="${py(0)+16}" font-size="13" text-anchor="middle" fill="var(--ax)">${fmt(x)}</text>`;
+  for(let y=F.y0;y<=F.y1;y++) if(y) s+=`<text x="${px(0)-6}" y="${py(y)+4}" font-size="13" text-anchor="end" fill="var(--ax)">${fmt(y)}</text>`;
+  s+=`<text x="${W-14}" y="${py(0)-8}" font-size="15" font-style="italic" fill="var(--ax)">x</text><text x="${px(0)+10}" y="16" font-size="15" font-style="italic" fill="var(--ax)">y</text>`;
+  s+=`<g class="gr"></g><g class="pts"></g><g class="hl"></g>`;
+  svg.innerHTML=s;
+  const pts=$(svg,".pts"),gr=$(svg,".gr"),hl=$(svg,".hl"),pm=$(sec,".pmsg"),placed={};
+  let hp=0,done=false;
+  const mk=(tag,at,p)=>{const el=document.createElementNS(NS,tag);for(const k in at)el.setAttribute(k,at[k]);(p||pts).appendChild(el);return el};
+  const count=()=>Object.keys(placed).length;
+  svg.addEventListener("pointerdown",ev=>{
+    if(done)return;
+    ev.preventDefault();
+    const r=svg.getBoundingClientRect(),sc=W/r.width;
+    const a=Math.round((ev.clientX-r.left)*sc/U-xm),b=Math.round(y1-(ev.clientY-r.top)*sc/U);
+    if(a<-4||a>4||b<F.y0||b>F.y1)return;
+    hl.innerHTML="";hp=0;
+    if(placed[a]&&placed[a].b===b){placed[a].el.remove();delete placed[a];msg(pm,`Punkt (${fmt(a)} | ${fmt(b)}) entfernt.`,"");$(sec,".num").textContent=count();return}
+    if(!XS.includes(a)){flash(a,b);msg(pm,`x = ${fmt(a)} kommt in deiner Tabelle nicht vor. Die x-Werte gehen von −3 bis 3.`,"bad");return}
+    if(b!==Y(a)){flash(a,b);msg(pm,`Der Punkt (${fmt(a)} | ${fmt(b)}) liegt nicht auf dem Graphen. Schau in deiner Tabelle bei x = ${fmt(a)} nach.`,"bad");return}
+    if(placed[a]) return;
+    placed[a]={b,el:mk("circle",{cx:px(a),cy:py(b),r:7,fill:"var(--cur)",stroke:"var(--card)","stroke-width":2})};
+    $(sec,".num").textContent=count();
+    msg(pm,`Richtig: (${fmt(a)} | ${fmt(b)})`,"ok");
+    if(count()===7) finish();
+  });
+  function flash(a,b){
+    const g=mk("g",{},hl);
+    mk("circle",{cx:px(a),cy:py(b),r:9,fill:"none",stroke:"var(--bad)","stroke-width":3},g);
+    mk("path",{d:`M${px(a)-5} ${py(b)-5}l10 10m0 -10l-10 10`,stroke:"var(--bad)","stroke-width":3},g);
+    setTimeout(()=>g.remove(),900);
+  }
+  $(sec,".hintP").onclick=()=>{
+    if(done)return;
+    const x=XS.find(k=>!placed[k]);
+    hp++;
+    if(hp===1) msg(pm,`Trage als Nächstes den Punkt für x = ${fmt(x)} ein. Den y-Wert findest du in deiner Tabelle.`,"hint");
+    else{
+      hl.innerHTML="";
+      mk("circle",{cx:px(x),cy:py(Y(x)),r:15,fill:"none",stroke:"var(--hint)","stroke-width":4,class:"pulse"},hl);
+      msg(pm,`Der blinkende Ring zeigt die Stelle für x = ${fmt(x)}.`,"hint");
+    }
+  };
+  function finish(){
+    done=true;hl.innerHTML="";
+    const d=f=>{let p="";for(let x=-4.4;x<=4.41;x+=.05)p+=(p?"L":"M")+px(x).toFixed(1)+" "+py(f(x)).toFixed(1);return p};
+    mk("path",{d:d(x=>x*x),fill:"none",stroke:"var(--np)","stroke-width":2.5,"stroke-dasharray":"7 6"},gr);
+    mk("text",{x:px(-2.4)-8,y:py(5.8),"font-size":13,fill:"var(--np)","text-anchor":"end"},gr).textContent="Normalparabel";
+    const c=mk("path",{d:d(Y),fill:"none",stroke:"var(--cur)","stroke-width":3.5,"stroke-linecap":"round"},gr);
+    const L=c.getTotalLength();
+    c.style.strokeDasharray=L;c.style.strokeDashoffset=L;
+    c.getBoundingClientRect();
+    c.style.transition="stroke-dashoffset 1.4s ease";c.style.strokeDashoffset=0;
+    mk("text",{x:px(2.7)-24,y:py(Y(2.7)),"font-size":17,"font-weight":700,fill:"var(--cur)"},gr).textContent=n;
+    msg(pm,`Alle Punkte sind richtig. Der Graph von ${n} ist gezeichnet (gestrichelt: die Normalparabel).`,"ok");
+    $(sec,".hintP").disabled=true;
+    reveal($(sec,".lc"));
+  }
+
+  /* ---- Lückentext ---- */
+  const G=[];
+  const num=(c,h)=>{G.push({c,h,k:"n"});return `<input class="gap" data-g="${G.length-1}" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">`};
+  const sel=(o,c,h)=>{G.push({c,h,k:"s"});return `<select class="gap" data-g="${G.length-1}"><option value="">…</option>${o.map(t=>`<option>${t}</option>`).join("")}</select>`};
+  const gt=e>0?"e &gt; 0":"e &lt; 0", gtv=e>0?"e > 0":"e < 0";
+  const gs=["e &gt; 0","e &lt; 0"];
+  $(sec,".ltext").innerHTML=`
+  <p>Die Funktion ${n} hat die Form ${n}(x) = x² + e mit e = ${num(e,"e ist die Zahl, die zu x² addiert wird. Achte auf das Vorzeichen.")}.</p>
+  <p>Um wie viele Einheiten und in welche Richtung wurde die Normalparabel verschoben?<br>Um ${num(ea,"Vergleiche den Scheitelpunkt deines Graphen mit dem der Normalparabel (0 | 0). Wie viele Einheiten liegen dazwischen?")} Einheiten nach ${sel(["oben","unten","links","rechts"],e>0?"oben":"unten","Liegt der Scheitelpunkt deines Graphen höher oder tiefer als (0 | 0)?")}.</p>
+  <p>Das liegt daran, dass ${sel(gs,gtv,"Ist e positiv oder negativ? Schau auf die Zahl nach x² in der Funktionsgleichung.")} gilt.</p>
+  <p>Der Graph der Funktion ${n} ist ${sel(["kongruent","schmaler","breiter"],"kongruent","Verschieben ändert die Form der Parabel nicht.")} zur Normalparabel.</p>
+  <p>Er hat die ${sel(["x-Achse","y-Achse"],"y-Achse","Die Parabel ist links und rechts spiegelbildlich.")} als Symmetrieachse und den Scheitelpunkt S( ${num(0,"Der Scheitelpunkt liegt auf der Symmetrieachse. Seine x-Koordinate ist 0.")} | ${num(e,"Schau in deinem Graphen: Wo liegt der tiefste Punkt? Das ist auch e.")} ).</p>`;
+  const gaps=[...sec.querySelectorAll(".gap")],lm=$(sec,".lmsg");
+  const okG=el=>{const g=G[+el.dataset.g];return g.k==="n"?parse(el.value)===g.c:el.value===g.c};
+  $(sec,".chkL").onclick=()=>{
+    let all=true,empty=0;
+    gaps.forEach(el=>{
+      const empt=el.value==="";
+      el.classList.remove("ok","bad");
+      if(empt){empty++;all=false;return}
+      if(okG(el))el.classList.add("ok");else{el.classList.add("bad");all=false}
+    });
+    if(all){
+      msg(lm,i<FN.length-1?`Sehr gut, Aufgabe ${i+1} ist geschafft!`:"Geschafft! Du hast beide Funktionen untersucht. Merke: x² + e verschiebt die Normalparabel um |e| nach oben (e > 0) oder unten (e < 0).","ok");
+      chips(i,true);
+      if(i<FN.length-1&&!$(sec,".nxt button")){
+        const b=document.createElement("button");b.className="pri";b.textContent=`Weiter zu Aufgabe ${i+2}: ${FN[i+1].n}`;
+        b.onclick=()=>{b.disabled=true;build(i+1)};$(sec,".nxt").appendChild(b);
+      }
+    }else msg(lm,empty?`Noch ${empty} Lücke${empty>1?"n":""} offen.${gaps.some(g=>g.classList.contains("bad"))?" Rot markierte Lücken stimmen nicht.":""}`:"Rot markierte Lücken stimmen nicht. Probiere es noch einmal.","bad");
+  };
+  $(sec,".hintL").onclick=()=>{
+    const el=gaps.find(g=>!okG(g));
+    if(!el){msg(lm,"Alle Lücken sind richtig.","ok");return}
+    el.focus();msg(lm,G[+el.dataset.g].h,"hint");
+  };
+}
+build(0);
+</script>
+</body>
+</html>

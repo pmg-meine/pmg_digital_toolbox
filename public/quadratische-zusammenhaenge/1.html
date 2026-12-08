@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Normalparabel horizontal verschieben</title>
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--tx:#18241f;--mut:#58665f;--line:#cfd9d3;--pri:#0b6e5c;--prit:#fff;--ok:#18813f;--okbg:#e3f4e9;--bad:#c62a3a;--badbg:#fde7ea;--hint:#8a5a00;--hintbg:#fff3d6;--grid:#d6ded9;--ax:#18241f;--cur:#d6006f;--np:#8a948e;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101815;--card:#18231f;--tx:#e8f0ec;--mut:#a3b2aa;--line:#2f3f38;--pri:#3cc2a5;--prit:#06261f;--ok:#56d17f;--okbg:#17351f;--bad:#ff6b7a;--badbg:#3a1c21;--hint:#ffc659;--hintbg:#3a2f12;--grid:#2c3b34;--ax:#e8f0ec;--cur:#ff5db1;--np:#8b9a92}}
+:root[data-theme="dark"]{--bg:#101815;--card:#18231f;--tx:#e8f0ec;--mut:#a3b2aa;--line:#2f3f38;--pri:#3cc2a5;--prit:#06261f;--ok:#56d17f;--okbg:#17351f;--bad:#ff6b7a;--badbg:#3a1c21;--hint:#ffc659;--hintbg:#3a2f12;--grid:#2c3b34;--ax:#e8f0ec;--cur:#ff5db1;--np:#8b9a92}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:18px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:900px;margin:0 auto;padding:16px 14px 60px}
+h1{font:700 28px/1.2 "Iowan Old Style","Palatino",Georgia,serif;margin:8px 0 4px}
+h2{font:700 24px/1.25 "Iowan Old Style","Palatino",Georgia,serif;margin:20px 0 6px}
+h3{font-size:19px;margin:0 0 6px}
+p{margin:6px 0}
+.sub{color:var(--mut)}
+.chips{display:flex;gap:8px;margin:10px 0}
+.chip{padding:6px 14px;border:2px solid var(--line);border-radius:99px;font-weight:600;color:var(--mut)}
+.chip.on{border-color:var(--pri);color:var(--pri)}
+.chip.done{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+.hidden{display:none}
+.work{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.work .card{margin:14px 0 0}
+.tc{flex:0 0 250px}
+.pc{flex:1 1 400px;min-width:0}
+table{border-collapse:collapse;margin:10px 0}
+th,td{border:2px solid var(--line);padding:6px 4px;text-align:center;min-width:70px}
+th{background:var(--bg);padding:6px 12px}
+input,select{font:inherit;font-size:20px;color:var(--tx);background:var(--card);border:2px solid var(--line);border-radius:8px;padding:6px;text-align:center;width:72px}
+input.ok,select.ok{border-color:var(--ok);background:var(--okbg)}
+input.bad,select.bad{border-color:var(--bad);background:var(--badbg)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+button{font:inherit;font-weight:600;min-height:48px;padding:8px 20px;border-radius:10px;border:2px solid var(--pri);background:var(--card);color:var(--pri);touch-action:manipulation;cursor:pointer}
+button.pri{background:var(--pri);color:var(--prit)}
+button:disabled{opacity:.5;cursor:default}
+.msg{margin-top:10px;border-radius:10px}
+.msg:not(:empty){padding:10px 14px}
+.msg.ok{background:var(--okbg);color:var(--ok)}
+.msg.bad{background:var(--badbg);color:var(--bad)}
+.msg.hint{background:var(--hintbg);color:var(--hint)}
+.sw{overflow-x:auto;max-width:100%}
+svg{display:block;width:100%;min-width:480px;max-width:560px;margin:8px auto;touch-action:manipulation;user-select:none;-webkit-user-select:none;background:var(--card);border:2px solid var(--line);border-radius:10px}
+.cnt{font-weight:600}
+select.gap{width:auto;padding:6px 4px}
+input.gap{width:64px}
+.lt p{line-height:2.6}
+.eq{font:700 26px/1.3 "Iowan Old Style","Palatino",Georgia,serif}
+.pulse{animation:pl 1s ease-in-out infinite}
+@keyframes pl{50%{opacity:.15}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+button:focus-visible,input:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>Die Normalparabel horizontal verschieben</h1>
+<p class="sub">Fülle die Wertetabelle aus und zeichne dann die Punkte ein.</p>
+<div class="chips"><span class="chip on" id="c0">Schritt 1: Wertetabelle</span><span class="chip" id="c1">Schritt 2: Punkte</span><span class="chip" id="c2">Schritt 3: Lückentext</span></div>
+<div id="app"></div>
+</main>
+<script>
+const $=(r,s)=>r.querySelector(s);
+const fmt=x=>(x<0?"−":"")+String(Math.abs(x)).replace(".",",");
+const parse=s=>{s=(s||"").replace(/[−–—]/g,"-").replace(",",".").replace(/\s/g,"");return s===""||isNaN(+s)?NaN:+s};
+const app=document.getElementById("app"),NS="http://www.w3.org/2000/svg";
+const msg=(el,t,c)=>{el.className="msg "+(c||"");el.textContent=t};
+const chips=(a,b)=>{c0.className="chip"+(b?" done":a?" on":"");c1.className="chip"+(b?" on":"")+(b==="d"?" done":"")};
+let last=null;
+function pick(){let s;do{s=Math.floor(Math.random()*9)-4}while(s===0||s===last);last=s;return s}
+
+function build(){
+  app.innerHTML="";chips(1,0);c2.className="chip";
+  const xs=pick(),ea=Math.abs(xs),sg=xs>0?"−":"+",Y=x=>(x-xs)*(x-xs);
+  const ext=Math.floor(Math.random()*3)-1,KS=[-3,-2,-1,0,1,2,3];if(ext<0)KS.unshift(-4);if(ext>0)KS.push(4);const XS=KS.map(k=>xs+k),N=XS.length;
+  const br=x=>`(${fmt(x)} ${sg} ${fmt(ea)})`;
+  const sec=document.createElement("section");
+  sec.innerHTML=`
+  <h2>Aufgabe</h2>
+  <div class="card"><p>Gegeben ist die verschobene Normalparabel</p>
+  <p class="eq">f(x) = (x ${sg} ${fmt(ea)})²</p></div>
+  <div class="work"><div class="card tc"><h3>Schritt 1: Wertetabelle</h3>
+  <p>Berechne die Funktionswerte und trage sie ein. Das Minuszeichen schreibst du mit „−“ oder „-“.</p>
+  <table><tr><th>x</th><th>f(x)</th></tr>${XS.map(x=>`<tr><td>${fmt(x)}</td><td><input class="tin" data-x="${x}" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="f(${fmt(x)})"></td></tr>`).join("")}</table>
+  <div class="btns"><button class="pri chkT">Prüfen</button><button class="hintT">Hinweis</button></div>
+  <div class="msg tmsg" aria-live="polite"></div></div>
+  <div class="card hidden pc"><h3>Schritt 2: Punkte eintragen</h3>
+  <p>Tippe im Koordinatensystem auf den Kreuzungspunkt, der zu einem Wertepaar (x | f(x)) gehört. Tippe auf einen gesetzten Punkt, um ihn zu entfernen.</p>
+  <p class="cnt">Punkte: <span class="num">0</span> von ${N}</p>
+  <div class="sw"><svg class="plot" role="img" aria-label="Koordinatensystem"></svg></div>
+  <div class="btns"><button class="hintP">Hinweis</button></div>
+  <div class="msg pmsg" aria-live="polite"></div>
+  </div></div>
+  <div class="card hidden lc lt"><h3>Schritt 3: Lückentext</h3>
+  <p>Ergänze den Text.</p><div class="ltext"></div>
+  <div class="btns"><button class="pri chkL">Prüfen</button><button class="hintL">Hinweis</button></div>
+  <div class="msg lmsg" aria-live="polite"></div><div class="btns nxt"></div></div>`;
+  app.appendChild(sec);
+
+  /* Tabelle */
+  const inputs=[...sec.querySelectorAll(".tin")],tm=$(sec,".tmsg"),hn={};
+  $(sec,".chkT").onclick=()=>{
+    let bad=[],empty=0,ok=0;
+    inputs.forEach(inp=>{
+      if(inp.readOnly){ok++;return}
+      const x=+inp.dataset.x,v=parse(inp.value);
+      inp.classList.remove("bad");
+      if(isNaN(v)){empty++;return}
+      if(v===Y(x)){inp.classList.add("ok");inp.readOnly=true;ok++}
+      else{inp.classList.add("bad");bad.push([x,v])}
+    });
+    if(ok===N){
+      msg(tm,"Alle Werte stimmen. Weiter zum Koordinatensystem!","ok");chips(1,"d");c0.className="chip done";c1.className="chip on";
+      const pc=$(sec,".pc");pc.classList.remove("hidden");if(pc.offsetTop>$(sec,".tc").offsetTop+20)pc.scrollIntoView({behavior:"smooth"});return}
+    let t="";
+    if(bad.length){
+      const [x,v]=bad[0];
+      t=`Bei x = ${fmt(x)} stimmt der Wert nicht. `;
+      if(v===(x+xs)*(x+xs)) t+="Achte auf das Vorzeichen in der Klammer: Du musst die Zahl in der Klammer von x abziehen bzw. addieren, so wie es in der Funktionsgleichung steht.";
+      else if(v===x*x) t+=`Du hast die Verschiebung in der Klammer vergessen: (x ${sg} ${fmt(ea)})².`;
+      else if(v===(x-xs)*2) t+="Quadrieren heißt: Klammerwert mal Klammerwert, nicht mal 2.";
+      else if(v===x*x+xs||v===x*x-xs) t+="Die Zahl gehört in die Klammer und wird nicht nach dem Quadrieren addiert.";
+      else if(v<0) t+="Ein Quadrat ist nie negativ.";
+      else t+="Rechne noch einmal nach.";
+      if(bad.length>1) t+=` Auch ${bad.length-1} weitere${bad.length>2?" Werte sind":"r Wert ist"} falsch.`;
+    }
+    if(empty) t+=(t?" ":"")+`Noch ${empty} Feld${empty>1?"er sind":" ist"} leer.`;
+    msg(tm,t,"bad");
+  };
+  $(sec,".hintT").onclick=()=>{
+    const inp=inputs.find(k=>!k.readOnly);
+    if(!inp){msg(tm,"Alle Werte sind schon richtig.","ok");return}
+    const x=+inp.dataset.x,k=hn[x]=(hn[x]||0)+1;inp.focus();
+    if(k===1) msg(tm,`Setze x = ${fmt(x)} in die Funktionsgleichung ein: f(${fmt(x)}) = ${br(x)}². Rechne zuerst die Klammer aus.`,"hint");
+    else if(k===2) msg(tm,`Die Klammer ergibt ${br(x)} = ${fmt(x-xs)}. Quadriere nun diese Zahl.`,"hint");
+    else msg(tm,`${fmt(x-xs)}² = ${fmt(x-xs)} · ${fmt(x-xs)} = ${fmt(Y(x))}. Denke daran: Minus mal Minus ergibt Plus.`,"hint");
+  };
+
+  /* Koordinatensystem */
+  const U=30,xm=9,ymin=-1,ymax=16,yb=ymin-.6,yt=ymax+.6,W=2*xm*U,H=(yt-yb)*U;
+  const px=x=>(x+xm)*U,py=y=>(yt-y)*U;
+  const svg=$(sec,".plot");svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  let s="";
+  for(let x=-xm;x<=xm;x+=1){const int=Number.isInteger(x);s+=`<line x1="${px(x)}" y1="0" x2="${px(x)}" y2="${H}" stroke="var(--grid)" stroke-width="${int?1.2:.6}"${int?"":' stroke-dasharray="3 3"'}/>`}
+  for(let y=ymin;y<=ymax;y++) s+=`<line x1="0" y1="${py(y)}" x2="${W}" y2="${py(y)}" stroke="var(--grid)" stroke-width="1.2"/>`;
+  s+=`<line x1="0" y1="${py(0)}" x2="${W-4}" y2="${py(0)}" stroke="var(--ax)" stroke-width="2"/><path d="M${W-2} ${py(0)}l-9 -5v10z" fill="var(--ax)"/>`;
+  s+=`<line x1="${px(0)}" y1="${H}" x2="${px(0)}" y2="6" stroke="var(--ax)" stroke-width="2"/><path d="M${px(0)} 1l-5 9h10z" fill="var(--ax)"/>`;
+  for(let x=-xm+1;x<xm;x++) if(x) s+=`<text x="${px(x)}" y="${py(0)+16}" font-size="13" text-anchor="middle" fill="var(--ax)">${fmt(x)}</text>`;
+  for(let y=ymin;y<=ymax;y++) if(y) s+=`<text x="${px(0)-6}" y="${py(y)+4}" font-size="13" text-anchor="end" fill="var(--ax)">${fmt(y)}</text>`;
+  s+=`<text x="${W-14}" y="${py(0)-8}" font-size="15" font-style="italic" fill="var(--ax)">x</text><text x="${px(0)+10}" y="16" font-size="15" font-style="italic" fill="var(--ax)">y</text>`;
+  s+=`<g class="gr"></g><g class="pts"></g><g class="hl"></g>`;
+  svg.innerHTML=s;
+  const pts=$(svg,".pts"),gr=$(svg,".gr"),hl=$(svg,".hl"),pm=$(sec,".pmsg"),placed={};
+  let hp=0,done=false;
+  const mk=(tag,at,p)=>{const el=document.createElementNS(NS,tag);for(const k in at)el.setAttribute(k,at[k]);(p||pts).appendChild(el);return el};
+  const count=()=>Object.keys(placed).length;
+  svg.addEventListener("pointerdown",ev=>{
+    if(done)return;ev.preventDefault();
+    const r=svg.getBoundingClientRect(),sc=W/r.width;
+    const a=Math.round((ev.clientX-r.left)*sc/U-xm),b=Math.round(yt-(ev.clientY-r.top)*sc/U);
+    if(a<-xm+1||a>xm-1||b<ymin||b>ymax)return;
+    hl.innerHTML="";hp=0;
+    if(placed[a]&&placed[a].b===b){placed[a].el.remove();delete placed[a];msg(pm,`Punkt (${fmt(a)} | ${fmt(b)}) entfernt.`,"");$(sec,".num").textContent=count();return}
+    if(!XS.includes(a)){flash(a,b);msg(pm,`x = ${fmt(a)} kommt in deiner Tabelle nicht vor. Die x-Werte gehen von ${fmt(XS[0])} bis ${fmt(XS[N-1])}.`,"bad");return}
+    if(b!==Y(a)){flash(a,b);msg(pm,`Der Punkt (${fmt(a)} | ${fmt(b)}) ist falsch. Schau in deiner Tabelle bei x = ${fmt(a)} nach.`,"bad");return}
+    if(placed[a])return;
+    placed[a]={b,el:mk("circle",{cx:px(a),cy:py(b),r:7,fill:"var(--cur)",stroke:"var(--card)","stroke-width":2})};
+    $(sec,".num").textContent=count();
+    msg(pm,`Richtig: (${fmt(a)} | ${fmt(b)})`,"ok");
+    if(count()===N) finish();
+  });
+  function flash(a,b){
+    const g=mk("g",{},hl);
+    mk("circle",{cx:px(a),cy:py(b),r:9,fill:"none",stroke:"var(--bad)","stroke-width":3},g);
+    mk("path",{d:`M${px(a)-5} ${py(b)-5}l10 10m0 -10l-10 10`,stroke:"var(--bad)","stroke-width":3},g);
+    setTimeout(()=>g.remove(),900);
+  }
+  $(sec,".hintP").onclick=()=>{
+    if(done)return;
+    const x=XS.find(k=>!placed[k]);hp++;
+    if(hp===1) msg(pm,`Trage als Nächstes den Punkt für x = ${fmt(x)} ein. Den y-Wert findest du in deiner Tabelle.`,"hint");
+    else{
+      hl.innerHTML="";
+      mk("circle",{cx:px(x),cy:py(Y(x)),r:15,fill:"none",stroke:"var(--hint)","stroke-width":4,class:"pulse"},hl);
+      msg(pm,`Der blinkende Ring zeigt die Stelle für x = ${fmt(x)}.`,"hint");
+    }
+  };
+  function finish(){
+    done=true;hl.innerHTML="";
+    const d=(f,c)=>{let p="";for(let x=c-4.05;x<=c+4.06;x+=.05)p+=(p?"L":"M")+px(x).toFixed(1)+" "+py(f(x)).toFixed(1);return p};
+    mk("path",{d:d(x=>x*x,0),fill:"none",stroke:"var(--np)","stroke-width":2.5,"stroke-dasharray":"7 6"},gr);
+    mk("text",{x:px(-3.3)-4,y:py(10.5)+14,"font-size":13,fill:"var(--np)","text-anchor":"end"},gr).textContent="";
+    const c=mk("path",{d:d(Y,xs),fill:"none",stroke:"var(--cur)","stroke-width":3.5,"stroke-linecap":"round"},gr);
+    const L=c.getTotalLength();c.style.strokeDasharray=L;c.style.strokeDashoffset=L;c.getBoundingClientRect();
+    c.style.transition="stroke-dashoffset 1.4s ease";c.style.strokeDashoffset=0;
+    
+    msg(pm,"Alle Punkte sind richtig. Der Graph von f ist gezeichnet, gestrichelt siehst du zum Vergleich die Normalparabel. Weiter mit Schritt 3.","ok");
+    $(sec,".hintP").disabled=true;c0.className="chip done";c1.className="chip done";c2.className="chip on";const lc=$(sec,".lc");lc.classList.remove("hidden");setTimeout(()=>lc.scrollIntoView({behavior:"smooth"}),1500);
+    const G=[];
+    const gn=(c,h)=>{G.push({c,h,k:"n"});return `<input class="gap" data-g="${G.length-1}" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">`};
+    const gs=(o,c,h)=>{G.push({c,h,k:"s"});return `<select class="gap" data-g="${G.length-1}"><option value="">…</option>${o.map(t=>`<option>${t}</option>`).join("")}</select>`};
+    const dir=xs>0?"rechts":"links";
+    $(sec,".ltext").innerHTML=`
+    <p>Der Graph der Funktion f(x) = (x ${sg} ${fmt(ea)})² wurde gegenüber der Normalparabel um ${gn(ea,"Vergleiche die x-Koordinate des Scheitelpunkts deines Graphen mit der der Normalparabel (0 | 0). Wie viele Einheiten liegen dazwischen?")} Einheiten nach ${gs(["oben","unten","links","rechts"],dir,"Bei (x − a)² wandert die Parabel nach rechts, bei (x + a)² nach links. Schau auch, wo der Scheitelpunkt in deinem Graphen liegt.")} verschoben.</p>
+    <p>Der Scheitelpunkt hat die Koordinaten S( ${gn(xs,"Der Scheitelpunkt ist der tiefste Punkt deines Graphen. Lies seine x-Koordinate ab, sie steht in der Tabelle neben dem y-Wert 0.")} | ${gn(0,"Der y-Wert des Scheitelpunkts steht in der Tabelle: der kleinste Funktionswert.")} ).</p>
+    <p>Die Symmetrieachse ist die senkrechte Gerade x = ${gn(xs,"Die Symmetrieachse geht senkrecht durch den Scheitelpunkt.")}.</p>`;
+    const gaps=[...sec.querySelectorAll(".gap")],lm=$(sec,".lmsg");
+    const okG=el=>{const g=G[+el.dataset.g];return g.k==="n"?parse(el.value)===g.c:el.value===g.c};
+    $(sec,".chkL").onclick=()=>{
+      let all=true,empty=0;
+      gaps.forEach(el=>{
+        el.classList.remove("ok","bad");
+        if(el.value===""){empty++;all=false;return}
+        if(okG(el))el.classList.add("ok");else{el.classList.add("bad");all=false}
+      });
+      if(all){
+        msg(lm,`Sehr gut! Die Normalparabel wurde um ${fmt(ea)} nach ${dir} verschoben. Der Scheitelpunkt liegt bei S(${fmt(xs)} | 0).`,"ok");
+        c2.className="chip done";
+        if(!$(sec,".nxt button")){const b=document.createElement("button");b.className="pri";b.textContent="Neue Aufgabe";b.onclick=()=>{build();window.scrollTo({top:0,behavior:"smooth"})};$(sec,".nxt").appendChild(b)}
+      }else msg(lm,empty?`Noch ${empty} Lücke${empty>1?"n":""} offen.${gaps.some(g=>g.classList.contains("bad"))?" Rot markierte Lücken stimmen nicht.":""}`:"Rot markierte Lücken stimmen nicht. Probiere es noch einmal.","bad");
+    };
+    $(sec,".hintL").onclick=()=>{
+      const el=gaps.find(g=>!okG(g));
+      if(!el){msg(lm,"Alle Lücken sind richtig.","ok");return}
+      el.focus();msg(lm,G[+el.dataset.g].h,"hint");
+    };
+  }
+}
+build();
+</script>
+</body>
+</html>

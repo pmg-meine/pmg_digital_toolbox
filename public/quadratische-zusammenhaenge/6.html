@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>y-Achsenabschnitt der horizontal verschobenen Normalparabel</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--tx:#1d2330;--mut:#5b6475;--ac:#2f6fed;--ok:#1a8f4c;--bad:#cf3a3a;--ln:#d9dde5;--par:#d6336c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171d;--card:#1e232c;--tx:#e8ebf1;--mut:#9aa3b5;--ac:#6b9bff;--ok:#4cc884;--bad:#ff7070;--ln:#343b48;--par:#ff7aa8}}
+:root[data-theme="dark"]{--bg:#14171d;--card:#1e232c;--tx:#e8ebf1;--mut:#9aa3b5;--ac:#6b9bff;--ok:#4cc884;--bad:#ff7070;--ln:#343b48;--par:#ff7aa8}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:0 0 12px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tab{flex:1;padding:10px;border:1px solid var(--ln);background:var(--card);color:var(--tx);border-radius:10px;font:inherit;font-weight:600;cursor:pointer}
+.tab.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:16px}
+.row{display:flex;gap:16px;flex-wrap:wrap}
+.row>*{flex:1 1 300px;min-width:0}
+svg{width:100%;max-width:360px;height:auto;background:var(--card);border:1px solid var(--ln);border-radius:8px;cursor:crosshair;touch-action:manipulation}
+button.b{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--ln);background:var(--card);color:var(--tx);cursor:pointer}
+button.b.p{background:var(--ac);border-color:var(--ac);color:#fff}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+input{font:inherit;width:4.2em;padding:4px 6px;border:2px solid var(--ln);border-radius:6px;background:var(--bg);color:var(--tx);text-align:center}
+input.ok{border-color:var(--ok)}input.bad{border-color:var(--bad)}
+.fb{min-height:1.5em;font-weight:600}.fb.ok{color:var(--ok)}.fb.bad{color:var(--bad)}.fb.hint{color:var(--ac)}
+.mut{color:var(--mut)}
+.eq{font-size:1.15rem;padding:6px 0;border-bottom:1px dashed var(--ln);display:flex;justify-content:space-between;gap:8px}
+.eq small{color:var(--ok);font-size:.85rem;align-self:center}
+.opt{display:block;width:100%;text-align:left;margin:6px 0}
+h2{font-size:1.05rem;margin:14px 0 6px}
+[hidden]{display:none!important}
+</style></head><body><main>
+<h1>y-Achsenabschnitt einer verschobenen Normalparabel</h1>
+<div class="tabs"><button class="tab on" data-t="1">1 · Am Graphen</button><button class="tab" data-t="2">2 · Rechnerisch</button></div>
+
+<section id="t1" class="card"><div class="row">
+ <div><svg id="g" viewBox="0 0 360 360"></svg><div class="mut" style="font-size:.85rem">Klicke auf einen Punkt, um ihn zu setzen; nochmal klicken entfernt ihn. Die Punkte rasten in Viertelschritten ein.</div></div>
+ <div>
+  <p><b id="fn1"></b></p>
+  <h2>Aufgabe 1</h2>
+  <p>Markiere den Schnittpunkt der Parabel mit der y-Achse im Koordinatensystem.</p>
+  <div id="a1btns" class="btns"><button class="b p" id="chk1">Prüfen</button></div>
+  <div id="l" hidden><h2>Aufgabe 2</h2><div id="lt"></div><div class="btns"><button class="b p" id="chk2">Prüfen</button></div>
+  <div id="a3" hidden><h2>Aufgabe 3</h2><div id="nt"></div><div class="btns"><button class="b p" id="chk4">Prüfen</button></div></div></div>
+  <div class="btns"><button class="b" id="h1">Hinweis</button><button class="b" id="n1">Neu</button></div>
+  <div class="fb" id="fb1"></div>
+ </div></div></section>
+
+<section id="t2" class="card" hidden>
+ <p><b id="fn2"></b></p>
+ <p>Berechne den y-Achsenabschnitt, d. h. bestimme <span id="eq0"></span>. Wähle jeweils den passenden Rechenschritt.</p>
+ <div id="lines"></div><div id="opts"></div>
+ <div id="fin" hidden><h2>y-Achsenabschnitt</h2>
+  <p>Die Parabel schneidet die y-Achse im Punkt P( 0 | <input id="sol" autocomplete="off"> ). <button class="b p" id="chk3">Prüfen</button></p>
+  <div class="mut" style="font-size:.85rem">Dezimalzahlen schreibst du mit Komma, z. B. 2,25.</div></div>
+ <div class="btns"><button class="b" id="h2">Hinweis</button><button class="b" id="n2">Neu</button></div>
+ <div class="fb" id="fb2"></div>
+</section>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const f=n=>String(Math.round(n*100)/100).replace('.',',').replace('-','−');
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const parse=s=>{s=s.trim().replace(',','.').replace('−','-');return s===''||isNaN(s)?NaN:parseFloat(s)};
+/* Verschiebung d in x-Richtung: y = (x − d)² ; überwiegend ganzzahlig, manchmal halbe Schritte */
+function newD(){const r=Math.random();if(r<.1)return 0;const a=r<.75?rnd([1,2,3]):rnd([.5,1.5,2.5]);return Math.random()<.5?-a:a}
+const fterm=d=>'f(x) = '+(d==0?'x²':d>0?'(x − '+f(d)+')²':'(x + '+f(-d)+')²');
+const say=(id,t,k)=>{const e=$(id);e.textContent=t;e.className='fb '+(k||'')};
+
+/* Tabs */
+$$('.tab').forEach(b=>b.onclick=()=>{$$('.tab').forEach(x=>x.classList.toggle('on',x===b));$('#t1').hidden=b.dataset.t!=='1';$('#t2').hidden=b.dataset.t!=='2'});
+
+/* ---------- Tab 1 ---------- */
+const U=30,px=x=>(x+6)*U,py=y=>(10-y)*U;
+let d1,marks,stage,checked;
+function draw(){
+ let s='<clipPath id="cp"><rect width="360" height="360"/></clipPath>';
+ for(let x=-6;x<=6;x++)s+=`<line x1="${px(x)}" y1="0" x2="${px(x)}" y2="360" stroke="var(--ln)" stroke-width=".6"/>`;
+ for(let y=-2;y<=10;y++)s+=`<line x1="0" y1="${py(y)}" x2="360" y2="${py(y)}" stroke="var(--ln)" stroke-width=".6"/>`;
+ s+=`<line x1="0" y1="${py(0)}" x2="360" y2="${py(0)}" stroke="var(--tx)"/><line x1="${px(0)}" y1="0" x2="${px(0)}" y2="360" stroke="var(--tx)"/>`;
+ for(let x=-5;x<=5;x++)if(x)s+=`<text x="${px(x)}" y="${py(0)+13}" font-size="10" text-anchor="middle" fill="var(--mut)">${f(x)}</text>`;
+ for(let y=-1;y<=9;y++)if(y)s+=`<text x="${px(0)+4}" y="${py(y)+3}" font-size="10" fill="var(--mut)">${f(y)}</text>`;
+ let p='';for(let i=0;i<=240;i++){const x=-6+i*.05;p+=(i?'L':'M')+px(x).toFixed(1)+' '+py((x-d1)*(x-d1)).toFixed(1)}
+ s+=`<path d="${p}" fill="none" stroke="var(--par)" stroke-width="2.5" clip-path="url(#cp)"/>`;
+ marks.forEach(k=>{const [x,y]=k.split(',').map(Number);const good=x===0&&y===d1*d1;
+  const col=!checked?'var(--ac)':good?'var(--ok)':'var(--bad)';
+  s+=`<circle cx="${px(x)}" cy="${py(y)}" r="6" fill="${col}" stroke="#fff" stroke-width="1.5"/>`});
+ $('#g').innerHTML=s;
+}
+$('#g').addEventListener('click',e=>{
+ if(stage>0)return;const r=e.currentTarget.getBoundingClientRect();
+ const x=Math.round(((e.clientX-r.left)/r.width*12-6)*4)/4,y=Math.round((10-(e.clientY-r.top)/r.height*12)*4)/4;
+ const k=x+','+y;marks.has(k)?marks.delete(k):marks.add(k);checked=false;draw();
+});
+function reset1(d){
+ d1=d===undefined?newD():d;marks=new Set();stage=0;checked=false;
+ $('#fn1').textContent=fterm(d1).replace('f(x)','Normalparabel: y');
+ $('#l').hidden=true;$('#a3').hidden=true;$('#a1btns').hidden=false;say('#fb1','');draw();
+}
+$('#n1').onclick=newAll;
+$('#chk1').onclick=()=>{
+ checked=true;draw();
+ if(!marks.size)return say('#fb1','Setze zuerst einen Punkt.','bad');
+ const good=marks.has('0,'+(d1*d1)),wrong=marks.size-(good?1:0);
+ if(wrong)return say('#fb1','Mindestens ein markierter Punkt ist nicht der Schnittpunkt mit der y-Achse (rot).','bad');
+ if(!good)return say('#fb1','Es fehlt noch der Schnittpunkt mit der y-Achse.','bad');
+ stage=1;$('#a1btns').hidden=true;buildL();
+ say('#fb1','Richtig! Jetzt bestimme die Koordinaten im Lückentext.','ok');
+};
+function buildL(){
+ $('#lt').innerHTML=`<p>Der Scheitelpunkt ist S( <input id="sx" autocomplete="off"> | <input id="sy" autocomplete="off"> ).</p><p>Die Parabel schneidet die y-Achse im Punkt P( <input id="px" autocomplete="off"> | <input id="py" autocomplete="off"> ).</p>`;
+ $('#l').hidden=false;
+}
+$('#chk2').onclick=()=>{
+ let all=true;const set=(el,ok)=>{el.className=ok?'ok':'bad';if(!ok)all=false};
+ set($('#sx'),parse($('#sx').value)===d1);set($('#sy'),parse($('#sy').value)===0);
+ set($('#px'),parse($('#px').value)===0);set($('#py'),parse($('#py').value)===d1*d1);
+ if(!all)return say('#fb1','Grün = richtig, rot = noch falsch. Prüfe die roten Felder.','bad');
+ if($('#a3').hidden)buildN();
+ say('#fb1','Sehr gut! Nun die letzte Aufgabe: Gib den y-Achsenabschnitt an.','ok');
+};
+function buildN(){
+ $('#nt').innerHTML='<p>Der y-Achsenabschnitt der Funktion ist y = <input id="yb" autocomplete="off">.</p><div class="mut" style="font-size:.85rem">Der y-Achsenabschnitt ist nur der y-Wert des Schnittpunkts mit der y-Achse (dort ist x = 0).</div>';
+ $('#a3').hidden=false}
+$('#chk4').onclick=()=>{const el=$('#yb'),ok=parse(el.value)===d1*d1;el.className=ok?'ok':'bad';
+ say('#fb1',ok?'Perfekt! Der y-Achsenabschnitt ist y = '+f(d1*d1)+'. Mit „Neu“ gibt es eine neue Parabel.':'Noch nicht richtig. Der y-Achsenabschnitt ist nur der y-Wert des Schnittpunkts mit der y-Achse.',ok?'ok':'bad')};
+$('#h1').onclick=()=>{
+ let t;
+ if(stage===0)t='Der Schnittpunkt mit der y-Achse liegt immer auf der y-Achse, hat also die x-Koordinate 0. Schau, bei welcher Höhe die Parabel die y-Achse trifft. Bei halben Verschiebungen liegt der Punkt zwischen zwei Gitterlinien (z. B. 2,25).';
+ else if(!$('#a3').hidden)t='Du hast den Punkt P oben schon bestimmt: Übernimm nur seine y-Koordinate.';
+ else t='Der Scheitelpunkt liegt auf der x-Achse (y = 0). Seine x-Koordinate ist die Verschiebung nach rechts (+) oder links (−). Der Schnittpunkt mit der y-Achse hat immer x = 0. Dezimalzahlen schreibst du mit Komma, z. B. −1,5.';
+ say('#fb1','Hinweis: '+t,'hint');
+};
+
+/* ---------- Tab 2 ---------- */
+let d2,steps,si,shown;
+function mkSteps(d){
+ const k=f(Math.abs(d)),sq=f(d*d);
+ const S1={o:[['x = 0 in die Funktionsgleichung einsetzen',1],['y = 0 setzen und nach x auflösen'],['Wurzel ziehen'],['Den Scheitelpunkt ablesen']],
+  h:'Der y-Achsenabschnitt gehört zum Schnittpunkt mit der y-Achse. Welchen x-Wert haben alle Punkte auf der y-Achse?',note:'| x = 0 einsetzen'};
+ const Q={o:[['Quadrieren: Zahl mal sich selbst',1],['Mit 2 multiplizieren'],['Wurzel ziehen'],['Durch 2 teilen']],res:`f(0) = ${sq}`,note:'| quadrieren',
+  h:'Quadrieren heißt: die Zahl mit sich selbst multiplizieren. Minus mal Minus ergibt Plus.'};
+ if(d==0){S1.res='f(0) = 0²';return{eq:fterm(d),steps:[S1,Q]}}
+ S1.res=`f(0) = (0 ${d>0?'−':'+'} ${k})²`;
+ const B={o:[['Klammer ausrechnen',1],['Mit 2 multiplizieren'],['Wurzel ziehen'],['Quadrieren']],res:d>0?`f(0) = (−${k})²`:`f(0) = ${k}²`,note:'| Klammer berechnen',
+  h:'Rechne zuerst die Klammer aus: '+(d>0?'0 − '+k+' = −'+k+'.':'0 + '+k+' = '+k+'.')};
+ return{eq:fterm(d),steps:[S1,B,Q]};
+}
+function render2(){
+ $('#lines').innerHTML=shown.map(l=>`<div class="eq"><span>${l[0]}</span><small>${l[1]}</small></div>`).join('');
+ const st=steps.steps[si];$('#fin').hidden=!!st;
+ $('#opts').innerHTML=st?'<h2>Welcher Rechenschritt ist nötig?</h2>':'';
+ if(st){shuffle(st.o).forEach(([t,ok])=>{const b=document.createElement('button');b.className='b opt';b.textContent=t;
+  b.onclick=()=>{if(ok){shown[shown.length-1][1]=st.note;shown.push([st.res,'']);si++;say('#fb2','Richtig!','ok');render2()}else say('#fb2','Das führt nicht zum Ziel. Überlege noch einmal oder nutze den Hinweis.','bad')};$('#opts').append(b)})}
+}
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function reset2(d){
+ d2=d===undefined?newD():d;steps=mkSteps(d2);si=0;shown=[[steps.eq,'']];
+ $('#fn2').textContent=fterm(d2);$('#eq0').textContent='f(0)';$('#sol').value='';$('#sol').className='';say('#fb2','');render2();
+}
+$('#n2').onclick=newAll;
+$('#chk3').onclick=()=>{
+ const ok=parse($('#sol').value)===d2*d2;
+ $('#sol').className=ok?'ok':'bad';
+ say('#fb2',ok?'Richtig! Der y-Achsenabschnitt ist y = '+f(d2*d2)+', der Schnittpunkt ist P(0 | '+f(d2*d2)+').':'Noch nicht richtig. Lies das Ergebnis aus der letzten Zeile ab.',ok?'ok':'bad');
+};
+$('#h2').onclick=()=>{
+ const st=steps.steps[si];
+ say('#fb2','Hinweis: '+(st?st.h:'Lies das Ergebnis aus der letzten Zeile ab: Das ist der y-Wert des Schnittpunkts mit der y-Achse.'),'hint');
+};
+
+function newAll(){const d=newD();reset1(d);reset2(d)}
+newAll();
+</script></main></body></html>

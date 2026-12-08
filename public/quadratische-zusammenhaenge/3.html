@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Normalparabel verschieben</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--tx:#1d2433;--mu:#5b6578;--bd:#d9deea;--ac:#2a5bd7;--ok:#1a7f45;--okb:#e0f5e8;--bad:#b3261e;--badb:#fde8e6;--grid:#e3e7f0;--grid2:#f0f2f8;--axis:#44506a;--ghost:#9aa3b5;--hint:#fff6d6;--hintt:#5a4600;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121620;--card:#1b2130;--tx:#e8ebf4;--mu:#9aa5bd;--bd:#2f3850;--ac:#7ea2ff;--ok:#6fdc9b;--okb:#17382a;--bad:#ff8f86;--badb:#3d1f1d;--grid:#2b3348;--grid2:#222a3c;--axis:#a9b4cc;--ghost:#6b7690;--hint:#3a3217;--hintt:#f3deA0}}
+:root[data-theme="dark"]{--bg:#121620;--card:#1b2130;--tx:#e8ebf4;--mu:#9aa5bd;--bd:#2f3850;--ac:#7ea2ff;--ok:#6fdc9b;--okb:#17382a;--bad:#ff8f86;--badb:#3d1f1d;--grid:#2b3348;--grid2:#222a3c;--axis:#a9b4cc;--ghost:#6b7690;--hint:#3a3217;--hintt:#f3deA0}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1000px;margin:0 auto;padding:16px}
+h1{font-size:1.6rem;margin:.2em 0 .6em}
+h2{font-size:1.2rem;margin:0 0 .6em}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:18px;margin-bottom:20px}
+.row{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.gw{flex:1 1 340px;max-width:480px;min-width:0}
+.tx{flex:1 1 320px;min-width:0}
+svg{width:100%;height:auto;display:block;background:var(--card);border:1px solid var(--bd);border-radius:8px;touch-action:none}
+.l{margin:.6em 0;line-height:2.4}
+input,select{font:inherit;color:var(--tx);background:var(--bg);border:1.5px solid var(--bd);border-radius:8px;padding:3px 8px}
+input{width:4.2em;text-align:center}
+input.ok,select.ok{border-color:var(--ok);background:var(--okb)}
+input.bad,select.bad{border-color:var(--bad);background:var(--badb)}
+.fb{min-height:1.5em;font-weight:600;margin:.1em 0 .5em}
+.fb.ok{color:var(--ok)}.fb.bad{color:var(--bad)}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1.5px solid var(--ac);background:var(--ac);color:#fff;padding:6px 16px;margin:4px 6px 0 0}
+button.sec{background:transparent;color:var(--ac)}
+.pad button{padding:4px 12px;margin:2px}
+.hint{display:none;background:var(--hint);color:var(--hintt);border-radius:10px;padding:10px 14px;margin-top:12px}
+.hint.on{display:block}
+.eq{font-size:1.25rem;font-weight:600}
+.mu{color:var(--mu);font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Verschobene Normalparabeln</h1>
+
+<section class="card" id="t1">
+  <h2>Aufgabe 1: Parabel ablesen</h2>
+  <div class="row">
+    <div class="gw"><svg id="g1" viewBox="0 0 480 480"></svg></div>
+    <div class="tx">
+      <p>Die Normalparabel f(x) = x² wurde verschoben.</p>
+      <div class="l">Sie wurde um <input id="u1" inputmode="decimal" placeholder="?"> Einheiten nach
+        <select id="d1"><option value="">…</option><option>links</option><option>rechts</option><option>oben</option><option>unten</option></select> verschoben.</div>
+      <div class="fb" id="f1a"></div>
+      <div class="l">Funktionsgleichung: f(x) = ( <input id="a1" style="width:6.5em" placeholder="x …" autocomplete="off"> )² + <input id="b1" inputmode="decimal" placeholder="b"></div>
+      <div class="mu">Tipp: Schreibe den Ausdruck in der Klammer vollständig, z. B. x − 3 oder x + 2,5 (ohne Verschiebung nach links/rechts nur x). Hinter der Klammer steht eine Zahl, ggf. 0.</div>
+      <div class="fb" id="f1b"></div>
+      <button id="n1">Neu</button><button class="sec" id="h1">Hinweis</button>
+      <div class="hint" id="hh1"></div>
+    </div>
+  </div>
+</section>
+
+<section class="card" id="t2">
+  <h2>Aufgabe 2: Parabel zeichnen</h2>
+  <div class="row">
+    <div class="gw"><svg id="g2" viewBox="0 0 480 480"></svg>
+      <div class="pad"><span class="mu">Verschieben: </span><button class="sec" data-m="-1,0">←</button><button class="sec" data-m="1,0">→</button><button class="sec" data-m="0,1">↑</button><button class="sec" data-m="0,-1">↓</button><span class="mu"> (oder Scheitelpunkt ziehen)</span></div>
+    </div>
+    <div class="tx">
+      <p>Gegeben ist die Funktion <span class="eq" id="eq2"></span>.</p>
+      <div class="l">Die Parabel wurde gegenüber f(x) = x² um <input id="u2" inputmode="decimal" placeholder="?"> Einheiten nach
+        <select id="d2"><option value="">…</option><option>links</option><option>rechts</option><option>oben</option><option>unten</option></select> verschoben.</div>
+      <div class="fb" id="f2a"></div>
+      <p>Platziere nun die Parabel im Koordinatensystem.</p>
+      <div class="fb" id="f2b"></div>
+      <button id="n2">Neu</button><button class="sec" id="h2">Hinweis</button>
+      <div class="hint" id="hh2"></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+const X0=-8,X1=8,Y0=-4,Y1=12,S=30;
+const px=x=>(x-X0)*S, py=y=>(Y1-y)*S;
+const HINT='<b>Merke:</b><br>• Die Zahl steht <b>in der Klammer</b>: f(x) = (x − a)². Die Parabel wird <b>nach links oder rechts</b> verschoben. Bei „−“ nach <b>rechts</b>, bei „+“ nach <b>links</b> (Achtung: umgekehrt, als man denkt!).<br>• Die Zahl steht <b>hinter dem x²</b>: f(x) = x² + b. Die Parabel wird <b>nach oben oder unten</b> verschoben. Bei „+“ nach <b>oben</b>, bei „−“ nach <b>unten</b>.<br>• Der Scheitelpunkt liegt bei (a | b).';
+const fmt=n=>String(n).replace('.',',').replace('-','−');
+const num=s=>{s=String(s).trim().replace(/[−–—]/g,'-').replace(',','.').replace(/^\+/,'');return s===''||isNaN(s)?null:parseFloat(s)};
+const $=id=>document.getElementById(id);
+const rnd=n=>Math.floor(Math.random()*n);
+function randShift(){const t=rnd(2),s=(1+rnd(8))/2*(rnd(2)?1:-1);return t?{a:s,b:0}:{a:0,b:s}}
+const dirOf=p=>p.a?(p.a>0?'rechts':'links'):(p.b>0?'oben':'unten');
+const amt=p=>Math.abs(p.a||p.b);
+
+function drawGrid(svg,curves,handle){
+  let h='';
+  for(let x=X0;x<=X1;x+=.5){const m=Number.isInteger(x);h+=`<line x1="${px(x)}" x2="${px(x)}" y1="0" y2="${py(Y0)}" stroke="${m?'var(--grid)':'var(--grid2)'}"/>`}
+  for(let y=Y0;y<=Y1;y+=.5){const m=Number.isInteger(y);h+=`<line y1="${py(y)}" y2="${py(y)}" x1="0" x2="${px(X1)}" stroke="${m?'var(--grid)':'var(--grid2)'}"/>`}
+  h+=`<line x1="0" x2="${px(X1)}" y1="${py(0)}" y2="${py(0)}" stroke="var(--axis)" stroke-width="1.6"/><line y1="0" y2="${py(Y0)}" x1="${px(0)}" x2="${px(0)}" stroke="var(--axis)" stroke-width="1.6"/>`;
+  for(let x=X0+1;x<X1;x++)if(x)h+=`<text x="${px(x)}" y="${py(0)+13}" font-size="10" text-anchor="middle" fill="var(--mu)">${x<0?'−'+(-x):x}</text>`;
+  for(let y=Y0+1;y<Y1;y++)if(y)h+=`<text x="${px(0)-5}" y="${py(y)+3}" font-size="10" text-anchor="end" fill="var(--mu)">${y<0?'−'+(-y):y}</text>`;
+  h+=`<text x="${px(X1)-10}" y="${py(0)-6}" font-size="12" fill="var(--axis)">x</text><text x="${px(0)+6}" y="12" font-size="12" fill="var(--axis)">y</text>`;
+  for(const c of curves){
+    let d='';for(let x=X0;x<=X1+.001;x+=.1){const y=(x-c.a)**2+c.b;d+=(d?'L':'M')+px(x).toFixed(1)+' '+py(y).toFixed(1)}
+    h+=`<path d="${d}" fill="none" stroke="${c.col}" stroke-width="${c.w||2.8}" ${c.dash?'stroke-dasharray="6 5"':''}/>`;
+  }
+  if(handle)h+=`<circle id="hd" cx="${px(handle.a)}" cy="${py(handle.b)}" r="9" fill="var(--ac)" fill-opacity=".25" stroke="var(--ac)" stroke-width="2" style="cursor:grab"/>`;
+  svg.innerHTML=h;
+}
+const NORMAL={a:0,b:0,col:'var(--ghost)',dash:1,w:1.8};
+
+/* Aufgabe 1 */
+let p1;
+function new1(){
+  p1=randShift();
+  ['u1','a1','b1'].forEach(i=>{$(i).value='';$(i).className=''});
+  $('d1').value='';$('d1').className='';$('f1a').textContent='';$('f1b').textContent='';
+  drawGrid($('g1'),[NORMAL,{...p1,col:'#d6336c'}]);
+}
+function setFb(el,ok,msgOk,msgBad){el.textContent=ok?msgOk:msgBad;el.className='fb '+(ok?'ok':'bad')}
+function mark(i,ok){$(i).className=ok?'ok':'bad'}
+function chk(prefix,p){
+  const u=num($('u'+prefix).value),d=$('d'+prefix).value;
+  if(u===null||!d){return}
+  const ok=u===amt(p),dok=d===dirOf(p);
+  mark('u'+prefix,ok);mark('d'+prefix,dok);
+  setFb($('f'+prefix+'a'),ok&&dok,'✓ Richtig! Die Verschiebung stimmt.',
+    !dok&&!ok?'✗ Weder Richtung noch Anzahl stimmen. Versuch es noch einmal.':!dok?'✗ Die Richtung stimmt noch nicht.':'✗ Die Anzahl der Einheiten stimmt noch nicht.');
+}
+function chk1b(){
+  const inner=$('a1').value.replace(/\s/g,'').replace(/[−–—]/g,'-').replace(',','.').toLowerCase();
+  const b=num($('b1').value);
+  if(!inner||b===null)return;
+  let c=null,m=inner.match(/^x(?:([+-]\d+(?:\.\d+)?))?$/);
+  if(m)c=m[1]?parseFloat(m[1]):0;
+  else{m=inner.match(/^(-?\d+(?:\.\d+)?)\+x$/);if(m)c=parseFloat(m[1])}
+  const aok=c!==null&&c===-p1.a;
+  mark('a1',aok);mark('b1',b===p1.b);
+  const ok=aok&&b===p1.b;
+  setFb($('f1b'),ok,'✓ Richtig! Die Funktionsgleichung stimmt.',
+    '✗ Das stimmt noch nicht. Schreibe die Klammer als Ausdruck mit x (z. B. x − 3) und denk an die Vorzeichen!');
+}
+['u1','d1'].forEach(i=>$(i).addEventListener('input',()=>chk('1',p1)));
+['a1','b1'].forEach(i=>$(i).addEventListener('input',chk1b));
+$('n1').onclick=new1;
+$('h1').onclick=()=>$('hh1').classList.toggle('on');
+$('hh1').innerHTML=HINT;
+
+/* Aufgabe 2 */
+let p2,pos;
+function eqText(p){return p.a?`f(x) = (x ${p.a>0?'−':'+'} ${fmt(Math.abs(p.a))})²`:`f(x) = x² ${p.b>0?'+':'−'} ${fmt(Math.abs(p.b))}`}
+function draw2(){
+  drawGrid($('g2'),[NORMAL,{...pos,col:'#d6336c'}],pos);
+  const ok=pos.a===p2.a&&pos.b===p2.b;
+  if(pos.a===0&&pos.b===0&&!moved){$('f2b').textContent='';$('f2b').className='fb'}
+  else setFb($('f2b'),ok,'✓ Richtig platziert!','✗ Die Parabel liegt noch nicht an der richtigen Stelle.');
+}
+let moved=false;
+function new2(){
+  p2=randShift();pos={a:0,b:0};moved=false;
+  $('eq2').textContent=eqText(p2);
+  ['u2'].forEach(i=>{$(i).value='';$(i).className=''});
+  $('d2').value='';$('d2').className='';$('f2a').textContent='';
+  draw2();
+}
+['u2','d2'].forEach(i=>$(i).addEventListener('input',()=>chk('2',p2)));
+$('n2').onclick=new2;
+$('h2').onclick=()=>$('hh2').classList.toggle('on');
+$('hh2').innerHTML=HINT;
+const clampPos=()=>{pos.a=Math.max(-7.5,Math.min(7.5,pos.a));pos.b=Math.max(-3.5,Math.min(11.5,pos.b))};
+document.querySelectorAll('.pad button').forEach(b=>b.onclick=()=>{
+  const [dx,dy]=b.dataset.m.split(',').map(Number);pos.a+=dx*.5;pos.b+=dy*.5;clampPos();moved=true;draw2()});
+let drag=false;
+const svg2=$('g2');
+function ptr(e){const r=svg2.getBoundingClientRect(),k=480/r.width;
+  pos.a=Math.round(((e.clientX-r.left)*k/S+X0)*2)/2;pos.b=Math.round((Y1-(e.clientY-r.top)*k/S)*2)/2;clampPos();moved=true;draw2()}
+svg2.addEventListener('pointerdown',e=>{drag=true;svg2.setPointerCapture(e.pointerId);ptr(e)});
+svg2.addEventListener('pointermove',e=>{if(drag)ptr(e)});
+svg2.addEventListener('pointerup',()=>drag=false);
+svg2.addEventListener('pointercancel',()=>drag=false);
+
+new1();new2();
+</script>
+</body>
+</html>
