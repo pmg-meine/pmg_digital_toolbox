@@ -41,3 +41,7 @@ Create a React component in `src/tools/<slug>/`, then add its metadata and lazy 
 The included examples demonstrate Ohm's law, a stack, and fractions. They are demos and not a substitute for reviewed, curriculum-aligned lessons. Do not include personal student data or third-party tracking.
 
 The CSS palette approximates PMG branding; the simplified wordmark is not the official school logo.
+
+When developer mode is enabled, the footer also shows the global Actions workflow status and the update status of the current version separately. The Actions link opens the relevant run. An update is offered only when the current build's source commit differs from its entry in `versions.json`; use **Neu laden** to apply it manually. A missing preview may have been closed or failed to build. Older catalogues without commit metadata cannot report update status. The catalogue contains the workflow run ID, build timestamp, and the actual source SHA of each successfully published version.
+
+Status polling runs only in developer mode and pauses in hidden tabs. It checks the public GitHub API conservatively, backs off after errors or rate limits, and checks Pages independently and more frequently around deployments. Shared public IP addresses still share GitHub's unauthenticated rate limit; an unavailable status does not prevent use of the toolbox. Preview selectors remain available without enabling developer mode.
