@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DynArray – die dynamische Reihung</title>
+<meta name="claude:search" content="Interaktive Lernseite zum Datentyp dynamische Reihung (DynArray) für den Informatik-Abitur in Niedersachsen. Man übt die Operationen append, insertAt, setItem, getItem, delete, getLength und isEmpty in Java-Notation per Klicken, Ziehen, Animation und Programmieraufgaben. Ähnlich wie ein ArrayList-Trainer.">
+<style>
+:root{--bg:#f6f6f2;--card:#fff;--tx:#1d1d1b;--mut:#6a6a64;--ac:#2f5fd0;--bd:#d6d6ce;--ok:#18793a;--no:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#18181a;--card:#232326;--tx:#ececea;--mut:#9a9a94;--ac:#7c9dff;--bd:#3d3d42;--ok:#59c97d;--no:#ff7b72}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#18181a;--card:#232326;--tx:#ececea;--mut:#9a9a94;--ac:#7c9dff;--bd:#3d3d42;--ok:#59c97d;--no:#ff7b72}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:14px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:22px;margin:0;flex:1}h3{margin:8px 0 2px;font-size:15px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin:12px 0}
+.mut{color:var(--mut);font-size:14px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+nav button{flex:1;min-width:110px}
+nav button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ac)}
+button:disabled,input:disabled{opacity:.4;cursor:not-allowed}
+input,textarea{font:15px ui-monospace,Menlo,monospace;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);width:100%}
+input#in1{width:200px}input#ix1{width:80px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.q{display:flex;align-items:center;gap:10px;margin:8px 0}
+.qn{font:700 20px ui-monospace,monospace;width:24px}
+.row{flex:1;min-height:78px;border:2px solid var(--bd);border-left:4px solid var(--ac);border-radius:8px;display:flex;gap:6px;padding:6px;overflow-x:auto;background:var(--card);align-items:flex-end}
+.row:empty::before{content:"leer";color:var(--mut);align-self:center;padding-left:6px;font-size:14px}
+.row.nd{border-style:dotted;color:var(--mut);font-style:italic;align-items:center;font-size:14px;padding-left:12px}
+.q.drop .row,.row.drop,.out.drop,.endslot.drop{border-color:var(--ac);background:rgba(80,120,255,.12)}
+.cell{display:flex;flex-direction:column;align-items:center;flex:none;gap:2px}
+.ix{font:12px ui-monospace,monospace;color:var(--mut)}
+.cell[draggable=true] .it{outline:2px dashed var(--ac);outline-offset:2px;cursor:grab}
+.cell.sel .it,.cell.drop .it{box-shadow:0 0 0 3px var(--ac)}
+.endslot{min-width:46px;height:46px;border:2px dashed var(--bd);border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--mut);flex:none;align-self:flex-end}
+.it{min-width:66px;height:46px;padding:0 8px;border-radius:6px;display:flex;align-items:center;justify-content:center;font:600 12px ui-monospace,monospace;border:1px solid rgba(0,0,0,.4);flex:none;background:var(--bg);color:var(--tx);user-select:none}
+.it.sel{box-shadow:0 0 0 3px var(--ac)}
+.it[draggable=true]{cursor:grab;outline:2px dashed var(--ac);outline-offset:2px}
+.tool{font-size:11px}
+.out{min-height:56px;border:2px dashed var(--bd);border-radius:8px;padding:6px 10px;display:flex;align-items:center;gap:8px;flex:1;min-width:200px}
+.ret{display:flex;align-items:center;gap:6px;font:600 13px ui-monospace,monospace;color:var(--ac)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.fb{min-height:24px;font-weight:600}.fb.ok{color:var(--ok)}.fb.no{color:var(--no)}
+.sol{margin:6px 0;font:14px ui-monospace,monospace;white-space:pre-wrap;color:var(--ac)}
+.instr{font:700 20px ui-monospace,monospace;background:var(--bg);border-radius:8px;padding:8px 12px;display:inline-block}
+.log div{display:flex;align-items:center;gap:8px;padding:3px 0;font:14px ui-monospace,monospace;border-bottom:1px solid var(--bd)}
+.big{font-size:18px;padding:14px 20px}
+[hidden]{display:none!important}
+.hint{overflow:hidden;margin:1em 0;transition:max-height .9s ease,opacity .9s ease,margin .9s ease}
+.hint.off{opacity:0;margin-top:0;margin-bottom:0;pointer-events:none}
+.cell,.endslot{position:relative}
+.cell.ins::before,.endslot.ins::before{content:'';position:absolute;left:-5px;top:-3px;bottom:-3px;width:3px;border-radius:2px;background:var(--ac)}
+#exb.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+</style></head><body><div class="wrap">
+<header><h1>DynArray – die dynamische Reihung</h1><span id="ti" class="mut"></span><button id="chg" hidden>Datentyp ändern</button><button id="exb" hidden>Prüfungsmodus</button></header>
+
+<div id="start" class="card"><h3 style="font-size:18px">Welche Elemente sollen in die Reihung?</h3>
+<p class="mut">Diese Wahl gilt für alle Tabs. Du kannst sie später über „Datentyp ändern“ neu treffen.</p>
+<div class="btns"><button class="big" data-t="color">Farben (Color)</button><button class="big" data-t="int">Zahlen (Integer)</button><button class="big" data-t="string">Zeichenketten (String)</button></div></div>
+
+<main id="app" hidden>
+<nav id="tabs"></nav>
+<p class="mut" id="ref">Die Klasse <b>DynArray</b>: <code>DynArray()</code>, <code>isEmpty()</code>, <code>getLength()</code>, <code>getItem(index)</code>, <code>setItem(index, inhalt)</code>, <code>append(inhalt)</code>, <code>insertAt(index, inhalt)</code>, <code>delete(index)</code>. Der Index des <b>ersten</b> Elements ist <b>0</b>, der des letzten <code>getLength()-1</code>. Groß-/Kleinschreibung wie in Java beachten!</p>
+
+<section id="p1" class="card">
+<div id="b1"></div>
+<div class="btns"><button id="m1c">DynArray()</button></div>
+<div class="btns"><label class="mut">Index <input id="ix1" autocomplete="off" inputmode="numeric" placeholder="0"></label><label class="mut">Inhalt <input id="in1" autocomplete="off"></label></div>
+<div class="btns"><button id="m1g">getItem(index)</button><button id="m1s">setItem(index, inhalt)</button><button id="m1a">append(inhalt)</button><button id="m1i">insertAt(index, inhalt)</button><button id="m1d">delete(index)</button><button id="m1e">isEmpty()</button><button id="m1l">getLength()</button><button id="o1">Lösung</button></div>
+<div id="l1" class="sol"></div>
+<details class="mut" id="cl"><summary>Erlaubte Farben</summary><div id="cll"></div></details>
+<h3>Protokoll</h3><div id="lg" class="log"></div></section>
+
+<section id="p2" class="card" hidden>
+<p class="mut">Führe die Anweisung per <b>Ziehen</b> (oder Anklicken von Quelle und Ziel) aus. Neues Element bzw. <code>new DynArray</code> auf die Reihung bzw. auf die passende Zelle (oder das ＋ am Ende) ziehen; bei <code>delete</code> das Element in den Papierkorb; bei <code>isEmpty</code> und <code>getLength</code> die Antwort anklicken. „Lösung“ blendet einen Hinweis ein bzw. wieder aus.</p>
+<div>Anweisung: <span id="ins2" class="instr"></span></div>
+<div id="b2"></div>
+<div class="btns" id="tl2"></div>
+<div class="btns"><div id="out2" class="out" hidden></div><span id="bo2" class="btns"></span></div>
+<div class="btns"><button id="w2">Weiter</button><button id="o2">Lösung</button></div><div id="f2" class="fb"></div><div id="l2" class="sol"></div></section>
+
+<section id="p3" class="card" hidden>
+<p class="mut">Beobachte die Animation und gib die passende Java-Anweisung ein, z. B. <code id="ex3"></code> Achte auf die Indizes über den Zellen.</p>
+<div id="b3"></div>
+<div class="btns"><button id="rp3">Animation wiederholen</button></div>
+<input id="i3" autocomplete="off" spellcheck="false" placeholder="Java-Anweisung, mit Semikolon">
+<div class="btns"><button id="c3">Prüfe</button><button id="w3">Weiter</button><button id="o3">Lösung</button></div><div id="f3" class="fb"></div><div id="l3" class="sol"></div></section>
+
+<section id="p4" class="card" hidden></section>
+<section id="p5" class="card" hidden></section>
+</main></div>
+<script>
+const $=id=>document.getElementById(id),rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)];
+const COL=[['black','#000000',['schwarz']],['blue','#0000ff',['blau']],['cyan','#00ffff',[]],['darkgray','#404040',['dunkelgrau']],['gray','#808080',['grau']],['green','#00ff00',['grün','gruen']],['lightgray','#c0c0c0',['hellgrau']],['magenta','#ff00ff',[]],['orange','#ffc800',[]],['pink','#ffafaf',[]],['red','#ff0000',['rot']],['white','#ffffff',['weiß','weiss']],['yellow','#ffff00',['gelb']]];
+const WORDS=['Hallo','Welt','Java','Abi','Ente','Baum','Eis','Tom','Reihung','Daten'];
+const jn=k=>({darkgray:'DARK_GRAY',lightgray:'LIGHT_GRAY'}[k]||k.toUpperCase());
+const jc=k=>({darkgray:'darkGray',lightgray:'lightGray'}[k]||k);
+const lum=h=>{const n=parseInt(h.slice(1),16);return .3*(n>>16)+.59*(n>>8&255)+.11*(n&255)};
+let T,TN,S1,S2,S3,t2,d2,sel=null,pre3,fin3,t3;
+const MAX=7,EX={color:'Color.RED',int:'42',string:'"Hallo"'};
+const DA=()=>'DynArray<'+TN+'>';
+function pColor(s,strict){s=s.trim();if(s.startsWith('Color.'))s=s.slice(6);else if(strict)return null;
+ const c=COL.find(c=>s==jn(c[0])||s==jc(c[0])||(!strict&&c[2].includes(s)));return c?c[0]:null}
+function pVal(s,strict){s=s.trim();
+ if(T=='color')return pColor(s,strict);
+ if(T=='int')return/^-?\d+$/.test(s)?parseInt(s):null;
+ const m=s.match(/^"(.*)"$/);return m?m[1]:(strict||!s?null:s)}
+const lit=v=>v===undefined?'':T=='color'?'Color.'+jn(v):T=='int'?''+v:'"'+v+'"';
+const rv=()=>T=='color'?pick(COL)[0]:T=='int'?1+rnd(99):pick(WORDS);
+const diff=A=>{let v;do v=rv();while(A.includes(v));return v};
+const cl=S=>{const X={};for(const k in S)X[k]=S[k]?[...S[k]]:null;return X};
+const dist=n=>{const a=[];while(a.length<n){const v=rv();if(!a.includes(v))a.push(v)}return a};
+const initS=()=>{const S={a:[],b:[],c:[]};[...'abc'].sort(()=>Math.random()-.5).slice(0,2+rnd(2)).forEach(n=>S[n]=dist(2+rnd(3)));return S};
+const init5=()=>{const S={},u=pick([...'abc']);for(const n of 'abc')S[n]=n==u?null:dist(2+rnd(3));return S};
+function chip(v){const d=document.createElement('div');d.className='it';
+ if(T=='color'){const c=COL.find(c=>c[0]==v);d.style.background=c[1];d.style.color=lum(c[1])>140?'#000':'#fff';d.textContent=jn(v)}
+ else d.textContent=T=='string'?'"'+v+'"':v;return d}
+function cellEl(v,i){const c=document.createElement('div'),x=document.createElement('span');c.className='cell';x.className='ix';x.textContent=i;c.append(x,chip(v));return c}
+const clr=()=>document.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel'));
+function bind(el,src){el.draggable=true;
+ el.ondragstart=e=>{e.dataTransfer.setData('text/plain',src);sel=src};
+ el.onclick=e=>{e.stopPropagation();clr();sel=src;el.classList.add('sel')}}
+function drop(z,dst){z.ondragover=e=>{e.preventDefault();e.stopPropagation();z.classList.add(z.classList.contains('endslot')&&t2&&t2.m=='insertAt'?'ins':'drop')};z.ondragleave=()=>z.classList.remove('drop','ins');
+ z.ondrop=e=>{e.preventDefault();e.stopPropagation();z.classList.remove('drop','ins');act(e.dataTransfer.getData('text/plain')||sel,dst)};
+ z.onclick=e=>{e.stopPropagation();if(sel)act(sel,dst)}}
+function cdnd(c,n,i){const src='item:'+n+':'+i,dst='c:'+n+':'+i;c.draggable=true;
+ c.ondragstart=e=>{e.dataTransfer.setData('text/plain',src);sel=src};
+ c.ondragover=e=>{e.preventDefault();e.stopPropagation();c.classList.add(t2&&t2.m=='insertAt'?'ins':'drop')};
+ c.ondragleave=()=>c.classList.remove('drop','ins');
+ c.ondrop=e=>{e.preventDefault();e.stopPropagation();c.classList.remove('drop','ins');act(e.dataTransfer.getData('text/plain')||sel,dst)};
+ c.onclick=e=>{e.stopPropagation();if(sel&&sel!=src)return act(sel,dst);clr();sel=src;c.classList.add('sel')}}
+function board(el,S,o={}){el.innerHTML='';
+ for(const n in S){const q=document.createElement('div');q.className='q';q.dataset.q=n;
+  q.innerHTML='<span class="qn">'+n+'</span><div class="row"></div>';const row=q.lastChild;
+  if(S[n]===null){row.className='row nd';row.textContent='noch nicht deklariert'}
+  else{S[n].forEach((v,i)=>{const c=cellEl(v,i);if(o.dnd)cdnd(c,n,i);row.appendChild(c)});
+   if(o.dnd){const e=document.createElement('div');e.className='endslot';e.textContent='＋';row.appendChild(e);drop(e,'e:'+n);drop(row,'q:'+n)}}
+  el.appendChild(q)}}
+let EXAM=0,cur=1;const HC={2:0,3:0,4:0,5:0},CD={2:0,3:0,4:0,5:0};
+function sh(el,off){el.classList.add('hint');if(off===el.classList.contains('off'))return;
+ if(off){el.style.maxHeight=el.scrollHeight+'px';void el.offsetHeight;el.classList.add('off');el.style.maxHeight='0px'}
+ else{el.classList.remove('off');el.style.maxHeight=(el.scrollHeight||600)+'px';clearTimeout(el._t);el._t=setTimeout(()=>{if(!el.classList.contains('off'))el.style.maxHeight='none'},950)}}
+function hints(){sh($('ref'),!!EXAM||(cur>1&&HC[cur]>=3));sh($('cl'),!!EXAM);
+ for(let n=2;n<=5;n++){const p=document.querySelector('#p'+n+'>p.mut');if(p)sh(p,!!EXAM||HC[n]>=3)}
+ [['in1',0],['ix1',0],['i3',3],['i4',4],['i5',5]].forEach(([id,k])=>{const e=$(id);if(!e)return;if(e.dataset.ph===undefined)e.dataset.ph=e.placeholder;e.placeholder=EXAM||(k&&HC[k]>=3)?'':e.dataset.ph});
+ $('exb').classList.toggle('on',!!EXAM);$('exb').textContent=EXAM?'Prüfungsmodus: an':'Prüfungsmodus'}
+function clearM(){for(let n=2;n<=5;n++)if(HC[n]>=3)HC[n]=0}
+$('exb').onclick=()=>{if(!EXAM&&cur>1&&HC[cur]>=3)clearM();else{EXAM=!EXAM;if(!EXAM)clearM()}hints()};
+function good(n){if(CD[n])return;CD[n]=1;HC[n]++;hints()}
+function bad_(n){if(!CD[n]){HC[n]=0;hints()}}
+function assist(n){if(!CD[n]){HC[n]=0;CD[n]=1;hints()}}
+function fb(el,t,ok,skip){el.textContent=t;el.className='fb '+(ok?'ok':t?'no':'');const n=/^f[2-5]$/.test(el.id)?+el.id[1]:0;if(n&&t&&!skip)ok?good(n):bad_(n)}
+
+/* ---------- Operationen ---------- */
+const args=o=>({getItem:[o.i],delete:[o.i],setItem:[o.i,lit(o.arg)],insertAt:[o.i,lit(o.arg)],append:[lit(o.arg)]}[o.m]||[]);
+const txt=o=>o.m=='ctor'?o.q+' = new '+DA()+'()':o.q+'.'+o.m+'('+args(o).join(', ')+')';
+const stm=(o,S)=>o.m=='ctor'?[(S&&S[o.q]===null?DA()+' ':'')+o.q+' = new '+DA()+'();']:o.m=='move'?[(o.j>=S[o.q].length?o.q+'.append(':o.q+'.insertAt('+o.j+', ')+o.from+'.getItem('+o.i+'));',o.from+'.delete('+o.i+');']:[txt(o)+';'];
+const ap=(S,o)=>{const a=S[o.q];if(o.m=='append')a.push(o.arg);else if(o.m=='insertAt')a.splice(o.i,0,o.arg);else if(o.m=='setItem')a[o.i]=o.arg;else if(o.m=='delete')a.splice(o.i,1);else if(o.m=='ctor')S[o.q]=[];else if(o.m=='move')a.splice(o.j,0,S[o.from].splice(o.i,1)[0])};
+/* zufällige Anweisung: nie dieselbe Methode und nie dieselbe Reihung wie zuvor */
+function genOp(S,last,rd){const ms=['setItem','append','insertAt','delete'];
+ for(let k=0;;k++){const m=rd&&rnd(5)==0?pick(['isEmpty','getLength']):rnd(15)==0?'ctor':pick(ms),f=k<300&&last,qs=[...'abc'].filter(n=>{const L=S[n].length;return(!f||n!=last.q)&&(m=='append'?L<MAX:m=='insertAt'?L<MAX:m=='isEmpty'||m=='getLength'?1:L)});
+  if(!qs.length||(f&&m==last.m))continue;const q=pick(qs),L=S[q].length,o={q,m};
+  if(['getItem','setItem','insertAt','delete'].includes(m))o.i=rnd(L);
+  if(m=='insertAt')o.i=rnd(L+1);if(m=='append'||m=='insertAt')o.arg=rv();if(m=='setItem')o.arg=diff(S[q]);return o}}
+function ops(S,five){const o=[];for(const n of 'abc'){const a=S[n];
+ if(a===null){o.push({q:n,m:'ctor'});continue}const L=a.length;
+ if(!five){if(L<MAX)o.push({q:n,m:'append',arg:rv()});if(L&&L<MAX)o.push({q:n,m:'insertAt',i:rnd(L),arg:rv()})}
+ if(L){const i=rnd(L);o.push({q:n,m:'setItem',i,arg:diff(a)},{q:n,m:'delete',i:rnd(L)})}if(L>1)o.push({q:n,m:'ctor'});
+ if(five&&L)for(const t of 'abc')if(t!=n&&S[t]&&S[t].length<MAX)o.push({q:t,m:'move',from:n,i:rnd(L),j:rnd(S[t].length+1)},{q:t,m:'move',from:n,i:rnd(L),j:rnd(S[t].length+1)})}
+ return o}
+function genTarget(S,k,last,five){let X,sol,L,mv;
+ for(let t=0;t<80;t++){X=cl(S);sol=[];L=last;mv=0;
+  for(let i=0;i<k;i++){const c=ops(X,five),un=five&&i==0&&[...'abc'].find(n=>X[n]===null);let o;if(!c.length)break;
+   if(un)o={q:un,m:'ctor'};else{const f=c.filter(o=>!L||(o.m!=L.m&&o.q!=L.q));{const g=f.length?f:c,nc=g.filter(x=>x.m!='ctor');o=pick(nc.length&&rnd(15)?nc:g)}}
+   sol.push(...stm(o,X));ap(X,o);L=o;if(o.m=='move')mv=1}
+  if(JSON.stringify(X)!=JSON.stringify(S)&&(!five||mv))break}
+ return{X,sol,L}}
+
+/* ---------- Parser für Java-Anweisungen (Groß-/Kleinschreibung beachten) ---------- */
+function sa(s){const r=[];let c='',q=0,d=0;for(const ch of s){if(ch=='"')q=!q;else if(!q){if(ch=='(')d++;else if(ch==')')d--;else if(ch==','&&!d){r.push(c.trim());c='';continue}}c+=ch}if(c.trim()||r.length)r.push(c.trim());return r}
+const NA={isEmpty:0,getLength:0,getItem:1,delete:1,append:1,setItem:2,insertAt:2},VOID=['append','setItem','insertAt','delete'];
+function parse(s){s=s.trim();
+ if(!s)return{err:'Bitte gib eine Anweisung ein.'};
+ if(!s.endsWith(';'))return{err:'Syntaxfehler: Am Ende der Anweisung fehlt das Semikolon „;“.'};
+ s=s.slice(0,-1).trim();
+ const bad=n=>/^[abc]$/.test(n)?0:{err:'Die Reihung „'+n+'“ gibt es nicht (nur a, b und c, klein geschrieben).'};
+ let m=s.match(new RegExp('^(DynArray<'+TN+'>\\s+)?(\\w+)\\s*=\\s*new\\s+DynArray<'+TN+'>\\s*\\(\\s*\\)$'));
+ if(m)return bad(m[2])||{q:m[2],m:'ctor',decl:!!m[1]};
+ if(/\bnew\b/i.test(s))return{err:'Syntaxfehler im Konstruktoraufruf (Groß-/Kleinschreibung und Typ beachten). Richtig z. B.: a = new '+DA()+'();'};
+ m=s.match(/^(?:(?:\w+(?:<\w+>)?\s+)?(\w+)\s*=\s*)?(\w+)\s*\.\s*(\w+)\s*\(([\s\S]*)\)$/);
+ if(!m)return{err:'Syntaxfehler. Erwartet wird z. B. a.append('+EX[T]+'); oder a.delete(0);'};
+ const[,vr,q,me,ar]=m;
+ if(bad(q))return bad(q);
+ if(!(me in NA))return{err:'Die Klasse DynArray hat keine Methode „'+me+'“. Vorgegeben: isEmpty, getLength, getItem, setItem, append, insertAt, delete (Groß-/Kleinschreibung beachten).'};
+ if(vr&&VOID.includes(me))return{err:me+' liefert nichts zurück (void) – die Zuweisung ist ungültig.'};
+ const ag=sa(ar);
+ if(ag.length!=NA[me])return{err:me+'('+({0:'',1:'…',2:'index, inhalt'}[NA[me]]=='…'?(me=='append'?'inhalt':'index'):({0:'',2:'index, inhalt'}[NA[me]]))+') erwartet '+(NA[me]?NA[me]+' Argument'+(NA[me]>1?'e':''):'keine Argumente')+'.'};
+ return{q,m:me,args:ag,vr}}
+function split(code){const P=[];let cur='',inq=0;for(const ch of code){cur+=ch;if(ch=='"')inq=!inq;else if(ch==';'&&!inq){P.push(cur);cur=''}}if(cur.trim())P.push(cur);return P}
+function evI(a,X,V){const s=a.trim();let p=0;const err=m=>{throw m},ws=()=>{while(s[p]==' ')p++};
+ const bad=()=>err('Ungültiger Index: „'+a+'“ (ganze Zahl oder Ausdruck wie a.getLength()-1 erwartet).');
+ function prim(){ws();let m;if(s[p]=='('){p++;const v=add();ws();if(s[p]!=')')bad();p++;return v}
+  if(s[p]=='-'){p++;return -prim()}
+  const r=s.slice(p);
+  if(m=r.match(/^\d+/)){p+=m[0].length;return parseInt(m[0])}
+  if(m=r.match(/^(\w+)\s*\.\s*getLength\s*\(\s*\)/)){p+=m[0].length;const q=m[1];if(!/^[abc]$/.test(q))err('Die Reihung „'+q+'“ gibt es nicht.');if(X[q]===null)err('Die Reihung '+q+' ist noch nicht deklariert.');return X[q].length}
+  if(m=r.match(/^[A-Za-z_]\w*/)){p+=m[0].length;if(V.has(m[0])&&typeof V.get(m[0])=='number')return V.get(m[0]);err('Die Variable „'+m[0]+'“ ist nicht deklariert oder keine Zahl.')}
+  bad()}
+ function mul(){let v=prim();for(;;){ws();const c=s[p];if(c=='*'){p++;v*=prim()}else if(c=='/'||c=='%'){p++;const d=prim();if(!d)err('Division durch 0.');v=c=='/'?Math.trunc(v/d):v%d}else return v}}
+ function add(){let v=mul();for(;;){ws();const c=s[p];if(c=='+'){p++;v+=mul()}else if(c=='-'){p++;v-=mul()}else return v}}
+ try{const v=add();ws();if(p<s.length)bad();return{v}}catch(e){if(typeof e=='string')return{err:e};throw e}}
+const rng=(i,a,q,ins)=>{const L=a.length;return i<0||i>(ins?L:L-1)?'Index '+i+' ist ungültig (Reihung '+q+': '+(L?'gültig sind 0 bis '+(ins?L:L-1):ins?'nur 0':'sie ist leer')+').':0};
+function ev(a,X,V){a=a.trim();const l=pVal(a,1);if(l!==null)return{v:l};
+ if(/^[A-Za-z_]\w*$/.test(a))return V.has(a)?{v:V.get(a)}:{err:'Die Variable „'+a+'“ ist nicht deklariert.'};
+ const m=a.match(/^(\w+)\s*\.\s*getItem\s*\(([\s\S]*)\)$/);
+ if(m){const q=m[1];if(!/^[abc]$/.test(q))return{err:'Die Reihung „'+q+'“ gibt es nicht.'};
+  if(X[q]===null)return{err:'Die Reihung '+q+' ist noch nicht deklariert.'};
+  const r=evI(m[2],X,V);if(r.err)return r;const e=rng(r.v,X[q],q);return e?{err:e}:{v:X[q][r.v]}}
+ if(T=='int'){const r=evI(a,X,V);if(!r.err)return r}
+ return{err:'Ungültiges Argument „'+a+'“ – erwartet wird ein Element vom Typ '+TN+', z. B. '+EX[T]+'.'}}
+function run(code,S,Z,one,max){const P=split(code);
+ if(!P.length)return{msg:'Bitte gib Anweisungen ein.'};
+ if(one&&P.length!=1)return{msg:'In diesem Tab ist genau eine Anweisung verlangt.'};
+ if(max&&P.length>max)return{msg:'Zu viele Anweisungen: erlaubt sind höchstens '+max+', du hast '+P.length+'. Tipp: Verschiebe Elemente mit b.append(a.getItem(i)); und a.delete(i);'};
+ const X=cl(S),V=new Map();
+ for(let i=0;i<P.length;i++){const p=parse(P[i]),pf=P.length>1?'Anweisung '+(i+1)+': ':'',E=m=>({msg:pf+m});
+  if(p.err)return E(p.err);
+  const a=X[p.q];
+  if(p.m=='ctor'){
+   if(p.decl&&a!==null)return E('Die Reihung '+p.q+' ist schon deklariert – schreibe ohne Typ: '+p.q+' = new '+DA()+'();');
+   if(!p.decl&&a===null)return E('Die Reihung '+p.q+' ist noch nicht deklariert. Schreibe: '+DA()+' '+p.q+' = new '+DA()+'();');
+   X[p.q]=[];continue}
+  if(a===null)return E('Die Reihung '+p.q+' ist noch nicht deklariert.');
+  let ret,ix,v,e;
+  if(['getItem','setItem','insertAt','delete'].includes(p.m)){const r=evI(p.args[0],X,V);if(r.err)return E(r.err);ix=r.v;
+   if(e=rng(ix,a,p.q,p.m=='insertAt'))return E(e)}
+  if(max&&(p.m=='insertAt'||p.m=='append')){const ae=p.args[p.m=='append'?0:1].trim(),r0=ev(ae,X,V);
+   if(!r0.err&&!/getItem\s*\(/.test(ae)&&!/^[A-Za-z_]\w*$/.test(ae)&&Object.values(X).some(A=>A&&A.includes(r0.v)))return E('Dieses Element gibt es bereits in einer Reihung: Du musst es verschieben, nicht neu einfügen. Übergib es verschachtelt, z. B. b.append(a.getItem(0)); oder b.insertAt(1, a.getItem(0)); – und lösche es danach aus der alten Reihung.')}
+  if(['setItem','insertAt','append'].includes(p.m)){const r=ev(p.args[p.m=='append'?0:1],X,V);if(r.err)return E(r.err);v=r.v}
+  if(p.m=='append')a.push(v);else if(p.m=='insertAt')a.splice(ix,0,v);else if(p.m=='setItem')a[ix]=v;else if(p.m=='delete')a.splice(ix,1);
+  else if(p.m=='isEmpty')ret=a.length==0;else if(p.m=='getLength')ret=a.length;else ret=a[ix];
+  if(p.vr)V.set(p.vr,ret)}
+ return JSON.stringify(X)==JSON.stringify(Z)?{ok:1,msg:'✓ Richtig! Die Zielbelegung ist erreicht.'}:{msg:'Die Belegung stimmt noch nicht. Dein Ergebnis:',res:X}}
+
+/* ---------- Tab 1 ---------- */
+function lg(t,node){const d=document.createElement('div');d.textContent=t;if(node)d.appendChild(node);$('lg').prepend(d)}
+function upd1(){const e=!S1.q;$('m1c').disabled=!e;['m1e','m1l','m1g','m1s','m1a','m1i','m1d','in1','ix1'].forEach(i=>$(i).disabled=e)}
+function init1(){S1={q:null};board($('b1'),S1);upd1();$('lg').innerHTML='';$('l1').textContent='';$('ix1').value='';$('in1').value='';
+ $('in1').placeholder=T=='color'?'z. B. Color.RED, rot, darkGray':T=='int'?'z. B. 42':'z. B. Hallo';
+ $('cl').hidden=T!='color';$('cll').textContent=COL.map(c=>'Color.'+jn(c[0])+(jc(c[0])!=c[0]?' / Color.'+jc(c[0]):'')+(c[0]!=jn(c[0]).toLowerCase()?'':' / Color.'+c[0])+(c[2].length?' / '+c[2].join(' / '):'')).join(' · ')+' – ohne „Color.“ sind in diesem Tab auch RED, red, rot usw. erlaubt (Groß-/Kleinschreibung beachten).'}
+const upb=()=>board($('b1'),S1);
+function idx1(ins){const s=$('ix1').value.trim();if(!/^-?\d+$/.test(s)){lg('Ungültiger Index (ganze Zahl nötig).');return null}
+ const i=parseInt(s),e=rng(i,S1.q,'a',ins);if(e){lg('Fehler: '+e);return null}return i}
+function val1(){const v=pVal($('in1').value,0);if(v===null)lg('Ungültige Eingabe für '+TN+(T=='int'?' (ganze Zahl nötig).':T=='color'?' (Farbe nicht erkannt – Groß-/Kleinschreibung beachten).':'.'));return v}
+$('m1c').onclick=()=>{S1.q=[];upb();upd1();lg(DA()+' a = new '+DA()+'();  → leere Reihung erzeugt')};
+$('m1e').onclick=()=>lg('a.isEmpty()  → '+(S1.q.length==0));
+$('m1l').onclick=()=>lg('a.getLength()  → '+S1.q.length);
+$('m1g').onclick=()=>{const i=idx1(0);if(i===null)return;lg('a.getItem('+i+')  → ',chip(S1.q[i]))};
+$('m1s').onclick=()=>{const i=idx1(0);if(i===null)return;const v=val1();if(v===null)return;S1.q[i]=v;upb();lg('a.setItem('+i+', '+lit(v)+');  → Element ersetzt')};
+$('m1a').onclick=()=>{const v=val1();if(v===null)return;S1.q.push(v);upb();lg('a.append('+lit(v)+');  → hinten angefügt, Index '+(S1.q.length-1));$('in1').value=''};
+$('m1i').onclick=()=>{const i=idx1(1);if(i===null)return;const v=val1();if(v===null)return;S1.q.splice(i,0,v);upb();lg('a.insertAt('+i+', '+lit(v)+');  → eingefügt, folgende Elemente rücken nach hinten')};
+$('m1d').onclick=()=>{const i=idx1(0);if(i===null)return;S1.q.splice(i,1);upb();lg('a.delete('+i+');  → entfernt, folgende Elemente rücken nach vorne')};
+$('in1').onkeydown=e=>{if(e.key=='Enter'&&!$('m1a').disabled)$('m1a').click()};
+$('o1').onclick=()=>$('l1').textContent=$('l1').textContent?'':DA()+' a = new '+DA()+'();  erzeugt eine leere Reihung (zuerst nötig)\na.append(x);  hängt x hinten an\na.insertAt(i, x);  fügt x an Index i ein (0 ≤ i ≤ getLength()), folgende Elemente rücken nach hinten\na.setItem(i, x);  ersetzt das Element an Index i durch x\na.getItem(i);  gibt das Element an Index i zurück (bleibt erhalten)\na.delete(i);  entfernt das Element an Index i, folgende rücken nach vorne\na.getLength();  Anzahl der Elemente\na.isEmpty();  true, wenn die Reihung leer ist';
+
+/* Index j führt zum selben Ergebnis wie o.i (z. B. beim Einfügen eines gleichen Elements neben einem gleichen Nachbarn) */
+function eqIdx(o,j,A){if(j===o.i)return true;
+ if(o.m=='insertAt'){if(j<0||j>A.length)return false;const f=k=>{const x=[...A];x.splice(k,0,o.arg);return JSON.stringify(x)};return f(j)==f(o.i)}
+ if(o.m=='delete'){if(j<0||j>=A.length)return false;const f=k=>{const x=[...A];x.splice(k,1);return JSON.stringify(x)};return f(j)==f(o.i)}
+ if(o.m=='getItem')return j>=0&&j<A.length&&A[j]===A[o.i];
+ return false}
+
+/* ---------- Tab 2 ---------- */
+const how=t=>{const q=t.q,L=S2[q].length;return({
+ ctor:'Ziehe new '+DA()+'() auf die Reihung '+q+'; sie wird dadurch geleert.',
+ append:'Ziehe das Element '+lit(t.arg)+' (Werkzeuge) auf das ＋ am Ende der Reihung '+q+'.',
+ insertAt:t.i==L?'Ziehe das Element '+lit(t.arg)+' auf das ＋ am Ende der Reihung '+q+' (Index '+t.i+' = getLength()).':'Ziehe das Element '+lit(t.arg)+' auf die Zelle mit Index '+t.i+' der Reihung '+q+'; es wird dort eingefügt, die folgenden Elemente rücken nach hinten.',
+ setItem:'Ziehe das Element '+lit(t.arg)+' auf die Zelle mit Index '+t.i+' der Reihung '+q+'; das alte Element wird überschrieben.',
+ getItem:'Ziehe das Element mit Index '+t.i+' der Reihung '+q+' in die Rückgabe; es bleibt in der Reihung.',
+ delete:'Ziehe das Element mit Index '+t.i+' der Reihung '+q+' in den Papierkorb; die folgenden Elemente rücken nach vorne.',
+ isEmpty:'Klicke '+(L==0)+' – die Reihung '+q+(L?' enthält Elemente.':' ist leer.'),
+ getLength:'Klicke '+L+' – die Reihung '+q+' hat '+L+' Element'+(L==1?'':'e')+'.'}[t.m])};
+function new2(){CD[2]=0;t2=genOp(S2,t2,1);t2.h=how(t2);d2=0;sel=null;$('out2').innerHTML='Rückgabe';fb($('f2'),'');$('l2').textContent='';r2()}
+function r2(){board($('b2'),S2,{dnd:1});$('ins2').textContent=txt(t2);
+ const tl=$('tl2');tl.innerHTML='<span class="mut">Werkzeuge:</span>';
+ const nc=chip(t2.arg??rv());bind(nc,'new');const co=document.createElement('div');co.className='it tool';co.textContent='new '+DA()+'()';bind(co,'ctor');
+ const tr=document.createElement('div');tr.className='out';tr.style.flex='none';tr.style.minWidth='120px';tr.textContent='🗑 Papierkorb';drop(tr,'trash');
+ tl.append(nc,co,tr);
+ const bo=$('bo2');bo.innerHTML='<span class="mut">isEmpty:</span>';
+ const ab=(v)=>{const b=document.createElement('button');b.textContent=v;b.onclick=()=>ans(v);bo.appendChild(b)};
+ ab(true);ab(false);bo.append(Object.assign(document.createElement('span'),{className:'mut',textContent:' getLength:'}));for(let k=0;k<=MAX;k++)ab(k)}
+function ans(v){if(d2)return;const m=t2.m;
+ if(m!='isEmpty'&&m!='getLength')return fb($('f2'),'Das entspricht nicht der Anweisung '+txt(t2)+'.',0);
+ const L=S2[t2.q].length,ex=m=='isEmpty'?L==0:L;
+ if(v!==ex)return fb($('f2'),'Nicht ganz – schau dir die Reihung '+t2.q+' noch einmal an.',0);
+ d2=1;fb($('f2'),'✓ Richtig! '+t2.q+'.'+m+'() liefert '+v+'.',1)}
+function act(src,dst){if(d2)return;const t=t2,m=t.m;let ok=0;
+ const ci='c:'+t.q+':'+t.i,it='item:'+t.q+':'+t.i;
+ if(m=='ctor')ok=src=='ctor'&&dst=='q:'+t.q;
+ else if(m=='append')ok=src=='new'&&dst=='e:'+t.q;
+ else if(m=='setItem')ok=src=='new'&&dst==ci;
+ else if(m=='insertAt'){const d=dst.split(':'),A=S2[t.q],j=d[0]=='c'?+d[2]:d[0]=='e'?A.length:-1;ok=src=='new'&&d[1]==t.q&&j>=0&&eqIdx(t,j,A)}
+ else if(m=='getItem'||m=='delete'){const s=src.split(':');ok=s[0]=='item'&&s[1]==t.q&&dst==(m=='getItem'?'out':'trash')&&eqIdx(t,+s[2],S2[t.q])}
+ clr();sel=null;
+ if(!ok)return fb($('f2'),'Das entspricht nicht der Anweisung '+txt(t)+'. Versuche es noch einmal.',0);
+ if(m=='getItem'){$('out2').innerHTML='Rückgabe: ';$('out2').appendChild(chip(S2[t.q][t.i]))}
+ ap(S2,t);d2=1;fb($('f2'),'✓ Richtig!'+({getItem:' Das Element bleibt in der Reihung.',insertAt:' Die folgenden Elemente sind um eine Position nach hinten gerückt.',delete:' Die folgenden Elemente sind um eine Position nach vorne gerückt.'}[m]||''),1);board($('b2'),S2,{dnd:1})}
+drop($('out2'),'out');
+$('w2').onclick=()=>d2?new2():fb($('f2'),'Führe zuerst die Anweisung aus (oder sieh dir die Lösung an).',0,1);
+$('o2').onclick=()=>{const l=$('l2');l.textContent=l.textContent?'':'Hinweis: '+t2.h};
+
+/* ---------- Tab 3 ---------- */
+function new3(){CD[3]=0;pre3=cl(S3);t3=genOp(S3,t3);fin3=cl(S3);ap(fin3,t3);$('i3').value='';fb($('f3'),'');$('l3').textContent='';board($('b3'),pre3)}
+function play(){board($('b3'),pre3);setTimeout(()=>anim(t3),500)}
+function anim(o){const qe=$('b3').querySelector('[data-q='+o.q+']'),row=qe.querySelector('.row'),ch=[...row.children],D={duration:1100,easing:'ease'};
+ const done=()=>board($('b3'),fin3),pop=[{transform:'translateY(-70px) scale(.5)',opacity:0},{transform:'none',opacity:1}];
+ const bub=n=>{const b=document.createElement('div');b.className='ret';b.append('→ Rückgabe:',n);qe.appendChild(b);b.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:700,fill:'forwards'})};
+ const sp=v=>{const s=document.createElement('span');s.textContent=v;return s};
+ if(o.m=='append'){const c=cellEl(o.arg,pre3[o.q].length);row.appendChild(c);c.animate(pop,D).onfinish=done}
+ else if(o.m=='insertAt'){const c=cellEl(o.arg,o.i);row.insertBefore(c,ch[o.i]);c.animate(pop,D).onfinish=done}
+ else if(o.m=='setItem'){const c=ch[o.i];c.animate([{transform:'none'},{transform:'scale(.2) rotate(90deg)',opacity:.1},{transform:'none'}],D).onfinish=done;setTimeout(()=>c.replaceChild(chip(o.arg),c.lastChild),550)}
+ else if(o.m=='delete')ch[o.i].animate([{transform:'none',opacity:1},{transform:'translateY(-50px) scale(.2)',opacity:0}],{...D,fill:'forwards'}).onfinish=done;
+ else if(o.m=='getItem'){ch[o.i].animate([{transform:'scale(1)'},{transform:'scale(1.25)'},{transform:'scale(1)'}],D);bub(chip(pre3[o.q][o.i]))}
+ else if(o.m=='isEmpty')bub(sp(pre3[o.q].length==0));
+ else if(o.m=='getLength')bub(sp(pre3[o.q].length));
+ else{ch.forEach(c=>c.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.2)'}],{...D,fill:'forwards'}));setTimeout(done,1100)}}
+$('rp3').onclick=play;
+$('c3').onclick=()=>{const p=parse($('i3').value),o=t3,f=$('f3');
+ if(p.err)return fb(f,p.err,0);
+ if(p.decl)return fb(f,'Die Reihung '+p.q+' ist schon deklariert – schreibe die Zuweisung ohne Typ.',0,1);
+ if(p.q!=o.q)return fb(f,'Die Anweisung bezieht sich auf die falsche Reihung.',0);
+ const INS=m=>m=='append'||m=='insertAt';
+ if(INS(o.m)&&INS(p.m)){const X=cl(pre3),V=new Map(),A=X[o.q];let ix=A.length;
+  if(p.m=='insertAt'){const r=evI(p.args[0],X,V);if(r.err)return fb(f,r.err,0);ix=r.v;if(ix<0||ix>A.length)return fb(f,'Index '+ix+' ist ungültig (gültig: 0 bis '+A.length+').',0)}
+  const r=ev(p.args[p.m=='append'?0:1],X,V);if(r.err)return fb(f,r.err,0);
+  const B=[...A];B.splice(ix,0,r.v);
+  if(JSON.stringify(B)==JSON.stringify(fin3[o.q]))return fb(f,'✓ Richtig!',1);
+  return fb(f,r.v!==o.arg?'Das Element stimmt nicht.':'Der Index stimmt nicht.',0)}
+ if(pre3[o.q].length==1&&((o.m=='delete'&&p.m=='ctor')||(o.m=='ctor'&&p.m=='delete'))){
+  if(p.m=='ctor')return fb(f,'✓ Richtig!',1);
+  const r=evI(p.args[0],cl(pre3),new Map());if(r.err)return fb(f,r.err,0);
+  return r.v===0?fb(f,'✓ Richtig!',1):fb(f,'Der Index stimmt nicht.',0)}
+ if(p.m!=o.m)return fb(f,'Die Methode passt nicht zur Animation.',0);
+ const X=cl(pre3),V=new Map();
+ if(o.i!==undefined){const r=evI(p.args[0],X,V);if(r.err)return fb(f,r.err,0);if(!eqIdx(o,r.v,pre3[o.q]))return fb(f,'Der Index stimmt nicht.',0)}
+ if(o.arg!==undefined){const r=ev(p.args[p.m=='append'?0:1],X,V);if(r.err)return fb(f,r.err,0);if(r.v!==o.arg)return fb(f,'Das Element stimmt nicht.',0)}
+ fb(f,'✓ Richtig!',1)};
+$('w3').onclick=()=>{S3=fin3;new3();play()};
+$('o3').onclick=()=>{const l=$('l3');if(l.textContent){l.textContent='';return}let s='Hinweis: '+stm(t3,null)[0];const L=pre3[t3.q].length;
+ if(t3.m=='append')s+='  oder  '+t3.q+'.insertAt('+L+', '+lit(t3.arg)+');';else if(t3.m=='insertAt'&&t3.i==L)s+='  oder  '+t3.q+'.append('+lit(t3.arg)+');';
+ if(L==1&&t3.m=='delete')s+='  oder  '+t3.q+' = new '+DA()+'();';if(L==1&&t3.m=='ctor')s+='  oder  '+t3.q+'.delete(0);';l.textContent=s};
+$('i3').onkeydown=e=>{if(e.key=='Enter')$('c3').click()};
+
+/* ---------- Tab 4 und 5 ---------- */
+function mk(n){const P=$('p'+n),one=n==4,five=n==5;
+ P.innerHTML=`<p class="mut">${one?'Schreibe <b>eine</b> Java-Anweisung, die die Startbelegung in die Zielbelegung überführt. Die Reihungen a, b, c sind bereits als <code>DynArray&lt;'+TN+'&gt;</code> deklariert. Die Zahlen über den Zellen sind die Indizes.':'Schreibe mehrere Java-Anweisungen (jede mit Semikolon). Eine der Reihungen ist noch <b>nicht deklariert</b> – deklariere sie selbst, z. B. <code>DynArray&lt;'+TN+'&gt; c = new DynArray&lt;'+TN+'&gt;();</code>. Du musst Elemente zwischen den Reihungen <b>verschieben</b>, falls es ein identisches Element ist, z. B. mit <code>b.append(a.getItem(0)); a.delete(0);</code> oder <code>b.insertAt(1, a.getItem(0)); a.delete(0);</code>. Ein bereits vorhandenes Element neu einzufügen ist nicht erlaubt: Es muss verschachtelt über <code>getItem</code> übergeben werden. Andere neue Elemente darfst du mit <code>setItem</code> setzen. Die Anzahl der Anweisungen ist begrenzt.'}</p>
+ <div id="mx${n}" class="mut"></div><div class="two"><div><h3>Startbelegung</h3><div id="s${n}"></div></div><div><h3>Zielbelegung</h3><div id="z${n}"></div></div></div>
+ <textarea id="i${n}" rows="${one?2:5}" spellcheck="false" placeholder="z. B. a.append(${EX[T]});"></textarea>
+ <div class="btns"><button id="c${n}">Prüfen</button><button id="w${n}">Weiter</button><button id="o${n}">Lösung</button></div><div id="f${n}" class="fb"></div><div id="l${n}" class="sol"></div><div id="r${n}"></div>`;
+ let S=five?init5():initS(),Z,sol,L;
+ const nw=()=>{CD[n]=0;if(five&&Object.values(S).reduce((t,a)=>t+(a?a.length:0),0)<4)S=init5();const g=genTarget(S,one?1:2+rnd(3),L,five);Z=g.X;sol=g.sol;L=g.L;$('mx'+n).textContent=five?'Höchstens '+sol.length+' Anweisung'+(sol.length>1?'en':'')+' erlaubt.':'';board($('s'+n),S);board($('z'+n),Z);$('i'+n).value='';fb($('f'+n),'');$('l'+n).textContent='';$('r'+n).innerHTML=''};
+ $('c'+n).onclick=()=>{const R=run($('i'+n).value,S,Z,one,five?sol.length:0);fb($('f'+n),R.msg,R.ok);const r=$('r'+n);r.innerHTML='';
+  if(R.res){r.innerHTML='<div></div>';board(r.firstChild,R.res)}};
+ if(one)$('i'+n).onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();$('c'+n).click()}};
+ $('w'+n).onclick=()=>{S=Z;nw()};
+ $('o'+n).onclick=()=>{const l=$('l'+n);l.textContent=l.textContent?'':'Lösung:\n'+sol.join('\n')};
+ nw()}
+
+/* ---------- Start ---------- */
+const NAMES=['1 · Methoden','2 · Nachvollziehen','3 · Animation','4 · Anweisung','5 · Programm'];
+function show(i){cur=i;hints();for(let n=1;n<=5;n++)$('p'+n).hidden=n!=i;[...$('tabs').children].forEach((b,j)=>b.classList.toggle('on',j==i-1));if(i==3)play()}
+NAMES.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>show(i+1);$('tabs').appendChild(b)});
+document.querySelectorAll('#start [data-t]').forEach(b=>b.onclick=()=>{
+ T=b.dataset.t;TN={color:'Color',int:'Integer',string:'String'}[T];t2=t3=undefined;
+ $('ti').textContent='Typ: '+DA();$('ex3').textContent='a.append('+EX[T]+');';
+ $('start').hidden=true;$('app').hidden=false;$('chg').hidden=false;$('exb').hidden=false;EXAM=0;delete $('in1').dataset.ph;delete $('ix1').dataset.ph;
+ HC[2]=HC[3]=HC[4]=HC[5]=0;init1();S2=initS();new2();S3=initS();new3();mk(4);mk(5);[2,3,4,5].forEach(n=>$('o'+n).addEventListener('click',()=>assist(n)));show(1)});
+$('chg').onclick=()=>{$('start').hidden=false;$('app').hidden=true;$('chg').hidden=true;$('exb').hidden=true;$('ti').textContent=''};
+</script></body></html>
