@@ -29,3 +29,12 @@ Open a GitHub issue explaining the subject, target grade, pedagogical objective,
 ## Preview deployments
 
 Open a pull request from a branch in this repository to request a public preview. See the deployment section of [README.md](README.md) for URLs, developer mode, required Pages settings, and a manual lifecycle check. Forks do not receive automatic previews. Check both stable and preview deep links when changing routing or deployment paths.
+
+## Privacy by design
+
+The privacy rules in [AGENTS.md](AGENTS.md) apply to all contributions,
+including AI-generated work and preview deployments. Review third-party tools,
+use same-origin runtime assets and synthetic data, avoid requesting real personal
+data, and document storage and intentional network requests. Prefer temporary
+state; optional persistent data must require an explicit choice and provide a
+way to delete it. Update the central privacy information when behavior changes.

@@ -13,3 +13,10 @@ Die Schuldatenbank (Version 2) beschreibt eine fiktive Schule im Schuljahr
 synthetisch und werden deterministisch erzeugt. Bereits gespeicherte Datenbanken
 werden beim Öffnen nicht überschrieben; erst „Datenbank zurücksetzen“ übernimmt
 die neue Version und verwirft dabei ausdrücklich bestätigte lokale Änderungen.
+
+Standardmäßig arbeitet der Explorer temporär im Arbeitsspeicher. Datenbank und
+Verlauf gehen beim Neuladen verloren. Erst nach ausdrücklicher Auswahl werden
+die vorhandene szenario- und deployment-spezifische IndexedDB-Datenbank und der
+lokale Abfrageverlauf geöffnet beziehungsweise gespeichert. Beim Wechsel gehen
+ungespeicherte temporäre Änderungen verloren. Keine echten personenbezogenen
+Daten eingeben.
