@@ -18,12 +18,7 @@ import { BUILTIN_EXAMPLES, DEFAULT_CONFIG, DEFAULT_SOURCE } from "./examples.js"
       b.textContent = light ? "☾ Dark mode" : "☀ Light mode";
       b.setAttribute("aria-pressed", String(light));
     }
-    try {
-      localStorage.setItem(
-        "virtual-memory-visualizer-theme",
-        light ? "light" : "dark",
-      );
-    } catch {}
+
   }
   function initTheme() {
     // A same-origin toolbox frame follows the header switch; standalone use keeps its own switch.
@@ -612,12 +607,14 @@ import { BUILTIN_EXAMPLES, DEFAULT_CONFIG, DEFAULT_SOURCE } from "./examples.js"
   $("prev").onclick = () => go(step - 1);
   $("next").onclick = () => go(step + 1);
   $("split-memory").onclick = () => setMemorySeparated(!memorySeparated);
-  $("theme-toggle").onclick = () =>
+  $("theme-toggle").onclick = () => {
     setTheme(
       document.documentElement.dataset.theme === "light"
         ? "dark"
         : "light",
     );
+    try { localStorage.setItem("virtual-memory-visualizer-theme", document.documentElement.dataset.theme); } catch {}
+  };
   $("format").onchange = (e) => {
     format = e.target.value;
     render();

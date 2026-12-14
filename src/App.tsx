@@ -25,6 +25,8 @@ function Home() {
         <div className="hero-tags">
           <span>✓ iPad & Computer</span>
           <span>✓ Ohne Installation</span>
+          <span>✓ Ohne Anmeldung</span>
+          <span>✓ Ohne Tracking</span>
         </div>
         <div className="decor-orbit" aria-hidden="true">
           <span>∑</span>
@@ -95,6 +97,33 @@ function About() {
       </section>
     </>
   );
+}
+
+function Privacy({ onResetTheme }: { onResetTheme: () => void }) {
+  const [message, setMessage] = useState("");
+  function removeThemes() {
+    onResetTheme();
+    try { localStorage.removeItem("virtual-memory-visualizer-theme"); setMessage("Theme-Einstellungen entfernt."); }
+    catch { setMessage("Der Browserspeicher ist nicht verfügbar."); }
+  }
+  return <section className="simple-page">
+    <Link className="back-link" to="/">← Zurück zur Toolbox</Link>
+    <h1>Datenschutz</h1>
+    <p>Stand: 14. Dezember 2026</p>
+    <h2>Kontakt und Verantwortung</h2>
+    <p>Die Schulwebsite nennt das Philipp Melanchthon Gymnasium Meine, Neue Straße 1, 38527 Meine, Telefon 05304 909250, sekretariat@pmg-meine.de als verantwortliche Stelle und Maik Begoin (maik.begoin@pmg-meine.de) als örtlichen Datenschutzbeauftragten. Ob diese Angaben und das Schul-Impressum auch für die Toolbox gelten, muss vom Betreiber bestätigt werden. Die Schule nennt das Datenschutzgesetz der Evangelischen Kirche in Deutschland (DSG-EKD). Die für diese Toolbox geltenden Rechtsgrundlagen und Informationspflichten, insbesondere nach § 17 DSG-EKD, sind noch zu prüfen.</p>
+    <p><a href="https://pmg-meine.de/datenschutz/" rel="noreferrer">Datenschutzinformationen der Schule</a> · <a href="https://pmg-meine.de/impressum/" rel="noreferrer">Impressum der Schule</a></p>
+    <h2>Bereitstellung</h2>
+    <p>Die Toolbox wird über GitHub Pages bereitgestellt. Beim Laden der Seite und ihrer Ressourcen erhält GitHub die IP-Adresse und technische Anfragedaten. GitHub dokumentiert die Speicherung von IP-Adressen zu Sicherheitszwecken. Dabei können Daten international übertragen werden. Rechtsgrundlage, Speicherdauer und vertragliche Einzelheiten für diese Bereitstellung müssen noch geklärt werden. Weitere Informationen: <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection" rel="noreferrer">GitHub Pages</a> und <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noreferrer">GitHub-Datenschutz</a>.</p>
+    <h2>Verarbeitung im Browser</h2>
+    <p>Simulationen, SQL-Ausführung, Java-Kompilierung und -Ausführung, Datenstrukturvisualisierung sowie PDF- und QR-Code-Erstellung erfolgen lokal im Browser. Das Laden der Anwendung benötigt dennoch Netzwerkanfragen. Selbst geschriebene Programme können bei bewusster Nutzung entsprechender Schnittstellen Netzwerkanfragen auslösen. Bitte keine echten personenbezogenen Daten in den SQL Explorer eingeben.</p>
+    <h2>Lokal gespeicherte Daten</h2>
+    <p>Eine ausdrücklich gewählte Darstellung wird im Local Storage gespeichert, bis sie zurückgesetzt wird. Der ausdrücklich aktivierte Entwicklermodus wird im Session Storage bis zum Deaktivieren oder Sitzungsende gespeichert. Im SQL Explorer werden Datenbanken und Abfrageverlauf nur nach Auswahl der lokalen Speicherung in IndexedDB beziehungsweise Local Storage gespeichert, bis sie gelöscht werden. Der Browser kann Ressourcen im Cache speichern. Diese lokalen Daten werden nicht durch die Werkzeuge übertragen. Browser-Einstellungen ermöglichen das Löschen von Websitedaten; dabei können auch Daten anderer Anwendungen auf derselben Domain betroffen sein.</p>
+    <button type="button" onClick={removeThemes}>Gespeicherte Theme-Einstellungen zurücksetzen</button> <span role="status">{message}</span>
+    <p>Die Toolbox verwendet nach ihrer Konzeption keine Tracking-Cookies, Werbung oder Analysedienste. Für den Zugriff auf Endgeräteinformationen ist auch <a href="https://www.gesetze-im-internet.de/ttdsg/__25.html" rel="noreferrer">§ 25 TDDDG</a> relevant; die rechtliche Einordnung dieser konkreten Verarbeitung ist noch zu klären.</p>
+    <h2>Externe Links und Rechte</h2>
+    <p>Externe Links öffnen Angebote mit eigenen Datenschutzbedingungen. Informationen zu Auskunft, Berichtigung, Löschung und weiteren Rechten sowie zur zuständigen Aufsicht enthält die verlinkte Datenschutzerklärung der Schule. Ihre Anwendbarkeit auf die Toolbox ist noch zu bestätigen.</p>
+  </section>;
 }
 
 function NotFound() {
@@ -190,21 +219,25 @@ function ToolPage() {
 export default function App() {
   const location = useLocation();
   const [developerMode, setDeveloperMode] = useState(readDeveloperMode);
-  const [darkMode, setDarkMode] = useState(() => {
-    try {
-      return localStorage.getItem("pmg-digital-toolbox:theme") === "dark";
-    } catch {
-      return false;
-    }
+  const [themePreference, setThemePreference] = useState<string | null>(() => {
+    try { return localStorage.getItem("pmg-digital-toolbox:theme"); } catch { return null; }
   });
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false);
+  const darkMode = themePreference === "dark" || (themePreference !== "light" && systemDark);
   useEffect(() => {
-    document.documentElement.dataset.theme = darkMode ? "dark" : "light";
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const update = () => setSystemDark(media?.matches ?? false);
+    media?.addEventListener?.("change", update);
+    return () => media?.removeEventListener?.("change", update);
+  }, []);
+  useEffect(() => { document.documentElement.dataset.theme = darkMode ? "dark" : "light"; }, [darkMode]);
+  function selectTheme(theme: string | null) {
+    setThemePreference(theme);
     try {
-      localStorage.setItem("pmg-digital-toolbox:theme", darkMode ? "dark" : "light");
-    } catch {
-      // The theme still works for this visit when storage is unavailable.
-    }
-  }, [darkMode]);
+      if (theme) localStorage.setItem("pmg-digital-toolbox:theme", theme);
+      else localStorage.removeItem("pmg-digital-toolbox:theme");
+    } catch { /* The selection remains usable for this visit. */ }
+  }
   const [confirmation, setConfirmation] = useState(false);
   const taps = useRef<number[]>([]);
   function activateDeveloperMode() {
@@ -285,7 +318,7 @@ export default function App() {
             role="switch"
             aria-label="Dunkelmodus"
             aria-checked={darkMode}
-            onClick={() => setDarkMode((current) => !current)}
+            onClick={() => selectTheme(darkMode ? "light" : "dark")}
           >
             <span className="theme-switch-track" aria-hidden="true">
               <span className="theme-switch-thumb">
@@ -305,6 +338,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/ueber" element={<About />} />
+          <Route path="/datenschutz" element={<Privacy onResetTheme={() => selectTheme(null)} />} />
           <Route path="/werkzeuge/:slug" element={<ToolPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
@@ -331,6 +365,8 @@ export default function App() {
           <div className="footer-links">
             {confirmation && <span role="status">Entwicklermodus aktiviert</span>}
             <Link to="/ueber">Projektinformationen</Link>
+            <Link to="/datenschutz">Datenschutz</Link>
+            <a href="https://pmg-meine.de/impressum/" rel="noreferrer">Impressum</a>
             <a href="https://github.com/pmg-meine/pmg_digital_toolbox">GitHub</a>
             <a
               href="https://pmg-meine.de/"

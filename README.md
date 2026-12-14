@@ -41,3 +41,12 @@ Create a React component in `src/tools/<slug>/`, then add its metadata and lazy 
 The included examples demonstrate Ohm's law, a stack, and fractions. They are demos and not a substitute for reviewed, curriculum-aligned lessons. Do not include personal student data or third-party tracking.
 
 The CSS palette approximates PMG branding; the simplified wordmark is not the official school logo.
+
+## Datenschutz und Architektur
+
+Die Werkzeuge verarbeiten Unterrichtsinhalte grundsätzlich lokal im Browser;
+Anmeldung, Tracking, Analyse und Werbung sind nicht vorgesehen. Laufzeitdateien
+werden vom selben Ursprung bereitgestellt. Theme und SQL-Daten werden nur nach
+Auswahl gespeichert, der Entwicklermodus nur für die Sitzung. Die Datenschutzseite
+beschreibt Speicher und Möglichkeiten zum Zurücksetzen. Beiträge müssen die
+Datenschutzregeln in [CONTRIBUTING.md](CONTRIBUTING.md) beachten.
