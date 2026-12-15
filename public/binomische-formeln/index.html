@@ -19,8 +19,15 @@
   input.num{width:4.2em;font-size:1.3rem;text-align:center;padding:4px;border:2px solid #9fb3d6;border-radius:6px;margin:0 3px}
   input.num:disabled{background:#eee}
   select{font-size:1.3rem;padding:4px;border-radius:6px;border:2px solid #9fb3d6}
-  input.ok{border-color:#1a9a3a;background:#e6f7ea}
-  input.bad{border-color:#d33;background:#fdeaea}
+  input.ok, select.ok{border-color:#1a9a3a;background:#e6f7ea}
+  input.bad, select.bad{border-color:#d33;background:#fdeaea}
+  .answer{display:inline-flex;align-items:center;vertical-align:middle}
+  .fraction-input{display:inline-flex;flex-direction:column;vertical-align:middle}
+  .fraction-input input.num{width:3.2em;font-size:1rem}
+  .fraction-input input:first-child{border-bottom:2px solid currentColor}
+  .fraction-toggle{min-width:44px;min-height:44px;cursor:pointer;font-size:1rem}
+  .fraction-icon{display:inline-flex;flex-direction:column;line-height:.7;vertical-align:middle}
+  .fraction-icon span:first-child{border-bottom:1px solid currentColor;padding-bottom:2px}
   .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
   .btns button{padding:10px 20px;font-size:1rem;border:none;border-radius:8px;cursor:pointer;color:#fff}
   #bNeu{background:#6b7a90}#bHint{background:#e08a00}#bCheck{background:#2f6fdd}
@@ -63,7 +70,7 @@
     </div>
     <div class="box" id="hint"></div>
     <div class="box" id="fb"></div>
-    <p class="small">Eingabe: ganze Zahlen (5), Dezimalzahlen (2,5 oder 2.5) und Brüche (3/4); Vorzeichen bitte mit eingeben (z. B. -8).</p>
+    <p class="small">Eingabe: ganze Zahlen (5), Dezimalzahlen (2,5 oder 2.5) und Brüche (3/4); Bei der Klammerform das Vorzeichen auswählen; Brüche können auch über die Bruchschaltfläche eingegeben werden.</p>
   </div>
 </div>
 
@@ -138,12 +145,11 @@ const vV2=t=>t.withVar?sq(t.v):'';
 function expandedHTML(t,lastHTML){
   return term(t.A2,sq(t.u))+sgn(t)+term(t.M,vUV(t))+' + '+(lastHTML!==undefined?lastHTML:term(t.C,vV2(t)));
 }
-const inp=(id,dis)=>`<input class="num" id="${id}" autocomplete="off" ${dis?'disabled':''}>`;
-const selSign='<select id="sg"><option value="1">+</option><option value="-1">−</option></select>';
-function bracketInputs(t,dis){
-  const d=dis?'disabled':'';
-  if(t.withVar)return `(${inp('A',dis)}${t.u} ${selSign.replace('<select','<select '+d)} ${inp('B',dis)}${t.v})<sup>2</sup>`;
-  return `(${t.u} ${selSign.replace('<select','<select '+d)} ${inp('B',dis)})<sup>2</sup>`;
+const inp=id=>`<span class="answer" data-answer="${id}"><input class="num" id="${id}" aria-label="${id === 'm' ? 'Fehlendes Glied' : 'Koeffizient ' + id}" autocomplete="off"><button type="button" class="fraction-toggle" aria-label="Bruch eingeben" aria-pressed="false"><span class="fraction-icon" aria-hidden="true"><span>□</span><span>□</span></span></button></span>`;
+const selSign='<select id="sg" aria-label="Vorzeichen"><option value="1">+</option><option value="-1">−</option></select>';
+function bracketInputs(t){
+  if(t.withVar)return `(${inp('A')}${t.u} ${selSign} ${inp('B')}${t.v})<sup>2</sup>`;
+  return `(${t.u} ${selSign} ${inp('B')})<sup>2</sup>`;
 }
 
 // ---------- Zustand ----------
@@ -165,14 +171,14 @@ function render(){
   $('instr').textContent=INSTR[S.tab];
   if(S.tab===1){
     h=`<div class="expr">${binomHTML(t)} =</div><div class="expr">`;
-    if(t.withVar)h+=`${inp('a0')}${sq(t.u)} + ${inp('a1')}${vUV(t)} + ${inp('a2')}${sq(t.v)}`;
-    else h+=`${sq(t.u)} + ${inp('a1')}${t.u} + ${inp('a2')}`;
+    if(t.withVar)h+=`${inp('a0')}${sq(t.u)} ${selSign} ${inp('a1')}${vUV(t)} + ${inp('a2')}${sq(t.v)}`;
+    else h+=`${sq(t.u)} ${selSign} ${inp('a1')}${t.u} + ${inp('a2')}`;
     h+='</div>';
   }else if(S.tab===2){
     h=`<div class="expr">${expandedHTML(t)}</div><div class="expr">= ${bracketInputs(t)}</div>`;
   }else{
     h=`<div class="expr">${expandedHTML(t,inp('m')+(t.withVar?sq(t.v):''))}</div>
-       <div class="expr">= ${bracketInputs(t,true)}</div>`;
+       <div class="expr">= ${bracketInputs(t)}</div>`;
   }
   $('task').innerHTML=h;
   const first=document.querySelector('#task input:not([disabled])');if(first)first.focus();
@@ -200,49 +206,43 @@ function toggleHint(){
   if(S.hint)showHint();else{$('hint').style.display='none';$('bHint').textContent='Hinweis';}
 }
 function feedback(cls,html){const f=$('fb');f.className='box '+cls;f.innerHTML=html;f.style.display='block';}
-function mark(id,ok){const e=$(id);if(!e)return;e.classList.remove('ok','bad');e.classList.add(ok?'ok':'bad');}
-function clearMarks(){document.querySelectorAll('#task input').forEach(e=>e.classList.remove('ok','bad'));}
-function read(id){return parse($(id).value);}
+function mark(id,ok){const e=$(id);if(!e)return;const fields=e.closest('.answer')?.querySelectorAll('input') || [e];fields.forEach(field=>{field.classList.remove('ok','bad');field.classList.add(ok?'ok':'bad');});}
+function clearMarks(){document.querySelectorAll('#task input, #task select').forEach(e=>e.classList.remove('ok','bad'));}
+function read(id){const e=$(id);const denominator=e.closest('.answer').querySelector('[data-denominator]');return parse(denominator ? e.value + '/' + denominator.value : e.value);}
 
 function checkTab1(){
   const t=S.t;
-  const exp=t.withVar?{a0:t.A2,a1:t.Ms,a2:t.C}:{a1:t.Ms,a2:t.C};
+  const exp=t.withVar?{a0:t.A2,a1:t.M,a2:t.C}:{a1:t.M,a2:t.C};
   let all=true,bad=false;
   for(const id in exp){const v=read(id);
     if(v===null){bad=true;mark(id,false);all=false;continue;}
     const ok=eq(v,exp[id]);mark(id,ok);if(!ok)all=false;}
-  return {all,bad};
+  const signOK=Number($('sg').value)===t.s;mark('sg',signOK);
+  return {all:all&&signOK,bad};
 }
 function checkBracket(){
   const t=S.t;
-  const A=t.withVar?read('A'):mk(1),B=read('B');
-  if(A===null||B===null){if(t.withVar)mark('A',A!==null&&false);mark('B',false);return {all:false,bad:true};}
-  const sg=parseInt($('sg').value,10);
-  const Bs=sg>0?B:neg(B);
-  const ok=eq(mul(A,A),t.A2)&&eq(mul(B,B),t.C)&&eq(mul(A,Bs),t.s>0?mul(t.p,t.q):neg(mul(t.p,t.q)));
-  if(t.withVar)mark('A',ok);mark('B',ok);
-  return {all:ok,bad:false};
+  const A=t.withVar?read('A'):mk(1), B=read('B');
+  const aOK=A!==null && eq(mul(A,A),t.A2);
+  const bOK=B!==null && eq(mul(B,B),t.C);
+  if(t.withVar)mark('A',aOK);
+  mark('B',bOK);
+  if(A===null || B===null)return {all:false,bad:true};
+  const signedB=Number($('sg').value)>0?B:neg(B);
+  const signOK=eq(mul(A,signedB),t.s>0?mul(t.p,t.q):neg(mul(t.p,t.q)));
+  mark('sg',signOK);
+  return {all:aOK && bOK && signOK,bad:false};
 }
 function check(){
   const t=S.t;clearMarks();let r;
   if(S.tab===1)r=checkTab1();
   else if(S.tab===2)r=checkBracket();
-  else if(S.stage===1){
-    const v=read('m');
-    if(v===null){mark('m',false);return feedback('bad','Bitte gib eine Zahl ein (z. B. 5, -2,5 oder 3/4).');}
-    if(eq(v,t.C)){
-      mark('m',true);$('m').disabled=true;S.stage=2;
-      document.querySelectorAll('#task [disabled]').forEach(e=>{e.disabled=false});
-      $('m').disabled=true;
-      if(S.hint)showHint();
-      const f=document.querySelector('#A')||$('B');if(f)f.focus();
-      return feedback('info','✅ Das fehlende Glied stimmt! Schreibe den Term nun in Klammerform.');
-    }
-    mark('m',false);S.total++;$('score').textContent=`Richtig: ${S.right} von ${S.total} Prüfungen`;
-    return feedback('bad','❌ Leider falsch. Das fehlende Glied muss b<sup>2</sup> sein, wobei das mittlere Glied 2ab ist. Versuche es noch einmal.');
-  }else{
-    document.querySelector('#m').classList.add('ok');
-    r=checkBracket();
+  else {
+    const missing=read('m');
+    const missingOK=missing!==null && eq(missing,t.C);
+    mark('m',missingOK);
+    const bracket=checkBracket();
+    r={all:missingOK && bracket.all,bad:missing===null || bracket.bad};
   }
   if(r.bad)return feedback('bad','Bitte alle Felder mit einer gültigen Zahl ausfüllen (z. B. 5, -2,5 oder 3/4).');
   S.total++;if(r.all)S.right++;
@@ -256,6 +256,35 @@ document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));
   b.classList.add('active');S.tab=+b.dataset.tab;newTask();
 }));
+$('task').addEventListener('click', event=>{
+  const button=event.target.closest('.fraction-toggle');
+  if(!button)return;
+  const answer=button.closest('.answer');
+  const numerator=answer.querySelector('input');
+  const denominator=answer.querySelector('[data-denominator]');
+  if(denominator){
+    numerator.value=denominator.value ? numerator.value + '/' + denominator.value : numerator.value;
+    denominator.remove();
+    numerator.parentElement.replaceWith(numerator);
+    button.setAttribute('aria-pressed','false');
+  }else{
+    const parts=numerator.value.split('/');
+    numerator.value=parts[0];
+    const fraction=document.createElement('span');
+    fraction.className='fraction-input';
+    numerator.replaceWith(fraction);
+    fraction.append(numerator);
+    const bottom=document.createElement('input');
+    bottom.className='num';
+    bottom.dataset.denominator='';
+    bottom.setAttribute('aria-label','Nenner für ' + numerator.getAttribute('aria-label'));
+    bottom.autocomplete='off';
+    bottom.value=parts[1] || '';
+    fraction.append(bottom);
+    button.setAttribute('aria-pressed','true');
+  }
+  numerator.focus();
+});
 $('bNeu').onclick=newTask;
 $('bHint').onclick=toggleHint;
 $('bCheck').onclick=check;
