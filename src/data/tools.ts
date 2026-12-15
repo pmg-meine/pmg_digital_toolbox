@@ -18,6 +18,19 @@ export type Tool = {
 // The catalog is the single source of truth: add an entry when adding a tool.
 export const tools: Tool[] = [
   {
+    slug: "binomische-formeln",
+    component: lazy(() => import("../tools/binomische-formeln/BinomischeFormeln")),
+    title: "Binomische Formeln üben",
+    subject: "Mathematik",
+    description: "Ausmultiplizieren, Faktorisieren und quadratische Ergänzung üben.",
+    grades: "Jg. 9",
+    tags: ["Binomische Formeln", "quadratische Gleichungen", "quadratische Ergänzung"],
+    learningGoal: "Die erste und zweite binomische Formel anwenden und Terme in Klammerform schreiben.",
+    exampleActivity: "Multipliziere eine Klammer aus und überprüfe anschließend die Umkehrung durch Faktorisieren.",
+    badge: "Interaktiv",
+    icon: "²",
+  },
+  {
     slug: "normalparabel-horizontal",
     component: lazy(() => import("../tools/quadratische-zusammenhaenge/QuadratischeZusammenhaenge").then((module) => ({ default: module.Horizontal }))),
     title: "Normalparabel horizontal verschieben",
