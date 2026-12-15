@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="de"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binomische Formeln üben</title>
+<style>
+  body{font-family:system-ui,Segoe UI,Arial,sans-serif;background:#f3f6fb;margin:0;color:#1d2a3a}
+  .wrap{max-width:900px;margin:0 auto;padding:16px}
+  h1{font-size:1.5rem;margin:8px 0 12px}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tabs button{flex:1;min-width:140px;padding:10px 12px;border:none;border-radius:10px 10px 0 0;background:#d5deee;font-size:1rem;cursor:pointer}
+  .tabs button.active{background:#fff;font-weight:bold;box-shadow:0 -2px 0 #2f6fdd inset}
+  .card{background:#fff;padding:18px;border-radius:0 0 12px 12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  fieldset{border:1px solid #cdd7e8;border-radius:10px;margin:0 0 16px;padding:8px 12px}
+  legend{font-size:.9rem;color:#456}
+  fieldset label{margin-right:14px;white-space:nowrap;cursor:pointer}
+  .instr{margin:0 0 10px;color:#345}
+  .expr{font-size:1.6rem;margin:14px 0;line-height:2.6rem}
+  input.num{width:4.2em;font-size:1.3rem;text-align:center;padding:4px;border:2px solid #9fb3d6;border-radius:6px;margin:0 3px}
+  input.num:disabled{background:#eee}
+  select{font-size:1.3rem;padding:4px;border-radius:6px;border:2px solid #9fb3d6}
+  input.ok{border-color:#1a9a3a;background:#e6f7ea}
+  input.bad{border-color:#d33;background:#fdeaea}
+  .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .btns button{padding:10px 20px;font-size:1rem;border:none;border-radius:8px;cursor:pointer;color:#fff}
+  #bNeu{background:#6b7a90}#bHint{background:#e08a00}#bCheck{background:#2f6fdd}
+  .btns button:hover{filter:brightness(1.1)}
+  .box{margin-top:14px;padding:10px 14px;border-radius:8px;display:none;font-size:1.05rem}
+  #hint{background:#fff6dd;border-left:5px solid #e08a00}
+  #fb.ok{background:#e6f7ea;border-left:5px solid #1a9a3a}
+  #fb.bad{background:#fdeaea;border-left:5px solid #d33}
+  #fb.info{background:#e8f0fe;border-left:5px solid #2f6fdd}
+  .frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.8em;line-height:1.1;margin:0 2px}
+  .frac span:first-child{border-bottom:1.5px solid currentColor;padding:0 3px}
+  .small{font-size:.85rem;color:#567;margin-top:12px}
+  .score{float:right;font-size:.9rem;color:#456}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Binomische Formeln üben <span class="score" id="score"></span></h1>
+  <fieldset>
+    <legend>Zahlenart der Koeffizienten (Mehrfachauswahl möglich)</legend>
+    <label><input type="checkbox" id="oInt" checked=""> nur ganzzahlig</label>
+    <label><input type="checkbox" id="oHalf"> halbe Schritte (0,5)</label>
+    <label><input type="checkbox" id="oDec"> Dezimalbrüche</label>
+    <label><input type="checkbox" id="oFrac"> Brüche</label>
+    <label><input type="checkbox" id="oVar"> Variablen</label>
+  </fieldset>
+
+  <div class="tabs" role="tablist">
+    <button class="active" data-tab="1" role="tab">Tab 1: Ausmultiplizieren</button>
+    <button data-tab="2" role="tab">Tab 2: Faktorisieren</button>
+    <button data-tab="3" role="tab">Tab 3: Quadratische Ergänzung</button>
+  </div>
+  <div class="card">
+    <p class="instr" id="instr"></p>
+    <div id="task"></div>
+    <div class="btns">
+      <button id="bNeu">Neu</button>
+      <button id="bHint">Hinweis</button>
+      <button id="bCheck">Prüfe</button>
+    </div>
+    <div class="box" id="hint"></div>
+    <div class="box" id="fb"></div>
+    <p class="small">Eingabe: ganze Zahlen (5), Dezimalzahlen (2,5 oder 2.5) und Brüche (3/4); Vorzeichen bitte mit eingeben (z. B. -8).</p>
+  </div>
+</div>
+
+<script>
+// ---------- Zahlen ----------
+const gcd=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b){[a,b]=[b,a%b]}return a||1};
+const mk=(n,d=1,fr=false)=>{const g=gcd(n,d);return{n:n/g,d:d/g,fr}};
+const mul=(a,b)=>mk(a.n*b.n,a.d*b.d,a.fr||b.fr);
+const neg=a=>({n:-a.n,d:a.d,fr:a.fr});
+const eq=(a,b)=>a.n*b.d===b.n*a.d;
+const ri=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const isOne=a=>a.n===1&&a.d===1;
+const two=mk(2);
+
+function parse(s){
+  s=s.trim().replace(/\u2212/g,'-').replace(/\s+/g,'');
+  if(!s)return null;
+  let m=s.match(/^([+-]?)(\d+)\/(\d+)$/);
+  if(m){if(+m[3]===0)return null;return mk((m[1]==='-'?-1:1)*+m[2],+m[3]);}
+  m=s.match(/^([+-]?)(\d+)(?:[.,](\d+))?$/);
+  if(m){const f=m[3]||'';const d=Math.pow(10,f.length);
+    return mk((m[1]==='-'?-1:1)*parseInt(m[2]+f,10),d);}
+  return null;
+}
+function fracHTML(n,d){return `<span class="frac"><span>${n}</span><span>${d}</span></span>`}
+function numHTML(x){
+  const sg=x.n<0?'−':'';const n=Math.abs(x.n);
+  if(x.d===1)return sg+n;
+  if(!x.fr){
+    for(let k=1;k<=6;k++){const p=Math.pow(10,k);
+      if(p%x.d===0){const v=n*(p/x.d);let s=String(v).padStart(k+1,'0');
+        return sg+s.slice(0,s.length-k)+','+s.slice(s.length-k);}}
+  }
+  return sg+fracHTML(n,x.d);
+}
+function term(c,v){ // Koeffizient c mit Variablenteil v (HTML)
+  if(v==='')return numHTML(c);
+  if(isOne(c))return v;
+  return numHTML(c)+v;
+}
+const sq=v=>v+'<sup>2</sup>';
+
+// ---------- Aufgaben ----------
+const opt=id=>document.getElementById(id).checked;
+function randNum(){
+  const t=[];
+  if(opt('oInt'))t.push('i');if(opt('oHalf'))t.push('h');
+  if(opt('oDec'))t.push('d');if(opt('oFrac'))t.push('f');
+  if(!t.length)t.push('i');
+  const k=t[ri(0,t.length-1)];
+  if(k==='i')return mk(ri(1,12));
+  if(k==='h')return mk(ri(1,15),2);
+  if(k==='d'){let n=ri(1,35);if(n%10===0)n++;return mk(n,10);}
+  let r;do{const d=ri(2,8);r=mk(ri(1,3*d),d,true);}while(r.d===1);
+  r.fr=true;return r;
+}
+const LETTERS=['x','y','z','a','b','m','n','t','u','v'];
+function gen(){
+  const withVar=opt('oVar');
+  const i=ri(0,LETTERS.length-1);let j;do{j=ri(0,LETTERS.length-1)}while(j===i);
+  const t={withVar,u:LETTERS[i],v:LETTERS[j],s:Math.random()<.5?1:-1};
+  t.p=withVar?randNum():mk(1);
+  t.q=randNum();
+  t.A2=mul(t.p,t.p);t.M=mul(mul(two,t.p),t.q);t.C=mul(t.q,t.q);
+  t.Ms=t.s===1?t.M:neg(t.M);
+  return t;
+}
+const sgn=t=>t.s>0?' + ':' − ';
+const binomHTML=t=>'('+term(t.p,t.u)+sgn(t)+term(t.q,t.withVar?t.v:'')+')<sup>2</sup>';
+const vUV=t=>t.withVar?t.u+t.v:t.u;
+const vV2=t=>t.withVar?sq(t.v):'';
+function expandedHTML(t,lastHTML){
+  return term(t.A2,sq(t.u))+sgn(t)+term(t.M,vUV(t))+' + '+(lastHTML!==undefined?lastHTML:term(t.C,vV2(t)));
+}
+const inp=(id,dis)=>`<input class="num" id="${id}" autocomplete="off" ${dis?'disabled':''}>`;
+const selSign='<select id="sg"><option value="1">+</option><option value="-1">−</option></select>';
+function bracketInputs(t,dis){
+  const d=dis?'disabled':'';
+  if(t.withVar)return `(${inp('A',dis)}${t.u} ${selSign.replace('<select','<select '+d)} ${inp('B',dis)}${t.v})<sup>2</sup>`;
+  return `(${t.u} ${selSign.replace('<select','<select '+d)} ${inp('B',dis)})<sup>2</sup>`;
+}
+
+// ---------- Zustand ----------
+const S={tab:1,t:null,hint:false,stage:1,right:0,total:0};
+const $=id=>document.getElementById(id);
+const INSTR={
+  1:'Vervollständige die Formel: Multipliziere die Klammer aus.',
+  2:'Schreibe den Term als Quadrat einer Summe bzw. Differenz (Klammerform).',
+  3:'Ergänze das fehlende Glied so, dass ein Quadrat entsteht. Schreibe den Term danach in Klammerform.'
+};
+function newTask(){
+  S.t=gen();S.stage=1;S.hint=false;
+  $('hint').style.display='none';$('bHint').textContent='Hinweis';
+  $('fb').style.display='none';
+  render();
+}
+function render(){
+  const t=S.t;let h='';
+  $('instr').textContent=INSTR[S.tab];
+  if(S.tab===1){
+    h=`<div class="expr">${binomHTML(t)} =</div><div class="expr">`;
+    if(t.withVar)h+=`${inp('a0')}${sq(t.u)} + ${inp('a1')}${vUV(t)} + ${inp('a2')}${sq(t.v)}`;
+    else h+=`${sq(t.u)} + ${inp('a1')}${t.u} + ${inp('a2')}`;
+    h+='</div>';
+  }else if(S.tab===2){
+    h=`<div class="expr">${expandedHTML(t)}</div><div class="expr">= ${bracketInputs(t)}</div>`;
+  }else{
+    h=`<div class="expr">${expandedHTML(t,inp('m')+(t.withVar?sq(t.v):''))}</div>
+       <div class="expr">= ${bracketInputs(t,true)}</div>`;
+  }
+  $('task').innerHTML=h;
+  const first=document.querySelector('#task input:not([disabled])');if(first)first.focus();
+  if(S.hint)showHint();
+  $('score').textContent=S.total?`Richtig: ${S.right} von ${S.total} Prüfungen`:'';
+}
+function hintText(){
+  const t=S.t;
+  const a=term(t.p,t.u),b=term(t.q,t.withVar?t.v:'');
+  if(S.tab===1){
+    const f=t.s>0?'(a + b)<sup>2</sup> = a<sup>2</sup> + 2ab + b<sup>2</sup>  (1. binomische Formel)':'(a − b)<sup>2</sup> = a<sup>2</sup> − 2ab + b<sup>2</sup>  (2. binomische Formel)';
+    return `${f}<br>Hier ist <b>a = ${a}</b> und <b>b = ${b}</b>. Quadriere a und b und berechne das Doppelte des Produkts 2·a·b.`;
+  }
+  if(S.tab===2||S.stage===2){
+    return `Ziehe die Wurzel aus dem ersten und dem letzten Glied – das sind a und b.<br>
+    Das Vorzeichen des <b>mittleren Gliedes</b> entscheidet: „+“ → (a + b)<sup>2</sup>, „−“ → (a − b)<sup>2</sup>.<br>
+    Kontrolle: Das mittlere Glied muss 2·a·b sein.`;
+  }
+  return `Das mittlere Glied ist <b>2ab</b>. Bestimme a aus dem ersten Glied (Wurzel ziehen), dann ist b = (mittleres Glied) : (2a).<br>
+  Das fehlende Glied ist <b>b<sup>2</sup></b>.`;
+}
+function showHint(){$('hint').innerHTML='💡 '+hintText();$('hint').style.display='block';$('bHint').textContent='Hinweis ausblenden';}
+function toggleHint(){
+  S.hint=!S.hint;
+  if(S.hint)showHint();else{$('hint').style.display='none';$('bHint').textContent='Hinweis';}
+}
+function feedback(cls,html){const f=$('fb');f.className='box '+cls;f.innerHTML=html;f.style.display='block';}
+function mark(id,ok){const e=$(id);if(!e)return;e.classList.remove('ok','bad');e.classList.add(ok?'ok':'bad');}
+function clearMarks(){document.querySelectorAll('#task input').forEach(e=>e.classList.remove('ok','bad'));}
+function read(id){return parse($(id).value);}
+
+function checkTab1(){
+  const t=S.t;
+  const exp=t.withVar?{a0:t.A2,a1:t.Ms,a2:t.C}:{a1:t.Ms,a2:t.C};
+  let all=true,bad=false;
+  for(const id in exp){const v=read(id);
+    if(v===null){bad=true;mark(id,false);all=false;continue;}
+    const ok=eq(v,exp[id]);mark(id,ok);if(!ok)all=false;}
+  return {all,bad};
+}
+function checkBracket(){
+  const t=S.t;
+  const A=t.withVar?read('A'):mk(1),B=read('B');
+  if(A===null||B===null){if(t.withVar)mark('A',A!==null&&false);mark('B',false);return {all:false,bad:true};}
+  const sg=parseInt($('sg').value,10);
+  const Bs=sg>0?B:neg(B);
+  const ok=eq(mul(A,A),t.A2)&&eq(mul(B,B),t.C)&&eq(mul(A,Bs),t.s>0?mul(t.p,t.q):neg(mul(t.p,t.q)));
+  if(t.withVar)mark('A',ok);mark('B',ok);
+  return {all:ok,bad:false};
+}
+function check(){
+  const t=S.t;clearMarks();let r;
+  if(S.tab===1)r=checkTab1();
+  else if(S.tab===2)r=checkBracket();
+  else if(S.stage===1){
+    const v=read('m');
+    if(v===null){mark('m',false);return feedback('bad','Bitte gib eine Zahl ein (z. B. 5, -2,5 oder 3/4).');}
+    if(eq(v,t.C)){
+      mark('m',true);$('m').disabled=true;S.stage=2;
+      document.querySelectorAll('#task [disabled]').forEach(e=>{e.disabled=false});
+      $('m').disabled=true;
+      if(S.hint)showHint();
+      const f=document.querySelector('#A')||$('B');if(f)f.focus();
+      return feedback('info','✅ Das fehlende Glied stimmt! Schreibe den Term nun in Klammerform.');
+    }
+    mark('m',false);S.total++;$('score').textContent=`Richtig: ${S.right} von ${S.total} Prüfungen`;
+    return feedback('bad','❌ Leider falsch. Das fehlende Glied muss b<sup>2</sup> sein, wobei das mittlere Glied 2ab ist. Versuche es noch einmal.');
+  }else{
+    document.querySelector('#m').classList.add('ok');
+    r=checkBracket();
+  }
+  if(r.bad)return feedback('bad','Bitte alle Felder mit einer gültigen Zahl ausfüllen (z. B. 5, -2,5 oder 3/4).');
+  S.total++;if(r.all)S.right++;
+  $('score').textContent=`Richtig: ${S.right} von ${S.total} Prüfungen`;
+  if(r.all)feedback('ok','✅ Richtig! Sehr gut. Mit „Neu“ gibt es die nächste Aufgabe.');
+  else feedback('bad','❌ Leider nicht richtig. Prüfe Vorzeichen und Zahlen – ein Hinweis kann helfen.');
+}
+
+// ---------- Events ----------
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');S.tab=+b.dataset.tab;newTask();
+}));
+$('bNeu').onclick=newTask;
+$('bHint').onclick=toggleHint;
+$('bCheck').onclick=check;
+['oInt','oHalf','oDec','oFrac','oVar'].forEach(id=>$(id).addEventListener('change',()=>{
+  if(!['oInt','oHalf','oDec','oFrac'].some(opt)&&!opt('oVar'))$('oInt').checked=true;
+  newTask();
+}));
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.classList.contains('num'))check();});
+newTask();
+</script>
+
+</body></html>
