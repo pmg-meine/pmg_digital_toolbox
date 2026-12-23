@@ -18,6 +18,19 @@ export type Tool = {
 // The catalog is the single source of truth: add an entry when adding a tool.
 export const tools: Tool[] = [
   {
+    slug: "mbot2-simulator",
+    component: lazy(() => import("../tools/mbot2/Mbot2")),
+    title: "mBot2 Robotersimulator",
+    subject: "Informatik",
+    description: "Einen virtuellen Roboter steuern und seine Sensoren erkunden.",
+    grades: "Jg. 5–13",
+    tags: ["Robotik", "mBot2", "Sensoren", "Programmierung"],
+    learningGoal: "Motorsteuerung und Sensoren eines Roboters untersuchen.",
+    exampleActivity: "Fahre auf ein Hindernis zu und beobachte den Abstandssensor.",
+    badge: "Simulation",
+    icon: "🤖",
+  },
+  {
     slug: "binomische-formeln",
     component: lazy(() => import("../tools/binomische-formeln/BinomischeFormeln")),
     title: "Binomische Formeln üben",

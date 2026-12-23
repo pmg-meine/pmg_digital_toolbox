@@ -1,0 +1,11 @@
+.mbot-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: 1.5rem; align-items: start; }
+.mbot-view { background: #e7e2eb; overflow: hidden; }
+.mbot canvas { display: block; width: 100%; height: auto; touch-action: none; }
+.mbot-controls, .mbot-controls label { display: grid; gap: .6rem; }
+.mbot-controls select, .mbot-controls input { width: 100%; min-height: 44px; }
+.mbot button { min-height: 44px; padding: .5rem .8rem; }
+.mbot-buttons, .mbot-options { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.mbot-options label { display: inline-flex; gap: .4rem; align-items: center; min-height: 44px; }
+.mbot dl { display: grid; grid-template-columns: 1fr auto; gap: .5rem 1rem; margin: 0; }
+.mbot dd { margin: 0; text-align: right; }
+@media (max-width: 760px) { .mbot-layout { grid-template-columns: 1fr; } }
