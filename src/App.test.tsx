@@ -42,6 +42,7 @@ describe("toolbox routes", () => {
       "abstract-datatype-visualizer",
       "virtual-memory-visualizer",
       "bruchteile",
+      "mars-rover",
     ]);
     expect(new Set(tools.map((tool) => tool.slug)).size).toBe(tools.length);
     expect(tools.every((tool) => tool.component)).toBe(true);

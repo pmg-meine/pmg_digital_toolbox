@@ -1,7 +1,41 @@
-# Mars Rover: world model (work in progress)
+# Mars-Rover programmieren — world preview
 
-This directory currently contains only a standalone TypeScript world model and synthetic tests. It is not registered as a tool and does not execute Java. Run its tests with `npm test -- src/tools/mars-rover/world.test.ts`; run the repository checks with `npm run check`, `npm test` and `npm run build`.
+Open `/#/werkzeuge/mars-rover` below the app base. Run `npm ci`, then
+`npm run dev`. Use `npm test -- src/tools/mars-rover` for synthetic model,
+drawing and interaction tests. Run `npm run check`, `npm test` and
+`npm run build` for the whole toolbox.
 
-The 16 × 12 grid, reserved top row, cardinal directions, hill threshold, marker and rock operations are based on inspection of the supplied Greenfoot scenario template. Snapshots and the initial layout are copied so callers can reset without retaining live state. Actors may overlap. The model accepts explicit hill slope, rock water content and color to make tests deterministic. The supplied scenario source and images are not distributed here; their redistribution permission remains unconfirmed.
+## Scope and controls
 
-This is not yet a Greenfoot-compatible runtime. Only cardinal rotations are modeled; Java string identity, Greenfoot's exact actor intersection and selection rules, arbitrary rotations, timed messages, delays and the intermediate state during rock analysis require integration and verification. Messages are currently retained in the snapshot instead of being cleared after a delay. A renderer, world editor, scheduling, speed control and execution adapter are still needed. No desktop Greenfoot trace comparison or private mission validation has been performed. The vendored Online-IDE compiler is GPL-3.0; its compatibility and notices must be assessed before integration. No storage or network access is introduced by this model.
+This milestone exercises the world manually. Select a palette tool and tap
+a cell, or tab to the grid and use arrow keys and Enter. Placing the rover
+on itself turns it clockwise. Different actor kinds can share a cell.
+Remove deletes the last placed non-rover object there. Editor hills have
+45° slope and new rocks have 12% water. The coordinate list also identifies
+objects hidden behind the rover.
+
+- `layout.ts` edits the synthetic starting snapshot. The first command locks
+  editing. Reset discards live changes and returns to this edited layout.
+- `world.ts` implements the independent 16 × 12 model. The reserved top row,
+  cardinal directions, hill threshold and object operations are based on
+  earlier inspection of the supplied template.
+- `renderer.ts` draws original geometric placeholders at 800 × 600 logical
+  pixels. CSS scales the canvas. No scenario images or source are included.
+- `MarsRover.tsx` presents snapshots and schedules one forward step at a time.
+  Pause cancels the next step. Resuming waits a full interval at the selected
+  speed. An obstacle or boundary stops driving. Messages expire after 2.5 s.
+  Reset and unmount cancel timers. These timings are preview choices.
+
+## Limits
+
+No Java editor, compilation, act cycles or Greenfoot continuations yet.
+The vendored GPL-3.0 Online-IDE compiler is not connected to this preview.
+Verify native inheritance, cancellation, resumable calls, library restrictions
+and license notices before integration. No private fixtures, scenario assets,
+new network requests or persistent storage are used.
+
+Tests establish model behavior only. Desktop Greenfoot traces, private missions
+and physical iPad testing remain outstanding. Exact intersections, overlapping
+actor selection and layering, arbitrary rotations, intermediate rock analysis
+frames and desktop pause/message timing are unverified. Touch cells scale with
+the world and can be smaller than 44 CSS pixels on narrow screens.
