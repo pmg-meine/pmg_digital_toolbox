@@ -295,6 +295,19 @@ export const tools: Tool[] = [
     badge: "Visualisierung",
     icon: "◴",
   },
+  {
+    slug: "mars-rover",
+    component: lazy(() => import("../tools/mars-rover/MarsRover")),
+    title: "Mars-Rover programmieren",
+    subject: "Informatik",
+    description: "Baue eine Marslandschaft und teste Rover-Befehle von Hand. Weltvorschau ohne Java-Editor.",
+    grades: "Jg. 11",
+    tags: ["Rover", "Algorithmen", "Greenfoot"],
+    learningGoal: "Relative Richtungen und Hindernisse bei der Planung eines Fahrwegs berücksichtigen.",
+    exampleActivity: "Platziere einen Hügel vor dem Rover. Plane eine Umfahrung und teste sie Schritt für Schritt.",
+    badge: "Vorschau",
+    icon: "➤",
+  },
 ];
 
 export const subjects = ["Alle", "Physik", "Informatik", "Mathematik"] as const;
