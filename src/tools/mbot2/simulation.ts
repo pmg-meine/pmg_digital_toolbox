@@ -1,23 +1,12 @@
 /** Independent, idealised mBot2 simulation. Coordinates are cm, +x right, +y down;
  * heading is radians clockwise from +x. Wheel speeds are forward-positive RPM. */
 export const robotModel = { length: 17.5, width: 13, wheelDiameter: 6.5, trackWidth: 11.5, maxRpm: 200, sensorForward: 6, sensorSpacing: 1, ultrasonicForward: 8.75, ultrasonicCone: Math.PI / 12, ultrasonicRange: 300 };
-export type Point = { x: number; y: number };
-export type Rect = Point & { width: number; height: number };
-export type Ground = { color: string; points: Point[]; width: number };
-export type GroundPatch = Rect & { color: 'red' | 'green' | 'blue' | 'black' | 'white' };
-export type MissionGoal = { type: 'reach' | 'stop'; zone: string } | { type: 'noCollision' };
-export type Environment = { version: 1; id: string; title: string; width: number; height: number; spawn: Point & { heading: number }; obstacles: Rect[]; ground: Ground[]; patches?: GroundPatch[]; zones?: Record<string, Rect>; goals?: MissionGoal[]; timeLimit?: number };
+import type { Environment, Point, Rect } from './environment';
+import { classifyGround } from './groundTexture';
 export type GroundReading = { position: Point; rgb: readonly [number, number, number]; brightness: number; color: string; line: boolean };
 export type Snapshot = { x: number; y: number; heading: number; left: number; right: number; leftEncoder: number; rightEncoder: number; gyro: number; time: number; collision: boolean; distance: number; sensors: GroundReading[]; rays: Point[]; mission: string };
 export interface RobotAPI { setMotorSpeeds(left: number, right: number): void; stop(): void; getDistanceCm(): number; getGroundSensors(): readonly Omit<GroundReading, 'position'>[]; getEncoderAngleDeg(motor: 'left' | 'right'): number; resetEncoder(motor: 'left' | 'right'): void; getGyroAngleDeg(): number; resetGyro(): void; getTimeSeconds(): number }
-const line: Ground = { color: 'black', width: 2, points: [{x: 25,y: 75},{x: 90,y: 75},{x: 110,y: 80},{x: 130,y: 95},{x: 155,y: 95}] };
-export const environments: Environment[] = [
- {version:1,id:'empty',title:'Freie Fahrt',width:200,height:150,spawn:{x:30,y:75,heading:0},obstacles:[],ground:[],patches:[{x:150,y:60,width:25,height:30,color:'green'}],zones:{target:{x:150,y:60,width:25,height:30}},goals:[{type:'stop',zone:'target'},{type:'noCollision'}]},
- {version:1,id:'obstacle',title:'Hindernis',width:200,height:150,spawn:{x:30,y:75,heading:0},obstacles:[{x:130,y:45,width:10,height:60}],ground:[],patches:[{x:100,y:60,width:20,height:30,color:'green'}],zones:{target:{x:100,y:60,width:20,height:30}},goals:[{type:'stop',zone:'target'},{type:'noCollision'}]},
- {version:1,id:'line',title:'Linienparcours',width:200,height:150,spawn:{x:25,y:75,heading:0},obstacles:[],ground:[line],zones:{target:{x:150,y:85,width:20,height:20}},goals:[{type:'reach',zone:'target'},{type:'noCollision'}]},
-];
 export function transform(origin: Point, heading: number, forward: number, right: number): Point { return {x: origin.x + Math.cos(heading)*forward - Math.sin(heading)*right, y: origin.y + Math.sin(heading)*forward + Math.cos(heading)*right}; }
-function segmentDistance(p: Point, a: Point, b: Point) { const dx=b.x-a.x, dy=b.y-a.y; const t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy || 1))); return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy); }
 function inRect(p: Point, r: Rect) { return p.x>=r.x && p.x<=r.x+r.width && p.y>=r.y && p.y<=r.y+r.height; }
 function intersects(x:number,y:number,h:number,r:Rect) { // Separating axes for the oriented footprint and axis-aligned rectangle.
  const c=Math.cos(h), s=Math.sin(h), dx=r.x+r.width/2-x, dy=r.y+r.height/2-y, a=robotModel.length/2, b=robotModel.width/2, rx=r.width/2, ry=r.height/2;
@@ -43,20 +32,9 @@ export class Simulation implements RobotAPI {
  private scan() { const start=transform({x:this.x,y:this.y},this.heading,robotModel.ultrasonicForward,0); const distances=Array.from({length:9},(_,i)=>{const a=this.heading+robotModel.ultrasonicCone*(i/8-0.5); const d=Math.min(robotModel.ultrasonicRange,...this.walls().map(r=>rayRect(start,a,r)));return {d,point:transform(start,a,d,0)};}); return {distance:Math.min(...distances.map(r=>r.d)),rays:distances.map(r=>r.point)}; }
  getDistanceCm() { return this.scan().distance; }
  private sampleGroundSensors(): GroundReading[] {
-  const colors = {
-   black: { rgb: [0, 0, 0], label: 'schwarz' },
-   white: { rgb: [255, 255, 255], label: 'weiß' },
-   red: { rgb: [255, 0, 0], label: 'rot' },
-   green: { rgb: [0, 180, 0], label: 'grün' },
-   blue: { rgb: [0, 0, 255], label: 'blau' },
-  } as const;
   return [-1.5, -0.5, 0.5, 1.5].map(offset => {
    const position = transform({x: this.x, y: this.y}, this.heading, robotModel.sensorForward, offset * robotModel.sensorSpacing);
-   const patch = [...(this.environment.patches ?? [])].reverse().find(item => inRect(position, item));
-   const onLine = this.environment.ground.some(item => item.color === 'black' && item.points.slice(1).some((point, index) => segmentDistance(position, item.points[index], point) <= item.width / 2));
-   const color = colors[onLine ? 'black' : patch?.color ?? 'white'];
-   const brightness = Math.round((color.rgb[0] + color.rgb[1] + color.rgb[2]) / 3);
-   return { position, rgb: color.rgb, brightness, color: color.label, line: onLine || patch?.color === 'black' };
+   return { position, ...classifyGround(this.environment.texture.getColorAt(position.x, position.y)) };
   });
  }
  getGroundSensors(): readonly Omit<GroundReading, 'position'>[] {

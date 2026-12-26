@@ -1,16 +1,165 @@
 import { useEffect, useRef, useState } from 'react';
-import { controllers, environments, robotModel, Simulation, transform, type Snapshot } from './simulation';
+import { controllers, robotModel, Simulation } from './simulation';
+import { environments } from './environments';
+import { SimulationView } from './SimulationView';
+import { SimulationRuntime, simulationStep } from './runtime';
 import './mbot2.css';
 
-const step = 1 / 60;
+const overlayOptions = [
+  ['grid', 'Raster'],
+  ['rays', 'Ultraschallstrahlen'],
+  ['trajectory', 'Fahrspur'],
+  ['footprint', 'Umriss'],
+  ['sensors', 'Bodensensoren'],
+] as const;
+
 export default function Mbot2() {
- const [scenario,setScenario]=useState(0), [controller,setController]=useState('manual'), [running,setRunning]=useState(false), [left,setLeft]=useState(50), [right,setRight]=useState(50), [grid,setGrid]=useState(true), [rays,setRays]=useState(false), [footprint,setFootprint]=useState(false), [showSensors,setShowSensors]=useState(true), [trajectory,setTrajectory]=useState(false), [zoom,setZoom]=useState(1);
- const path=useRef<{x:number;y:number}[]>([]); const simulation=useRef(new Simulation(environments[0])); const [snapshot,setSnapshot]=useState<Snapshot>(()=>simulation.current.snapshot()); const canvas=useRef<HTMLCanvasElement>(null); const [pan,setPan]=useState({x:0,y:0}); const drag=useRef<{x:number;y:number;panX:number;panY:number}|null>(null);
- function reset(index=scenario) { simulation.current=new Simulation(environments[index]); path.current=[]; setRunning(false); setSnapshot(simulation.current.snapshot()); }
- useEffect(()=>{ if(!running)return; let frame=0,last:number|undefined,accumulator=0; const tick=(now:number)=>{if(last!==undefined){accumulator+=Math.min((now-last)/1000,0.2);let count=0;while(accumulator>=step && count<12){const sim=simulation.current;if(controller==='manual')sim.setMotorSpeeds(left,right);else controllers[controller](sim);sim.step(step);const state=sim.snapshot();path.current.push({x:state.x,y:state.y});if(path.current.length>3000)path.current.shift();if(state.collision){setRunning(false);accumulator=0;break;}accumulator-=step;count++;}setSnapshot(simulation.current.snapshot());}last=now;frame=requestAnimationFrame(tick);}; frame=requestAnimationFrame(tick); return()=>cancelAnimationFrame(frame); },[running,controller,left,right]);
- useEffect(()=>{const hidden=()=>{if(document.hidden){simulation.current.stop();setRunning(false);setSnapshot(simulation.current.snapshot());}};document.addEventListener('visibilitychange',hidden);return()=>document.removeEventListener('visibilitychange',hidden);},[]);
- useEffect(()=>{const ctx=canvas.current?.getContext('2d'); if(!ctx)return; const e=environments[scenario];ctx.clearRect(0,0,800,600);ctx.save();ctx.translate(pan.x,pan.y);ctx.scale(4*zoom,4*zoom);ctx.fillStyle='#fff';ctx.fillRect(0,0,e.width,e.height);if(grid){ctx.strokeStyle='#e6e6e6';ctx.lineWidth=.2;for(let x=0;x<=e.width;x+=10){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,e.height);ctx.stroke();}for(let y=0;y<=e.height;y+=10){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(e.width,y);ctx.stroke();}}
- for(const patch of e.patches ?? []){ctx.fillStyle=patch.color;ctx.fillRect(patch.x,patch.y,patch.width,patch.height);}for(const ground of e.ground){ctx.strokeStyle=ground.color;ctx.lineWidth=ground.width;ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();ground.points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();}ctx.fillStyle='#555';e.obstacles.forEach(o=>ctx.fillRect(o.x,o.y,o.width,o.height));ctx.strokeStyle='#555';ctx.lineWidth=.5;ctx.strokeRect(0,0,e.width,e.height);
- if(trajectory && path.current.length){ctx.strokeStyle='#3578bb';ctx.lineWidth=.4;ctx.beginPath();path.current.forEach((point,index)=>index?ctx.lineTo(point.x,point.y):ctx.moveTo(point.x,point.y));ctx.stroke();}if(rays){const start=transform(snapshot,snapshot.heading,robotModel.ultrasonicForward,0);ctx.strokeStyle='#f0a000';ctx.lineWidth=.25;snapshot.rays.forEach(p=>{ctx.beginPath();ctx.moveTo(start.x,start.y);ctx.lineTo(p.x,p.y);ctx.stroke();});}ctx.save();ctx.translate(snapshot.x,snapshot.y);ctx.rotate(snapshot.heading);ctx.fillStyle='#343342';ctx.fillRect(-6,-robotModel.width/2,11,robotModel.width);ctx.fillStyle='#5e25a0';ctx.fillRect(-robotModel.length/2,-5,robotModel.length,10);ctx.fillStyle='#f6c526';ctx.beginPath();ctx.moveTo(7,0);ctx.lineTo(3,-3);ctx.lineTo(3,3);ctx.fill();if(footprint){ctx.strokeStyle='#e65c00';ctx.lineWidth=.4;ctx.strokeRect(-robotModel.length/2,-robotModel.width/2,robotModel.length,robotModel.width);}ctx.restore();if(showSensors)snapshot.sensors.forEach(s=>{ctx.fillStyle=s.line?'#f6c526':'#ee4788';ctx.beginPath();ctx.arc(s.position.x,s.position.y,.6,0,Math.PI*2);ctx.fill();});ctx.restore(); },[snapshot,scenario,grid,rays,footprint,showSensors,trajectory,zoom,pan]);
- return <div className="mbot"><p>Steuere den virtuellen mBot2 und beobachte Motoren und Sensoren. Die Werte sind idealisiert und noch nicht am echten Roboter überprüft.</p><div className="mbot-layout"><div><div className="mbot-view"><canvas ref={canvas} width={800} height={600} aria-label="Draufsicht auf den Roboter und das gewählte Szenario" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);drag.current={x:e.clientX,y:e.clientY,panX:pan.x,panY:pan.y};}} onPointerMove={e=>{if(drag.current){const rect=e.currentTarget.getBoundingClientRect();setPan({x:drag.current.panX+(e.clientX-drag.current.x)*800/rect.width,y:drag.current.panY+(e.clientY-drag.current.y)*600/rect.height});}}} onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}} /></div><div className="mbot-options"><label><input type="checkbox" checked={grid} onChange={e=>setGrid(e.target.checked)}/> Raster</label><label><input type="checkbox" checked={rays} onChange={e=>setRays(e.target.checked)}/> Ultraschallstrahlen</label><label><input type="checkbox" checked={trajectory} onChange={e=>setTrajectory(e.target.checked)}/> Fahrspur</label><label><input type="checkbox" checked={footprint} onChange={e=>setFootprint(e.target.checked)}/> Umriss</label><label><input type="checkbox" checked={showSensors} onChange={e=>setShowSensors(e.target.checked)}/> Bodensensoren</label><label>Zoom <input type="range" min="1" max="2" step="0.1" value={zoom} onChange={e=>setZoom(Number(e.target.value))}/></label><button onClick={()=>{setZoom(1);setPan({x:0,y:0});}}>Ansicht zurücksetzen</button></div><p>Ansicht mit Maus oder Finger verschieben. Gelber Pfeil: Fahrtrichtung.</p></div><div className="mbot-controls"><label>Szenario <select value={scenario} onChange={e=>{const index=Number(e.target.value);setScenario(index);reset(index);}}>{environments.map((e,i)=><option value={i} key={e.id}>{e.title}</option>)}</select></label><label>Steuerung <select value={controller} onChange={e=>{setController(e.target.value);reset();}}><option value="manual">Manuell</option><option value="demo">Bewegung demonstrieren</option><option value="obstacle">Vor Hindernis anhalten</option><option value="line">Linie folgen</option></select></label>{controller==='manual' && <><label>Motor links: {left} U/min<input type="range" min="-200" max="200" value={left} onChange={e=>setLeft(Number(e.target.value))}/></label><label>Motor rechts: {right} U/min<input type="range" min="-200" max="200" value={right} onChange={e=>setRight(Number(e.target.value))}/></label></>}<div className="mbot-buttons"><button onClick={()=>setRunning(!running)}>{running?'Pause':snapshot.time?'Fortsetzen':'Start'}</button><button onClick={()=>{setRunning(false);simulation.current.stop();setSnapshot(simulation.current.snapshot());}}>Stopp</button><button onClick={()=>reset()}>Zurücksetzen</button></div><h3>Messwerte</h3><dl><dt>Zeit</dt><dd>{snapshot.time.toFixed(1)} s</dd><dt>Motoren links / rechts</dt><dd>{snapshot.left} / {snapshot.right} U/min</dd><dt>Encoder links / rechts</dt><dd>{snapshot.leftEncoder.toFixed(0)}° / {snapshot.rightEncoder.toFixed(0)}°</dd><dt>Ultraschall</dt><dd>{snapshot.distance.toFixed(1)} cm</dd><dt>Richtung</dt><dd>{(snapshot.heading*180/Math.PI).toFixed(0)}°</dd><dt>Bodensensoren links → rechts</dt><dd>{snapshot.sensors.map(s=>s.color).join(', ')}</dd><dt>Kollision</dt><dd>{snapshot.collision?'Ja':'Nein'}</dd><dt>Mission</dt><dd>{snapshot.mission}</dd></dl></div></div><p><strong>Arbeitsauftrag:</strong> Wähle das Hindernis und vergleiche die manuelle Fahrt mit dem Beispielprogramm. Wie verändert sich der Ultraschallwert?</p></div>;
+  const [scenario, setScenario] = useState(0);
+  const [controller, setController] = useState('manual');
+  const [running, setRunning] = useState(false);
+  const [left, setLeft] = useState(50);
+  const [right, setRight] = useState(50);
+  const [overlays, setOverlays] = useState({
+    grid: true, rays: false, trajectory: false, footprint: false, sensors: true,
+  });
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [runtime, setRuntime] = useState(() => new SimulationRuntime(new Simulation(environments[0])));
+  const [snapshot, setSnapshot] = useState(() => runtime.simulation.snapshot());
+  const command = useRef(controllers.demo);
+
+  useEffect(() => {
+    command.current = controller === 'manual' ? api => api.setMotorSpeeds(left, right) : controllers[controller];
+  }, [controller, left, right]);
+
+  function reset(index = scenario) {
+    const nextRuntime = new SimulationRuntime(new Simulation(environments[index]));
+    setRuntime(nextRuntime);
+    setRunning(false);
+    setSnapshot(nextRuntime.simulation.snapshot());
+  }
+
+  function resetView() {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  }
+
+  useEffect(() => {
+    if (!running) return;
+    let last = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const elapsed = (now - last) / 1000;
+      last = now;
+      if (!runtime.advance(elapsed, command.current)) {
+        window.clearInterval(timer);
+        setSnapshot(runtime.simulation.snapshot());
+        setRunning(false);
+      }
+    }, simulationStep * 1000);
+
+    let frame = 0;
+    function renderFrame() {
+      setSnapshot(runtime.simulation.snapshot());
+      frame = requestAnimationFrame(renderFrame);
+    }
+    frame = requestAnimationFrame(renderFrame);
+    return () => {
+      window.clearInterval(timer);
+      cancelAnimationFrame(frame);
+    };
+  }, [running, runtime]);
+
+  useEffect(() => {
+    function pauseWhenHidden() {
+      if (document.hidden) {
+        runtime.simulation.stop();
+        setRunning(false);
+        setSnapshot(runtime.simulation.snapshot());
+      }
+    }
+    document.addEventListener('visibilitychange', pauseWhenHidden);
+    return () => document.removeEventListener('visibilitychange', pauseWhenHidden);
+  }, [runtime]);
+
+  return <div className="mbot sim-content">
+    <p className="mbot-intro">Steuere den virtuellen mBot2 und beobachte Motoren und Sensoren. Die Werte sind idealisiert und noch nicht am echten Roboter überprüft.</p>
+    <div className="mbot-layout">
+      <div>
+        <div className="mbot-view">
+          <SimulationView environment={environments[scenario]} snapshot={snapshot}
+            path={runtime.trajectory} overlays={overlays}
+            zoom={zoom} onZoom={setZoom} pan={pan} onPan={setPan} />
+        </div>
+        <div className="mbot-options">
+          {overlayOptions.map(([key, label]) => <label key={key}>
+            <input type="checkbox" checked={overlays[key]}
+              onChange={event => setOverlays({ ...overlays, [key]: event.target.checked })} />
+            {label}
+          </label>)}
+          <label>Zoom <input type="range" min="1" max="4" step="0.1" value={zoom}
+            onChange={event => setZoom(Number(event.target.value))} /></label>
+          <button className="secondary-button" onClick={resetView}>Ansicht zurücksetzen</button>
+        </div>
+        <p>Ansicht mit Maus, Finger oder Pfeiltasten verschieben. Gelber Pfeil: Fahrtrichtung.</p>
+      </div>
+      <div className="mbot-controls">
+        <label>Szenario <select value={scenario} onChange={event => {
+          const index = Number(event.target.value);
+          setScenario(index);
+          reset(index);
+          resetView();
+        }}>
+          {environments.map((environment, index) => <option value={index} key={environment.id}>{environment.title}</option>)}
+        </select></label>
+        <label>Steuerung <select value={controller} onChange={event => {
+          setController(event.target.value);
+          reset();
+        }}>
+          <option value="manual">Manuell</option>
+          <option value="demo">Bewegung demonstrieren</option>
+          <option value="obstacle">Vor Hindernis anhalten</option>
+          <option value="line">Linie folgen</option>
+        </select></label>
+        {controller === 'manual' && <>
+          <label>Motor links: {left} U/min
+            <input type="range" min={-robotModel.maxRpm} max={robotModel.maxRpm}
+              value={left} onChange={event => setLeft(Number(event.target.value))} />
+          </label>
+          <label>Motor rechts: {right} U/min
+            <input type="range" min={-robotModel.maxRpm} max={robotModel.maxRpm}
+              value={right} onChange={event => setRight(Number(event.target.value))} />
+          </label>
+        </>}
+        <div className="mbot-buttons">
+          <button className="primary-button" onClick={() => setRunning(!running)}>{running ? 'Pause' : snapshot.time ? 'Fortsetzen' : 'Start'}</button>
+          <button className="secondary-button" onClick={() => {
+            setRunning(false);
+            runtime.simulation.stop();
+            setSnapshot(runtime.simulation.snapshot());
+          }}>Stopp</button>
+          <button className="secondary-button" onClick={() => reset()}>Zurücksetzen</button>
+        </div>
+        <h3>Messwerte</h3>
+        <dl>
+          <dt>Zeit</dt><dd>{snapshot.time.toFixed(1)} s</dd>
+          <dt>Motoren links / rechts</dt><dd>{snapshot.left.toFixed(0)} / {snapshot.right.toFixed(0)} U/min</dd>
+          <dt>Encoder links / rechts</dt><dd>{snapshot.leftEncoder.toFixed(0)}° / {snapshot.rightEncoder.toFixed(0)}°</dd>
+          <dt>Ultraschall</dt><dd>{snapshot.distance.toFixed(1)} cm</dd>
+          <dt>Richtung</dt><dd>{(snapshot.heading * 180 / Math.PI).toFixed(0)}°</dd>
+          <dt>Gyroskop</dt><dd>{snapshot.gyro.toFixed(0)}°</dd>
+          <dt>Kollision</dt><dd>{snapshot.collision ? 'Ja' : 'Nein'}</dd>
+          <dt>Mission</dt><dd>{snapshot.mission}</dd>
+        </dl>
+        <h3>Bodensensoren (links → rechts)</h3>
+        <ol className="mbot-sensors">
+          {snapshot.sensors.map((sensor, index) => <li key={index}>
+            <span className="mbot-swatch" style={{ backgroundColor: `rgb(${sensor.rgb.join(',')})` }} />
+            <span>{sensor.color} · RGB {sensor.rgb.join('/')} · Helligkeit {sensor.brightness}{sensor.line && ' · Linie'}</span>
+          </li>)}
+        </ol>
+      </div>
+    </div>
+    <p><strong>Arbeitsauftrag:</strong> Wähle das Hindernis und vergleiche die manuelle Fahrt mit dem Beispielprogramm. Wie verändert sich der Ultraschallwert?</p>
+  </div>;
 }

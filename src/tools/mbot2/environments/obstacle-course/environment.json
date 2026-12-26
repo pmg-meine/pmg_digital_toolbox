@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "id": "obstacle",
+  "title": "Hindernis",
+  "width": 200,
+  "height": 150,
+  "groundTexture": "ground.svg",
+  "spawn": {
+    "x": 30,
+    "y": 75,
+    "heading": 0
+  },
+  "obstacles": [
+    {
+      "x": 130,
+      "y": 45,
+      "width": 10,
+      "height": 60
+    }
+  ],
+  "zones": {
+    "target": {
+      "x": 100,
+      "y": 60,
+      "width": 20,
+      "height": 30
+    }
+  },
+  "goals": [
+    {
+      "type": "stop",
+      "zone": "target"
+    },
+    {
+      "type": "noCollision"
+    }
+  ]
+}

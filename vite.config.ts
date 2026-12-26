@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { mbot2Environments } from "./src/tools/mbot2/environmentPlugin";
 import { execFileSync } from "node:child_process";
 
 function getBuildHash(): string {
@@ -11,7 +12,7 @@ function getBuildHash(): string {
 }
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), mbot2Environments()],
   worker: { format: "es" },
   define: {
     "import.meta.env.VITE_BUILD_HASH": JSON.stringify(getBuildHash()),
