@@ -11,6 +11,7 @@ const overlayOptions = [
   ['trajectory', 'Fahrspur'],
   ['footprint', 'Umriss'],
   ['sensors', 'Bodensensoren'],
+  ['frameRate', 'Bildrate (FPS)'],
 ] as const;
 
 export default function Mbot2() {
@@ -20,8 +21,9 @@ export default function Mbot2() {
   const [left, setLeft] = useState(50);
   const [right, setRight] = useState(50);
   const [overlays, setOverlays] = useState({
-    grid: true, rays: false, trajectory: false, footprint: false, sensors: true,
+    grid: true, rays: false, trajectory: false, footprint: false, sensors: true, frameRate: false,
   });
+  const [frameRate, setFrameRate] = useState<number | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [runtime, setRuntime] = useState(() => new SimulationRuntime(new Simulation(environments[0])));
@@ -57,18 +59,35 @@ export default function Mbot2() {
         setRunning(false);
       }
     }, simulationStep * 1000);
+    return () => window.clearInterval(timer);
+  }, [running, runtime]);
 
-    let frame = 0;
-    function renderFrame() {
+  useEffect(() => {
+    setFrameRate(null);
+    if (!running) return;
+
+    let sampleStart: number | undefined;
+    let frameCount = 0;
+    function renderFrame(timestamp: number) {
       setSnapshot(runtime.simulation.snapshot());
+      if (overlays.frameRate) {
+        if (sampleStart === undefined) {
+          sampleStart = timestamp;
+        } else {
+          frameCount++;
+          const elapsed = timestamp - sampleStart;
+          if (elapsed >= 500) {
+            setFrameRate(Math.round(frameCount * 1000 / elapsed));
+            sampleStart = timestamp;
+            frameCount = 0;
+          }
+        }
+      }
       frame = requestAnimationFrame(renderFrame);
     }
-    frame = requestAnimationFrame(renderFrame);
-    return () => {
-      window.clearInterval(timer);
-      cancelAnimationFrame(frame);
-    };
-  }, [running, runtime]);
+    let frame = requestAnimationFrame(renderFrame);
+    return () => cancelAnimationFrame(frame);
+  }, [running, runtime, overlays.frameRate]);
 
   useEffect(() => {
     function pauseWhenHidden() {
@@ -90,6 +109,9 @@ export default function Mbot2() {
           <SimulationView environment={environments[scenario]} snapshot={snapshot}
             path={runtime.trajectory} overlays={overlays}
             zoom={zoom} onZoom={setZoom} pan={pan} onPan={setPan} />
+          {overlays.frameRate && <span className="mbot-frame-rate" title="Bildrate der laufenden Simulation">
+            {running ? frameRate ?? '–' : '–'} FPS
+          </span>}
         </div>
         <div className="mbot-options">
           {overlayOptions.map(([key, label]) => <label key={key}>
