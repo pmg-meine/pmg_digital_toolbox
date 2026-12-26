@@ -2,7 +2,7 @@
 
 The model adapts the differential-drive conventions, provisional dimensions and four probe geometry from [mbot2-sim](https://github.com/pedro-bonifacio/mbot2-sim), commit b26aa4aa05466c040d567ccc2131d43522009f26, by Pedro Bonifácio (MIT; see UPSTREAM-LICENSE). The original application's UI, Blockly integration and assets are not included. The declarative environments are independent of serialization and inspired by its level format.
 
-Coordinates are centimetres, +x right, +y down, heading clockwise from +x; speeds are forward-positive RPM on both wheels, angles are degrees at the API boundary. Physical parameters, ideal sensors and motors are provisional and have not been verified on hardware. Mirrored motor orientation requires a future hardware adapter. No user data is stored or transmitted.
+Coordinates are centimetres, +x right, +y down, heading clockwise from +x; speeds are forward-positive RPM on both wheels, angles are degrees at the API boundary. Physical parameters, ideal sensors and motors are provisional and have not been verified on hardware. Mirrored motor orientation requires a future hardware adapter. Simulation state is transient; optional Blockly program storage is described below.
 
 
 ## Creating an environment with Inkscape
@@ -76,7 +76,7 @@ For each sensor, its physical position is transformed by the robot heading. Pixe
 - If a drawn wall is not solid, add its physical rectangle to the metadata.
 - If an environment is absent, check the directory structure, unique id, valid JSON and the dev-server error output.
 
-The examples remain idealized. Rasterization uses `@resvg/resvg-js` (MPL-2.0) and `@xmldom/xmldom` (MIT) at build time; `fast-png` (MIT) decodes the derived PNG locally. The bundled decoder and its MIT dependencies are credited in `public/mbot2-third-party-licenses.txt`. No runtime fonts or external resources are fetched, and no user content or simulation data is stored or transmitted.
+The examples remain idealized. Rasterization uses `@resvg/resvg-js` (MPL-2.0) and `@xmldom/xmldom` (MIT) at build time; `fast-png` (MIT) decodes the derived PNG locally. The bundled decoder and its MIT dependencies are credited in `public/mbot2-third-party-licenses.txt`. No runtime fonts or external resources are fetched, and simulation data remains in memory.
 
 ## Optional 3D visualization
 
@@ -99,3 +99,59 @@ and sensor offsets. Visual dimensions such as the 2 cm chassis height,
 Wheel rotation comes from the encoders. Overlays use snapshot rays and
 ground sensor positions. Mission zone outlines can be toggled in either view. The 3D renderer limits device pixel ratio to 2,
 uses local assets, and releases its scene resources on unmount.
+
+## Blockly programming
+
+Choose **Blockly** as the control mode. The mandatory start block defines the
+executed sequence; disconnected blocks are ignored. The editor and interpreter
+are lazy-loaded. The workspace survives changes of scenario and visualization.
+Changing control mode or resetting the environment cancels execution.
+The editor is locked while running or paused.
+
+The integration follows the upstream [execution architecture](https://github.com/pedro-bonifacio/mbot2-sim/blob/main/docs/ARCHITECTURE.md):
+separate block definitions, ES5 generation, interpreter steps and an explicit
+robot API bridge. PMG uses its existing fixed simulation timestep to schedule
+interpreter instructions. The implementation is original and shares the same
+engine with the manual and built-in controllers.
+
+- `blockly/blocks.ts` registers German block definitions, categories and
+  standard Blockly blocks. Motor speeds are forward-positive RPM; distance
+  is cm; encoder and gyro angles are degrees; time is seconds.
+  L2, L1, R1, R2 denote the four physical probes from leftmost to rightmost.
+  These labels are simulator conventions pending hardware verification.
+- `blockly/generator.ts` maps block semantics to ES5 calls. Instrumentation
+  reports safely quoted block IDs before statements, including loop iterations.
+- `blockly/program.ts` creates a fresh JS-Interpreter and exposes explicitly
+  named operations using primitive arguments and the common RobotAPI only.
+  The mappings and argument checks live in `blockly/robotAdapter.ts`.
+  An individual motor command retains the other commanded speed. The numeric
+  input checks reject invalid arguments. At most 500 interpreter instructions
+  run per 1/60 s simulation tick, even during polling loops. Waiting records a
+  simulated-time deadline; interpreter steps resume when that deadline is
+  reached. Pause suspends both clocks; stop, reset, collision and completion
+  discard pending operations and stop motors. Errors stop motors and are
+  shown in the program console. Rendering has its own schedule.
+- `blockly/serialization.ts` uses Blockly JSON serialization inside a version 1
+  wrapper. Imports are bounded to 500 KB and 1,000 supported blocks, validated
+  in a temporary workspace and never run automatically. The editor initially
+  keeps programs in memory. Selecting automatic local saving explicitly reads
+  and restores the previous workspace, if present, then saves changes under
+  `pmg-mbot2-blockly-program-v1`. Unchecking or deleting the local copy removes
+  that key alone. Export and import use device files. There are no program
+  uploads, external services or accounts.
+- `blockly/examples.ts` provides straight travel with waiting, a timed square,
+  ultrasonic stopping and a four-probe line follower. The last two use only
+  simulated sensor readings and public motor operations.
+
+To add a robot block, define its typed inputs and output in `blocks.ts`, add
+it to the toolbox and supported types, register its JavaScript generator, then
+expose the corresponding validated primitive operation in the interpreter.
+Add headless tests for the generated code and API effects. A future native
+Python generator can reuse the block definitions and physical units.
+The motor orientation and sensor labels, timed turning and ideal sensor values
+must be calibrated before transferring programs to physical robots.
+
+Blockly 12.5.1 and JS-Interpreter 6.0.2 (Apache-2.0) run locally; only the
+Blockly media needed by the editor is served from the same origin under the
+Vite base path. The media directory contains the license and attribution.
+Audio feedback is disabled. See `public/mbot2-third-party-licenses.txt` for notices.

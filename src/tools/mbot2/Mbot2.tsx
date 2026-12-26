@@ -1,10 +1,13 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useCallback, lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { controllers, robotModel, Simulation } from './simulation';
 import { environments } from './environments';
 import { SimulationView } from './SimulationView';
 import { SimulationRuntime, simulationStep } from './runtime';
+import type { ProgrammingHandle } from './blockly/BlocklyWorkspace';
+import type { ProgramFeedback } from './blockly/program';
 import './mbot2.css';
 
+const BlocklyWorkspace = lazy(() => import('./blockly/BlocklyWorkspace'));
 const ThreeSimulationView = lazy(() => import('./three/ThreeSimulationView'));
 
 const overlayOptions = [
@@ -22,6 +25,19 @@ export default function Mbot2() {
   const [scenario, setScenario] = useState(0);
   const [controller, setController] = useState('manual');
   const [running, setRunning] = useState(false);
+  const [programWidth, setProgramWidth] = useState(50);
+  const [blocklyLoaded, setBlocklyLoaded] = useState(false);
+  const [blocklyReady, setBlocklyReady] = useState(false);
+  const programming = useRef<ProgrammingHandle>(null);
+  const [feedback, setFeedback] = useState<ProgramFeedback>({ status: 'idle', message: '', block: null });
+  const feedbackRef = useRef(feedback);
+  const onFeedback = useCallback((next: ProgramFeedback) => {
+    const previous = feedbackRef.current;
+    feedbackRef.current = next;
+    if (previous.status !== next.status || previous.message !== next.message || previous.block !== next.block) setFeedback(next);
+  }, []);
+  const isBlockly = controller === 'blockly';
+  const programLocked = feedback.status === 'running' || feedback.status === 'paused';
   const [left, setLeft] = useState(50);
   const [right, setRight] = useState(50);
   const [overlays, setOverlays] = useState({
@@ -35,10 +51,13 @@ export default function Mbot2() {
   const command = useRef(controllers.demo);
 
   useEffect(() => {
-    command.current = controller === 'manual' ? api => api.setMotorSpeeds(left, right) : controllers[controller];
+    command.current = controller === 'blockly' ? api => programming.current?.tick(api)
+      : controller === 'manual' ? api => api.setMotorSpeeds(left, right) : controllers[controller];
   }, [controller, left, right]);
 
   function reset(index = scenario) {
+    programming.current?.stop(runtime.simulation);
+    onFeedback({ status: 'idle', message: '', block: null });
     const nextRuntime = new SimulationRuntime(new Simulation(environments[index]));
     setRuntime(nextRuntime);
     setRunning(false);
@@ -57,14 +76,19 @@ export default function Mbot2() {
       const now = performance.now();
       const elapsed = (now - last) / 1000;
       last = now;
-      if (!runtime.advance(elapsed, command.current)) {
+      if (!runtime.advance(elapsed, command.current, () =>
+        !isBlockly || feedbackRef.current.status === 'running')) {
+        if (isBlockly && feedbackRef.current.status === 'running') {
+          programming.current?.stop(runtime.simulation);
+          onFeedback({ status: 'stopped', message: 'Programm wegen Kollision gestoppt.', block: null });
+        }
         window.clearInterval(timer);
         setSnapshot(runtime.simulation.snapshot());
         setRunning(false);
       }
     }, simulationStep * 1000);
     return () => window.clearInterval(timer);
-  }, [running, runtime]);
+  }, [running, runtime, isBlockly]);
 
   useEffect(() => {
     setFrameRate(null);
@@ -96,18 +120,82 @@ export default function Mbot2() {
   useEffect(() => {
     function pauseWhenHidden() {
       if (document.hidden) {
-        runtime.simulation.stop();
+        if (isBlockly) programming.current?.pause();
+        else runtime.simulation.stop();
         setRunning(false);
         setSnapshot(runtime.simulation.snapshot());
       }
     }
     document.addEventListener('visibilitychange', pauseWhenHidden);
     return () => document.removeEventListener('visibilitychange', pauseWhenHidden);
-  }, [runtime]);
+  }, [runtime, isBlockly]);
+
+  function toggleRunning() {
+    if (running) {
+      if (isBlockly) programming.current?.pause();
+      setRunning(false);
+      setSnapshot(runtime.simulation.snapshot());
+    } else if (isBlockly) {
+      if (feedbackRef.current.status === 'paused') {
+        programming.current?.resume();
+        setRunning(true);
+      } else {
+        setRunning(programming.current?.start() ?? false);
+      }
+    } else {
+      setRunning(true);
+    }
+  }
+
+  const selectors = <>
+    <label>Szenario <select value={scenario} onChange={event => {
+      const index = Number(event.target.value);
+      setScenario(index);
+      reset(index);
+      resetView();
+    }}>
+      {environments.map((environment, index) => <option value={index} key={environment.id}>{environment.title}</option>)}
+    </select></label>
+    <label>Steuerung <select value={controller} onChange={event => {
+      setController(event.target.value);
+      if (event.target.value === 'blockly') setBlocklyLoaded(true);
+      reset();
+    }}>
+      <option value="manual">Manuell</option>
+      <option value="blockly">Blockly</option>
+      <option value="demo">Bewegung demonstrieren</option>
+      <option value="obstacle">Vor Hindernis anhalten</option>
+      <option value="line">Linie folgen</option>
+    </select></label>
+  </>;
+  const buttons = (
+    <div className="mbot-buttons">
+      <button className="primary-button" disabled={isBlockly && !blocklyReady} onClick={toggleRunning}>{running ? 'Pause' : (isBlockly ? feedback.status === 'paused' : snapshot.time > 0) ? 'Fortsetzen' : 'Start'}</button>
+      <button className="secondary-button" onClick={() => {
+        setRunning(false);
+        programming.current?.stop(runtime.simulation);
+        runtime.simulation.stop();
+        setSnapshot(runtime.simulation.snapshot());
+      }}>Stopp</button>
+      <button className="secondary-button" onClick={() => reset()}>Zurücksetzen</button>
+    </div>
+  );
 
   return <div className="mbot sim-content">
     <p className="mbot-intro">Steuere den virtuellen mBot2 und beobachte Motoren und Sensoren. Die Werte sind idealisiert und noch nicht am echten Roboter überprüft.</p>
-    <div className="mbot-layout">
+    {isBlockly && <div className="mbot-program-runbar">{selectors}{buttons}
+      <label className="mbot-program-width">Programmierfläche
+        <input aria-label="Breite der Programmierfläche" type="range" min="40" max="65" value={programWidth}
+          onChange={event => setProgramWidth(Number(event.target.value))} />
+      </label>
+    </div>}
+    <div className={isBlockly ? 'mbot-layout mbot-blockly-layout' : 'mbot-layout'}
+      style={isBlockly ? { '--program-width': programWidth + 'fr', '--view-width': (100 - programWidth) + 'fr' } as CSSProperties : undefined}>
+      {blocklyLoaded && <div className="mbot-program-column" hidden={!isBlockly}>
+        <Suspense fallback={<p>Blockly wird geladen …</p>}>
+          <BlocklyWorkspace ref={programming} onReady={setBlocklyReady} onFeedback={onFeedback} activeBlock={feedback.block} locked={programLocked} />
+        </Suspense>
+      </div>}
       <div>
         <div className="mbot-mode">
           <label>Ansicht <select value={viewMode} onChange={event => setViewMode(event.target.value as '2d' | '3d')}>
@@ -142,23 +230,7 @@ export default function Mbot2() {
           : 'Ziehen zum Drehen, Mausrad oder zwei Finger zum Zoomen. Rechts ziehen oder mit zwei Fingern verschieben.'}</p>
       </div>
       <div className="mbot-controls">
-        <label>Szenario <select value={scenario} onChange={event => {
-          const index = Number(event.target.value);
-          setScenario(index);
-          reset(index);
-          resetView();
-        }}>
-          {environments.map((environment, index) => <option value={index} key={environment.id}>{environment.title}</option>)}
-        </select></label>
-        <label>Steuerung <select value={controller} onChange={event => {
-          setController(event.target.value);
-          reset();
-        }}>
-          <option value="manual">Manuell</option>
-          <option value="demo">Bewegung demonstrieren</option>
-          <option value="obstacle">Vor Hindernis anhalten</option>
-          <option value="line">Linie folgen</option>
-        </select></label>
+        {!isBlockly && selectors}
         {controller === 'manual' && <>
           <label>Motor links: {left} U/min
             <input type="range" min={-robotModel.maxRpm} max={robotModel.maxRpm}
@@ -169,15 +241,11 @@ export default function Mbot2() {
               value={right} onChange={event => setRight(Number(event.target.value))} />
           </label>
         </>}
-        <div className="mbot-buttons">
-          <button className="primary-button" onClick={() => setRunning(!running)}>{running ? 'Pause' : snapshot.time ? 'Fortsetzen' : 'Start'}</button>
-          <button className="secondary-button" onClick={() => {
-            setRunning(false);
-            runtime.simulation.stop();
-            setSnapshot(runtime.simulation.snapshot());
-          }}>Stopp</button>
-          <button className="secondary-button" onClick={() => reset()}>Zurücksetzen</button>
-        </div>
+        {!isBlockly && buttons}
+        {isBlockly && <div className="mbot-program-console" role="status">
+          <h3>Programmausgabe</h3>
+          <p>{feedback.message || 'Bereit'}</p>
+        </div>}
         <h3>Messwerte</h3>
         <dl>
           <dt>Zeit</dt><dd>{snapshot.time.toFixed(1)} s</dd>
@@ -193,7 +261,7 @@ export default function Mbot2() {
         <ol className="mbot-sensors">
           {snapshot.sensors.map((sensor, index) => <li key={index}>
             <span className="mbot-swatch" style={{ backgroundColor: `rgb(${sensor.rgb.join(',')})` }} />
-            <span>{sensor.color} · RGB {sensor.rgb.join('/')} · Helligkeit {sensor.brightness}{sensor.line && ' · Linie'}</span>
+            <span>{['L2', 'L1', 'R1', 'R2'][index]} · {sensor.color} · RGB {sensor.rgb.join('/')} · Helligkeit {sensor.brightness}{sensor.line && ' · Linie'}</span>
           </li>)}
         </ol>
       </div>

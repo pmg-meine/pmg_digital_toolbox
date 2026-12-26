@@ -11,10 +11,14 @@ export class SimulationRuntime {
 
   constructor(readonly simulation: Simulation) {}
 
-  advance(elapsedSeconds: number, controller: Controller): boolean {
+  advance(elapsedSeconds: number, controller: Controller, shouldContinue = () => true): boolean {
     this.accumulator += Math.min(Math.max(0, elapsedSeconds), maxCatchUpSteps * simulationStep);
     while (this.accumulator + 1e-10 >= simulationStep) {
       controller(this.simulation);
+      if (!shouldContinue()) {
+        this.accumulator = 0;
+        return false;
+      }
       this.simulation.step(simulationStep);
       this.accumulator -= simulationStep;
       const snapshot = this.simulation.snapshot();

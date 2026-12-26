@@ -1,0 +1,44 @@
+import type { serialization } from 'blockly/core';
+
+type Block = serialization.blocks.State;
+const block = (type: string, inputs: Record<string, Block> = {}, fields: Record<string, string | number> = {}): Block =>
+  ({ type, fields, inputs: Object.fromEntries(Object.entries(inputs).map(([name, value]) => [name, { block: value }])) });
+const num = (value: number) => block('math_number', {}, { NUM: value });
+const chain = (...items: Block[]): Block => items.reduceRight((next, current) => ({ ...current, next: { block: next } }));
+const motors = (left: number, right: number) => block('robot_motors', { LEFT: num(left), RIGHT: num(right) });
+const wait = (seconds: number) => block('robot_wait', { SECONDS: num(seconds) });
+const line = (index: number) => block('robot_line', {}, { SENSOR: String(index) });
+const forever = (body: Block) => block('robot_forever', { DO: body });
+const program = (body?: Block) => ({
+  blocks: { languageVersion: 0, blocks: [{ type: 'robot_start', x: 25, y: 25, ...(body ? { next: { block: body } } : {}) }] },
+});
+
+const lineBranches: Block = {
+  ...block('controls_if', {
+    IF0: line(0), DO0: motors(5, 65),
+    IF1: line(3), DO1: motors(65, 5),
+    IF2: block('logic_operation', { A: line(1), B: block('logic_negate', { BOOL: line(2) }) }, { OP: 'AND' }),
+    DO2: motors(25, 45),
+    IF3: block('logic_operation', { A: line(2), B: block('logic_negate', { BOOL: line(1) }) }, { OP: 'AND' }),
+    DO3: motors(45, 25),
+    ELSE: motors(35, 35),
+  }),
+  extraState: { elseIfCount: 3, hasElse: true },
+};
+
+export const examples = {
+  empty: { title: 'Leeres Programm', state: program() },
+  movement: { title: 'Geradeaus fahren', state: program(chain(motors(50, 50), wait(2), block('robot_stop'))) },
+  square: { title: 'Quadrat fahren', state: program(block('controls_repeat_ext', {
+    TIMES: num(4), DO: chain(motors(50, 50), wait(2), motors(50, -50), wait(0.53)),
+  })) },
+  obstacle: { title: 'Hindernis erkennen', state: program(chain(
+    motors(50, 50),
+    block('controls_whileUntil', {
+      BOOL: block('logic_compare', { A: block('robot_distance'), B: num(15) }, { OP: 'LT' }),
+      DO: wait(0.02),
+    }, { MODE: 'UNTIL' }),
+    block('robot_stop'),
+  )) },
+  line: { title: 'Linie folgen', state: program(forever(chain(lineBranches, wait(0.016)))) },
+};

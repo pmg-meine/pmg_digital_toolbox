@@ -49,3 +49,26 @@
 .mbot-three-map canvas:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .mbot-camera-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem; }
 .mbot-3d-error { padding: 1rem; }
+.mbot-blockly-layout { grid-template-columns: minmax(0, var(--program-width)) minmax(0, var(--view-width)); gap: 1rem; }
+.mbot-program-column { grid-row: span 2; min-width: 0; }
+.mbot-programming { min-width: 0; }
+.mbot-program-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .5rem 0; }
+.mbot-program-toolbar label { display: inline-flex; gap: .5rem; align-items: center; font-size: .85rem; }
+.mbot-program-toolbar select { min-height: 44px; max-width: 100%; font: inherit; color: inherit; background: Canvas; border: 1px solid var(--border); border-radius: 6px; }
+.mbot-blockly-host { height: 560px; min-height: 300px; resize: vertical; overflow: hidden; border: 1px solid var(--border); border-radius: 6px; }
+.mbot-program-console { border-top: 1px solid var(--border); }
+.mbot-program-console p, .mbot-programming > p { font-size: .85rem; margin: .35rem 0; }
+@media (max-width: 860px) {
+  .mbot-blockly-layout { grid-template-columns: minmax(0, 1fr); }
+  .mbot-program-column { grid-row: auto; }
+  .mbot-program-runbar .mbot-program-width { display: none; }
+}
+.mbot-program-runbar { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+.mbot-program-runbar label { display: grid; gap: .3rem; font-size: .85rem; font-weight: 600; }
+.mbot-program-runbar select { min-height: 44px; padding: .5rem; border: 1px solid var(--border); border-radius: 6px; background: Canvas; color: inherit; font: inherit; }
+
+.mbot-program-width input { min-height: 44px; margin: 0; width: 110px; }
+.mbot-programming .blocklyToolboxCategory { min-height: 44px; line-height: 44px; }
+[data-theme="dark"] .mbot-programming .blocklyZoom image,
+[data-theme="dark"] .mbot-programming .blocklyTrash image { filter: brightness(2.8); opacity: .8; }
+.mbot-blockly-layout + p { margin-top: 1.25rem; }
