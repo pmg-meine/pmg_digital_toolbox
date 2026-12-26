@@ -1,15 +1,7 @@
 import { useId, useRef, useState, type PointerEvent, type Dispatch, type SetStateAction } from 'react';
-import { robotModel, transform, type Snapshot } from './simulation';
+import { robotModel, transform } from './simulation';
 import type { Point } from './environment';
-import type { RenderableEnvironment } from './environments';
-
-interface Overlays {
-  grid: boolean;
-  trajectory: boolean;
-  footprint: boolean;
-  rays: boolean;
-  sensors: boolean;
-}
+import type { VisualizationProps } from './viewTypes';
 
 export function RobotGraphic() {
   const { length, width, wheelDiameter, trackWidth } = robotModel;
@@ -33,11 +25,7 @@ export function RobotGraphic() {
   </g>;
 }
 
-interface Props {
-  environment: RenderableEnvironment;
-  snapshot: Snapshot;
-  path: readonly Point[];
-  overlays: Overlays;
+interface Props extends VisualizationProps {
   zoom: number;
   onZoom: Dispatch<SetStateAction<number>>;
   pan: Point;
@@ -114,14 +102,14 @@ export function SimulationView({ environment, snapshot, path, overlays, zoom, on
     </g>
     {overlays.grid && <rect width={width} height={height} fill={`url(#${gridId})`} />}
     <g fill="#555" stroke="#484848" strokeWidth=".4">
-      {environment.obstacles.map((obstacle, index) => <rect key={index} {...obstacle} />)}
+      {environment.obstacles.map((obstacle, index) => <rect key={index} x={obstacle.x} y={obstacle.y} width={obstacle.width} height={obstacle.height} />)}
       <rect width={width} height={height} fill="none" />
     </g>
-    <g fill="none" stroke="#176b38" strokeWidth=".5" strokeDasharray="1.5 1">
+    {overlays.zones && <g fill="none" stroke="#176b38" strokeWidth=".5" strokeDasharray="1.5 1">
       {Object.entries(environment.zones ?? {}).map(([id, zone]) => <rect key={id} {...zone}>
         <title>{id}</title>
       </rect>)}
-    </g>
+    </g>}
     {overlays.trajectory && <polyline points={path.map(point => `${point.x},${point.y}`).join(' ')}
       fill="none" stroke="#3578bb" strokeWidth=".4" />}
     <g transform={`translate(${snapshot.x} ${snapshot.y}) rotate(${headingDeg})`}>

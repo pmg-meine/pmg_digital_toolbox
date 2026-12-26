@@ -38,3 +38,14 @@
   .mbot-layout { grid-template-columns: 1fr; }
   .mbot { padding: 20px; }
 }
+.mbot-mode { display: flex; justify-content: flex-end; margin-bottom: .5rem; }
+.mbot-mode label, .mbot-camera-controls label { display: flex; align-items: center; gap: .5rem; font-size: .85rem; }
+.mbot-mode select, .mbot-camera-controls select {
+  min-height: 44px; padding: .4rem .65rem; border: 1px solid var(--border);
+  border-radius: 6px; background: Canvas; color: inherit; font: inherit;
+}
+.mbot-three-map { width: 100%; touch-action: none; overflow: hidden; }
+.mbot-three-map canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.mbot-three-map canvas:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.mbot-camera-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem; }
+.mbot-3d-error { padding: 1rem; }

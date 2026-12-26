@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { controllers, robotModel, Simulation } from './simulation';
 import { environments } from './environments';
 import { SimulationView } from './SimulationView';
 import { SimulationRuntime, simulationStep } from './runtime';
 import './mbot2.css';
 
+const ThreeSimulationView = lazy(() => import('./three/ThreeSimulationView'));
+
 const overlayOptions = [
   ['grid', 'Raster'],
+  ['zones', 'Missionszonen'],
   ['rays', 'Ultraschallstrahlen'],
   ['trajectory', 'Fahrspur'],
   ['footprint', 'Umriss'],
@@ -15,13 +18,14 @@ const overlayOptions = [
 ] as const;
 
 export default function Mbot2() {
+  const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d');
   const [scenario, setScenario] = useState(0);
   const [controller, setController] = useState('manual');
   const [running, setRunning] = useState(false);
   const [left, setLeft] = useState(50);
   const [right, setRight] = useState(50);
   const [overlays, setOverlays] = useState({
-    grid: true, rays: false, trajectory: false, footprint: false, sensors: true, frameRate: false,
+    grid: true, zones: true, rays: false, trajectory: false, footprint: false, sensors: true, frameRate: false,
   });
   const [frameRate, setFrameRate] = useState<number | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -105,10 +109,20 @@ export default function Mbot2() {
     <p className="mbot-intro">Steuere den virtuellen mBot2 und beobachte Motoren und Sensoren. Die Werte sind idealisiert und noch nicht am echten Roboter überprüft.</p>
     <div className="mbot-layout">
       <div>
+        <div className="mbot-mode">
+          <label>Ansicht <select value={viewMode} onChange={event => setViewMode(event.target.value as '2d' | '3d')}>
+            <option value="2d">2D</option>
+            <option value="3d">3D</option>
+          </select></label>
+        </div>
         <div className="mbot-view">
-          <SimulationView environment={environments[scenario]} snapshot={snapshot}
+          {viewMode === '2d' ? <SimulationView environment={environments[scenario]} snapshot={snapshot}
             path={runtime.trajectory} overlays={overlays}
-            zoom={zoom} onZoom={setZoom} pan={pan} onPan={setPan} />
+            zoom={zoom} onZoom={setZoom} pan={pan} onPan={setPan} /> :
+            <Suspense fallback={<p className="mbot-3d-error">3D-Ansicht wird geladen …</p>}>
+              <ThreeSimulationView environment={environments[scenario]} snapshot={snapshot}
+                path={runtime.trajectory} overlays={overlays} onFallback={() => setViewMode('2d')} />
+            </Suspense>}
           {overlays.frameRate && <span className="mbot-frame-rate" title="Bildrate der laufenden Simulation">
             {running ? frameRate ?? '–' : '–'} FPS
           </span>}
@@ -119,11 +133,13 @@ export default function Mbot2() {
               onChange={event => setOverlays({ ...overlays, [key]: event.target.checked })} />
             {label}
           </label>)}
-          <label>Zoom <input type="range" min="1" max="4" step="0.1" value={zoom}
+          {viewMode === '2d' && <><label>Zoom <input type="range" min="1" max="4" step="0.1" value={zoom}
             onChange={event => setZoom(Number(event.target.value))} /></label>
-          <button className="secondary-button" onClick={resetView}>Ansicht zurücksetzen</button>
+          <button className="secondary-button" onClick={resetView}>Ansicht zurücksetzen</button></>}
         </div>
-        <p>Ansicht mit Maus, Finger oder Pfeiltasten verschieben. Gelber Pfeil: Fahrtrichtung.</p>
+        <p>{viewMode === '2d'
+          ? 'Ansicht mit Maus, Finger oder Pfeiltasten verschieben. Gelber Pfeil: Fahrtrichtung.'
+          : 'Ziehen zum Drehen, Mausrad oder zwei Finger zum Zoomen. Rechts ziehen oder mit zwei Fingern verschieben.'}</p>
       </div>
       <div className="mbot-controls">
         <label>Szenario <select value={scenario} onChange={event => {

@@ -62,7 +62,7 @@ A matching ground file could be:
 
 ### Asset pipeline and sensor sampling
 
-The Vite plugin discovers all environment directories, validates metadata and SVG alignment, and rasterizes the ground with resvg at build time (or on dev-server module load). The original SVG is delivered as a same-origin Vite asset using the deployment base path. The generated PNG is embedded as compact base64 in the lazy simulator module and decoded with fast-png into RGBA pixels once at module load. It is also available as a PNG data URL for future 3D rendering. The development server watches the source files and regenerates assets on edits. No generated files need to be committed.
+The Vite plugin discovers all environment directories, validates metadata and SVG alignment, and rasterizes the ground with resvg at build time (or on dev-server module load). The original SVG is delivered as a same-origin Vite asset using the deployment base path. The generated PNG is embedded as compact base64 in the lazy simulator module and decoded with fast-png into RGBA pixels once at module load. It is also available as a PNG data URL for 3D rendering. The development server watches the source files and regenerates assets on edits. No generated files need to be committed.
 
 The engine receives a `GroundTexture` with a world-coordinate sampling method. Node callers can use `loadEnvironmentAssets` and `decodeGroundTexture` directly or import the Vite environment module in Vitest. No browser APIs are needed for simulation or PNG decoding.
 
@@ -77,3 +77,25 @@ For each sensor, its physical position is transformed by the robot heading. Pixe
 - If an environment is absent, check the directory structure, unique id, valid JSON and the dev-server error output.
 
 The examples remain idealized. Rasterization uses `@resvg/resvg-js` (MPL-2.0) and `@xmldom/xmldom` (MIT) at build time; `fast-png` (MIT) decodes the derived PNG locally. The bundled decoder and its MIT dependencies are credited in `public/mbot2-third-party-licenses.txt`. No runtime fonts or external resources are fetched, and no user content or simulation data is stored or transmitted.
+
+## Optional 3D visualization
+
+The 2D SVG view is the default. The 3D view is loaded on demand and consumes the
+same environment, trajectory and snapshots. Changing views does not alter the
+simulation runtime or controller. The camera can orbit, pan and zoom using
+mouse or touch; overview, overhead and robot-following presets are available.
+WebGL initialization failure offers a return to the SVG view.
+
+Three.js uses centimetres: simulation (x, y) maps to (x, elevation, y), and
+clockwise simulation headings map to negative Y-axis rotations. The ground
+plane uses the generated PNG, with its top row mapped to world y=0 and alpha
+composited onto white as in sensor sampling. Optional obstacle `heightCm`
+must be positive and defaults to 15 cm. It affects visualization only.
+The perimeter outline represents the physical arena boundary.
+
+The procedural robot uses model length, width, wheel diameter, track width
+and sensor offsets. Visual dimensions such as the 2 cm chassis height,
+1.6 cm clearance, 2 cm CyberPi height and motor housings are provisional.
+Wheel rotation comes from the encoders. Overlays use snapshot rays and
+ground sensor positions. Mission zone outlines can be toggled in either view. The 3D renderer limits device pixel ratio to 2,
+uses local assets, and releases its scene resources on unmount.

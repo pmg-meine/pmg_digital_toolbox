@@ -1,5 +1,6 @@
 export type Point = { x: number; y: number };
 export type Rect = Point & { width: number; height: number };
+export type Obstacle = Rect & { heightCm?: number };
 export type RGB = readonly [number, number, number];
 export type MissionGoal = { type: 'reach' | 'stop'; zone: string } | { type: 'noCollision' };
 
@@ -11,7 +12,7 @@ export interface EnvironmentMetadata {
   height: number;
   groundTexture: 'ground.svg';
   spawn: Point & { heading: number };
-  obstacles: Rect[];
+  obstacles: Obstacle[];
   zones?: Record<string, Rect>;
   goals?: MissionGoal[];
   timeLimit?: number;
@@ -57,6 +58,8 @@ export function validateEnvironment(value: unknown): EnvironmentMetadata {
   }
   requireCondition(isObject(value.spawn) && inside(value.spawn) && finite(value.spawn.heading), 'Invalid spawn pose');
   requireCondition(Array.isArray(value.obstacles) && value.obstacles.every(validRect), 'Invalid obstacle rectangle');
+  requireCondition(value.obstacles.every(obstacle => isObject(obstacle) &&
+    (obstacle.heightCm === undefined || positive(obstacle.heightCm))), 'Invalid obstacle heightCm');
   requireCondition(value.zones === undefined || (isObject(value.zones) && Object.values(value.zones).every(validRect)), 'Invalid mission zone');
   const zones = value.zones ?? {};
   requireCondition(value.goals === undefined || (Array.isArray(value.goals) && value.goals.every(goal =>
