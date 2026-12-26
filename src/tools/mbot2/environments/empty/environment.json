@@ -1,0 +1,31 @@
+{
+  "version": 2,
+  "id": "empty",
+  "title": "Freie Fahrt",
+  "width": 200,
+  "height": 150,
+  "groundTexture": "ground.svg",
+  "spawn": {
+    "x": 30,
+    "y": 75,
+    "heading": 0
+  },
+  "obstacles": [],
+  "zones": {
+    "target": {
+      "x": 150,
+      "y": 60,
+      "width": 25,
+      "height": 30
+    }
+  },
+  "goals": [
+    {
+      "type": "stop",
+      "zone": "target"
+    },
+    {
+      "type": "noCollision"
+    }
+  ]
+}

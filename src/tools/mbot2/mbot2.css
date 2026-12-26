@@ -1,0 +1,74 @@
+.mbot-intro { margin: 0 56px 1.25rem 0; color: var(--muted); line-height: 1.5; min-height: 44px; }
+.mbot-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 1.5rem; align-items: start; }
+.mbot-view { position: relative; background: var(--border); overflow: hidden; border-radius: 6px; }
+.mbot-frame-rate {
+  position: absolute;
+  top: .5rem;
+  left: .5rem;
+  padding: .25rem .5rem;
+  border-radius: 4px;
+  background: #251d30;
+  color: #fff;
+  font-size: .85rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.mbot-map { display: block; width: 100%; height: auto; touch-action: none; cursor: grab; }
+.mbot-map.dragging { cursor: grabbing; }
+.mbot-map:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.mbot-controls, .mbot-controls label { display: grid; gap: .5rem; }
+.mbot-controls label { font-size: .9rem; font-weight: 600; }
+.mbot-controls select, .mbot-controls input { width: 100%; min-width: 0; min-height: 44px; }
+.mbot-controls select { font: inherit; color: inherit; border: 1px solid var(--border); border-radius: 6px; padding: 8px; background: transparent; }
+.mbot input { accent-color: var(--purple); }
+.mbot button { min-height: 44px; padding: .5rem .8rem; }
+.mbot-buttons, .mbot-options { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.mbot-options { margin-top: .5rem; font-size: .85rem; }
+.mbot-options label { display: inline-flex; gap: .4rem; align-items: center; min-height: 44px; cursor: pointer; }
+.mbot-options input[type="checkbox"] { width: 18px; height: 18px; }
+.mbot-options input[type="range"] { min-height: 44px; width: 105px; }
+.mbot-view + .mbot-options + p { font-size: .85rem; color: var(--muted); line-height: 1.5; }
+.mbot dl { display: grid; grid-template-columns: 1fr auto; gap: .5rem 1rem; margin: 0; font-size: .85rem; }
+.mbot dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.mbot-controls h3 { margin: .5rem 0 0; font-size: 1rem; }
+.mbot-sensors { list-style: none; padding: 0; margin: 0; display: grid; gap: .3rem; font-size: .8rem; }
+.mbot-sensors li { display: flex; align-items: center; gap: .4rem; }
+.mbot-swatch { display: inline-block; flex: 0 0 .85rem; height: .85rem; border: 1px solid currentColor; border-radius: 2px; }
+@media (max-width: 860px) {
+  .mbot-layout { grid-template-columns: 1fr; }
+  .mbot { padding: 20px; }
+}
+.mbot-mode { display: flex; justify-content: flex-end; margin-bottom: .5rem; }
+.mbot-mode label, .mbot-camera-controls label { display: flex; align-items: center; gap: .5rem; font-size: .85rem; }
+.mbot-mode select, .mbot-camera-controls select {
+  min-height: 44px; padding: .4rem .65rem; border: 1px solid var(--border);
+  border-radius: 6px; background: Canvas; color: inherit; font: inherit;
+}
+.mbot-three-map { width: 100%; touch-action: none; overflow: hidden; }
+.mbot-three-map canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.mbot-three-map canvas:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.mbot-camera-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem; }
+.mbot-3d-error { padding: 1rem; }
+.mbot-blockly-layout { grid-template-columns: minmax(0, var(--program-width)) minmax(0, var(--view-width)); gap: 1rem; }
+.mbot-program-column { grid-row: span 2; min-width: 0; }
+.mbot-programming { min-width: 0; }
+.mbot-program-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .5rem 0; }
+.mbot-program-toolbar label { display: inline-flex; gap: .5rem; align-items: center; font-size: .85rem; }
+.mbot-program-toolbar select { min-height: 44px; max-width: 100%; font: inherit; color: inherit; background: Canvas; border: 1px solid var(--border); border-radius: 6px; }
+.mbot-blockly-host { height: 560px; min-height: 300px; resize: vertical; overflow: hidden; border: 1px solid var(--border); border-radius: 6px; }
+.mbot-program-console { border-top: 1px solid var(--border); }
+.mbot-program-console p, .mbot-programming > p { font-size: .85rem; margin: .35rem 0; }
+@media (max-width: 860px) {
+  .mbot-blockly-layout { grid-template-columns: minmax(0, 1fr); }
+  .mbot-program-column { grid-row: auto; }
+  .mbot-program-runbar .mbot-program-width { display: none; }
+}
+.mbot-program-runbar { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+.mbot-program-runbar label { display: grid; gap: .3rem; font-size: .85rem; font-weight: 600; }
+.mbot-program-runbar select { min-height: 44px; padding: .5rem; border: 1px solid var(--border); border-radius: 6px; background: Canvas; color: inherit; font: inherit; }
+
+.mbot-program-width input { min-height: 44px; margin: 0; width: 110px; }
+.mbot-programming .blocklyToolboxCategory { min-height: 44px; line-height: 44px; }
+[data-theme="dark"] .mbot-programming .blocklyZoom image,
+[data-theme="dark"] .mbot-programming .blocklyTrash image { filter: brightness(2.8); opacity: .8; }
+.mbot-blockly-layout + p { margin-top: 1.25rem; }
