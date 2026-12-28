@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon, ToolDialog } from './Controls';
+import type { ProgramFeedback } from './blockly/program';
+import { formatHeading } from './viewTypes';
 import type { Snapshot } from './simulation';
 
 const labels = ['L2', 'L1', 'R1', 'R2'];
@@ -31,7 +33,7 @@ function Telemetry({ snapshot }: { snapshot: Snapshot }) {
     ['Motoren L / R', `${snapshot.left.toFixed(0)} / ${snapshot.right.toFixed(0)} U/min`],
     ['Encoder L / R', `${snapshot.leftEncoder.toFixed(0)}° / ${snapshot.rightEncoder.toFixed(0)}°`],
     ['Ultraschall', `${snapshot.distance.toFixed(1)} cm`],
-    ['Richtung', `${(snapshot.heading * 180 / Math.PI).toFixed(0)}°`],
+    ['Richtung', formatHeading(snapshot.heading)],
     ['Gyroskop', `${snapshot.gyro.toFixed(0)}°`],
     ['Kollision', snapshot.collision ? 'Ja' : 'Nein'],
     ['Mission', snapshot.mission],
@@ -47,11 +49,24 @@ function Telemetry({ snapshot }: { snapshot: Snapshot }) {
 interface ReadingsProps {
   snapshot: Snapshot;
   programming: boolean;
-  message: string;
-  error: boolean;
+  feedback: ProgramFeedback;
 }
 
-export function Readings({ snapshot, programming, message, error }: ReadingsProps) {
+function ProgramOutput({ message, output }: ProgramFeedback) {
+  const consoleRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const panel = consoleRef.current;
+    if (panel) panel.scrollTop = panel.scrollHeight;
+  }, [output]);
+
+  return <div className="mbot-data mbot-console" ref={consoleRef} tabIndex={0} aria-label="Programmausgabe">
+    {output?.length ? <pre>{output.join('\n')}</pre> : null}
+    <p role="status">{message || 'Bereit'}</p>
+  </div>;
+}
+
+export function Readings({ snapshot, programming, feedback }: ReadingsProps) {
+  const error = feedback.status === 'error';
   const [expanded, setExpanded] = useState(true);
   const [consoleSelected, setConsoleSelected] = useState(false);
   const showConsole = programming && consoleSelected;
@@ -65,12 +80,14 @@ export function Readings({ snapshot, programming, message, error }: ReadingsProp
     <div className="mbot-tabs">
       <button aria-pressed={!showConsole} onClick={() => select(false)}>Messwerte</button>
       {programming && <button aria-pressed={showConsole} onClick={() => select(true)}
-        className={error ? 'mbot-error' : ''}>{error && '! '}Programmausgabe</button>}
+        className={error ? 'mbot-error' : ''}>{error && '! '}Programmausgabe
+        <span aria-hidden="true" className={feedback.output?.length ? 'mbot-output-dot has-output' : 'mbot-output-dot'} />
+      </button>}
       <button aria-expanded={expanded} aria-label={expanded ? 'Panel einklappen' : 'Panel ausklappen'}
         onClick={() => setExpanded(!expanded)}><Icon name={expanded ? 'down' : 'up'} /></button>
     </div>
-    {expanded && <div className="mbot-data">
-      {showConsole ? <p role="status">{message || 'Bereit'}</p> : <Telemetry snapshot={snapshot} />}
-    </div>}
+    {expanded && (showConsole
+      ? <ProgramOutput {...feedback} />
+      : <div className="mbot-data"><Telemetry snapshot={snapshot} /></div>)}
   </section>;
 }

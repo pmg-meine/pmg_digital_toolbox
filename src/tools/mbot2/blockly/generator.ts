@@ -5,7 +5,7 @@ import { supportedTypes } from './blocks';
 const operations = [
   'setMotors', 'setMotor', 'forward', 'backward', 'stopMotors', 'distance',
   'groundColor', 'groundBrightness', 'groundLine', 'encoder', 'gyro',
-  'resetEncoder', 'resetGyro', 'waitSeconds', 'simulationTime', 'highlightBlock', 'numericAdd',
+  'resetEncoder', 'resetGyro', 'waitSeconds', 'simulationTime', 'highlightBlock', 'numericAdd', 'printValue',
 ];
 generator.addReservedWords(operations.join(','));
 // Blockly's default instrumentation assumes internally generated IDs. Imported
@@ -46,6 +46,8 @@ ${generator.addLoopTrap(body, block)}}
 `;
 };
 
+// Override Blockly's browser alert generator. Only the interpreter handles output.
+statement('text_print', b => `printValue(${generator.valueToCode(b, 'TEXT', Order.NONE) || "''"})`);
 statement('robot_wait', b => `waitSeconds(${value(b, 'SECONDS')})`);
 reading('robot_distance', () => 'distance()');
 reading('robot_color', b => `groundColor(${field(b, 'SENSOR')})`);

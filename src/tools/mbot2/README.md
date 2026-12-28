@@ -102,8 +102,8 @@ uses local assets, and releases its scene resources on unmount.
 
 ## Blockly programming
 
-Choose **Blockly** as the control mode. The mandatory start block defines the
-executed sequence; disconnected blocks are ignored. The editor and interpreter
+The simulator opens in **Blockly**. The **Steuerung** menu also offers three
+built-in demos. Only blocks connected to the mandatory start block run. The editor and interpreter
 are lazy-loaded. The workspace survives changes of scenario and visualization.
 Changing control mode or resetting the environment cancels execution.
 The editor is locked while running or paused.
@@ -112,7 +112,7 @@ The integration follows the upstream [execution architecture](https://github.com
 separate block definitions, ES5 generation, interpreter steps and an explicit
 robot API bridge. PMG uses its existing fixed simulation timestep to schedule
 interpreter instructions. The implementation is original and shares the same
-engine with the manual and built-in controllers.
+engine with the built-in controllers.
 
 - `blockly/blocks.ts` registers German block definitions, categories and
   standard Blockly blocks. Motor speeds are forward-positive RPM; distance
@@ -131,6 +131,10 @@ engine with the manual and built-in controllers.
   reached. Pause suspends both clocks; stop, reset, collision and completion
   discard pending operations and stop motors. Errors stop motors and are
   shown in the program console. Rendering has its own schedule.
+- **Ausgabe → gib aus** maps Blockly’s `text_print` to the interpreter’s
+  `printValue` operation. It displays text, numbers and booleans as plain text in
+  **Programmausgabe**. The last 100 entries (up to 512 characters each) stay in
+  memory through pause, stop and completion. Starting a new run clears them.
 - `blockly/serialization.ts` uses Blockly JSON serialization inside a version 1
   wrapper. Imports are bounded to 500 KB and 1,000 supported blocks, validated
   in a temporary workspace and never run automatically. The editor initially
@@ -141,7 +145,8 @@ engine with the manual and built-in controllers.
   uploads, external services or accounts.
 - `blockly/examples.ts` provides straight travel with waiting, a timed square,
   ultrasonic stopping and a four-probe line follower. The last two use only
-  simulated sensor readings and public motor operations.
+  simulated sensor readings and public motor operations. **Abstand ausgeben**
+  prints a label followed by the current ultrasonic distance in cm.
 
 To add a robot block, define its typed inputs and output in `blocks.ts`, add
 it to the toolbox and supported types, register its JavaScript generator, then
@@ -155,6 +160,27 @@ Blockly 12.5.1 and JS-Interpreter 6.0.2 (Apache-2.0) run locally; only the
 Blockly media needed by the editor is served from the same origin under the
 Vite base path. The media directory contains the license and attribution.
 Audio feedback is disabled. See `public/mbot2-third-party-licenses.txt` for notices.
+
+## Placing the robot
+
+Select **Szenario** in the simulation pane to load a map. In **2D** or **Beide**,
+drag the robot with a mouse or finger and drag the round arrow to aim it.
+The two rotation buttons turn it in 15° steps. With keyboard focus on the robot,
+arrow keys move it by 1 cm, Shift + Left/Right turn it by 5° and Escape deselects.
+Dragging the background still pans the map.
+
+**Stopp** releases the robot for placement. **Pause** keeps it locked for
+**Fortsetzen**. **Start** after stopping creates a fresh program execution at
+the current pose. Only **Zurücksetzen** or a scenario or controller change
+restores the initial simulation state.
+
+Placement goes through the simulator outside `RobotAPI`. The rotated footprint
+must fit inside the map and clear obstacles. Moving the robot by hand starts a
+new trajectory, preserves elapsed time and encoders, and updates the relative
+gyro by the angle turned. The heading wraps at 360° while the gyro retains
+the signed rotation. Sensors and both views use the same updated snapshot.
+After contact, a new run can reverse away. The mission remembers a collision
+until the simulation resets.
 
 ## Responsive workspace
 

@@ -166,22 +166,6 @@ export default forwardRef<ProgrammingHandle, {
 
   return <section className="mbot-programming">
     <div className="mbot-pane-header">
-      <strong>Blockly</strong>
-      <button title="Rückgängig" aria-label="Rückgängig" disabled={locked}
-        onClick={() => workspace.current?.undo(false)}><Icon name="undo" /></button>
-      <button title="Wiederholen" aria-label="Wiederholen" disabled={locked}
-        onClick={() => workspace.current?.undo(true)}><Icon name="redo" /></button>
-      <div className="mbot-editor-zoom" inert={locked}>
-        <button aria-label="Blöcke verkleinern" onClick={() => workspace.current?.zoomCenter(-1)}><Icon name="minus" /></button>
-        <button aria-label="Blöcke einpassen" onClick={() => workspace.current?.zoomToFit()}><Icon name="fit" /></button>
-        <button aria-label="Blöcke vergrößern" onClick={() => workspace.current?.zoomCenter(1)}><Icon name="plus" /></button>
-      </div>
-      <select aria-label="Beispiele" title="Beispiel laden" value="" disabled={locked} onChange={event => {
-        replace(examples[event.target.value as keyof typeof examples].state);
-      }}>
-        <option value="" disabled>Beispiele</option>
-        {Object.entries(examples).map(([key, item]) => <option key={key} value={key}>{item.title}</option>)}
-      </select>
       <ToolDialog title="Datei" trigger={<><Icon name="folder" /><span>Datei</span></>}>
         <div className="mbot-files">
           <button className="secondary-button" disabled={locked} onClick={() => {
@@ -203,6 +187,21 @@ export default forwardRef<ProgrammingHandle, {
         <button className="secondary-button" disabled={locked} onClick={() => enableSaving(false)}>Lokale Kopie löschen</button>
         <p role="status">{message}</p>
       </ToolDialog>
+      <button title="Rückgängig" aria-label="Rückgängig" disabled={locked}
+        onClick={() => workspace.current?.undo(false)}><Icon name="undo" /></button>
+      <button title="Wiederholen" aria-label="Wiederholen" disabled={locked}
+        onClick={() => workspace.current?.undo(true)}><Icon name="redo" /></button>
+      <div className="mbot-editor-zoom" inert={locked}>
+        <button aria-label="Blöcke verkleinern" onClick={() => workspace.current?.zoomCenter(-1)}><Icon name="minus" /></button>
+        <button aria-label="Blöcke einpassen" onClick={() => workspace.current?.zoomToFit()}><Icon name="fit" /></button>
+        <button aria-label="Blöcke vergrößern" onClick={() => workspace.current?.zoomCenter(1)}><Icon name="plus" /></button>
+      </div>
+      <select aria-label="Beispiele" title="Beispiel laden" value="" disabled={locked} onChange={event => {
+        replace(examples[event.target.value as keyof typeof examples].state);
+      }}>
+        <option value="" disabled>Beispiele</option>
+        {Object.entries(examples).map(([key, item]) => <option key={key} value={key}>{item.title}</option>)}
+      </select>
     </div>
     <div className="mbot-blockly-host" inert={locked} ref={host} aria-label="Blockly-Programmierfläche" />
   </section>;

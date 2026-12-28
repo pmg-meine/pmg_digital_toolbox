@@ -1,7 +1,9 @@
-import { useId, useRef, useState, type PointerEvent, type Dispatch, type SetStateAction } from 'react';
-import { robotModel, transform } from './simulation';
+import { useEffect, useId, useRef, useState, type PointerEvent, type Dispatch, type SetStateAction } from 'react';
+import { RobotPlacement } from './RobotPlacement';
+import { Icon } from './Controls';
+import { robotModel, transform, type Pose } from './simulation';
 import type { Point } from './environment';
-import type { VisualizationProps } from './viewTypes';
+import { formatHeading, type VisualizationProps } from './viewTypes';
 
 export function RobotGraphic() {
   const { length, width, wheelDiameter, trackWidth } = robotModel;
@@ -26,13 +28,20 @@ export function RobotGraphic() {
 }
 
 interface Props extends VisualizationProps {
+  onPlace?: (pose: Pose) => boolean;
   zoom: number;
   onZoom: Dispatch<SetStateAction<number>>;
   pan: Point;
   onPan: Dispatch<SetStateAction<Point>>;
 }
 
-export function SimulationView({ environment, snapshot, path, overlays, zoom, onZoom, pan, onPan }: Props) {
+export function SimulationView({ environment, snapshot, path, overlays, zoom, onZoom, pan, onPan, onPlace }: Props) {
+  const [selected, setSelected] = useState(false);
+  const editable = !!onPlace;
+  useEffect(() => {
+    if (!editable) setSelected(false);
+  }, [editable]);
+
   const gridId = useId();
   const pointers = useRef(new Map<number, Point>());
   const [dragging, setDragging] = useState(false);
@@ -44,6 +53,7 @@ export function SimulationView({ environment, snapshot, path, overlays, zoom, on
 
   function pointerDown(event: PointerEvent<SVGSVGElement>) {
     if (event.button !== 0) return;
+    setSelected(false);
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     setDragging(true);
@@ -74,56 +84,72 @@ export function SimulationView({ environment, snapshot, path, overlays, zoom, on
     setDragging(pointers.current.size > 0);
   }
 
-  return <svg className={dragging ? 'mbot-map dragging' : 'mbot-map'}
-    viewBox={`${pan.x + (width - viewWidth) / 2} ${pan.y + (height - viewHeight) / 2} ${viewWidth} ${viewHeight}`}
-    style={{ aspectRatio: `${width} / ${height}` }}
-    role="img" aria-label="Draufsicht auf den Roboter und das gewählte Szenario"
-    tabIndex={0} onPointerDown={pointerDown} onPointerMove={pointerMove}
-    onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onLostPointerCapture={pointerEnd}
-    onKeyDown={event => {
-      const directions: Record<string, Point> = {
-        ArrowLeft: { x: -5, y: 0 }, ArrowRight: { x: 5, y: 0 },
-        ArrowUp: { x: 0, y: -5 }, ArrowDown: { x: 0, y: 5 },
-      };
-      const direction = directions[event.key];
-      if (direction) {
-        event.preventDefault();
-        onPan(value => ({ x: value.x + direction.x / zoom, y: value.y + direction.y / zoom }));
-      }
-    }}>
-    <defs>
-      <pattern id={gridId} width="10" height="10" patternUnits="userSpaceOnUse">
-        <path d="M10 0 H0 V10" fill="none" stroke="#c5c5c5" strokeOpacity=".7" strokeWidth=".25" />
-      </pattern>
-    </defs>
-    <g aria-label="Boden">
-      <rect width={width} height={height} fill="white" />
-      <image href={environment.svgUrl} width={width} height={height} preserveAspectRatio="none" />
-    </g>
-    {overlays.grid && <rect width={width} height={height} fill={`url(#${gridId})`} />}
-    <g fill="#555" stroke="#484848" strokeWidth=".4">
-      {environment.obstacles.map((obstacle, index) => <rect key={index} x={obstacle.x} y={obstacle.y} width={obstacle.width} height={obstacle.height} />)}
-      <rect width={width} height={height} fill="none" />
-    </g>
-    {overlays.zones && <g fill="none" stroke="#176b38" strokeWidth=".5" strokeDasharray="1.5 1">
-      {Object.entries(environment.zones ?? {}).map(([id, zone]) => <rect key={id} {...zone}>
-        <title>{id}</title>
-      </rect>)}
-    </g>}
-    {overlays.trajectory && <polyline points={path.map(point => `${point.x},${point.y}`).join(' ')}
-      fill="none" stroke="#3578bb" strokeWidth=".4" />}
-    <g transform={`translate(${snapshot.x} ${snapshot.y}) rotate(${headingDeg})`}>
-      <RobotGraphic />
-      {overlays.footprint && <rect x={-robotModel.length / 2} y={-robotModel.width / 2}
-        width={robotModel.length} height={robotModel.width}
-        fill="none" stroke="#e65c00" strokeWidth=".4" />}
-    </g>
-    {overlays.rays && <g stroke="#e09a00" strokeWidth=".25">
-      {snapshot.rays.map((point, index) => <line key={index} x1={rayOrigin.x} y1={rayOrigin.y} x2={point.x} y2={point.y} />)}
-    </g>}
-    {overlays.sensors && <g stroke="#343342" strokeWidth=".12">
-      {snapshot.sensors.map((sensor, index) => <circle key={index}
-        cx={sensor.position.x} cy={sensor.position.y} r=".45" fill={sensor.line ? '#f6c526' : '#ee4788'} />)}
-    </g>}
-  </svg>;
+  function turn(degrees: number) {
+    onPlace?.({ x: snapshot.x, y: snapshot.y, heading: snapshot.heading + degrees * Math.PI / 180 });
+  }
+
+  return <div className="mbot-top-view">
+    <svg className={dragging ? 'mbot-map dragging' : 'mbot-map'}
+      viewBox={`${pan.x + (width - viewWidth) / 2} ${pan.y + (height - viewHeight) / 2} ${viewWidth} ${viewHeight}`}
+      style={{ aspectRatio: `${width} / ${height}` }}
+      role="group" aria-label="2D-Karte verschieben"
+      tabIndex={0} onPointerDown={pointerDown} onPointerMove={pointerMove}
+      onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onLostPointerCapture={pointerEnd}
+      onKeyDown={event => {
+        const directions: Record<string, Point> = {
+          ArrowLeft: { x: -5, y: 0 }, ArrowRight: { x: 5, y: 0 },
+          ArrowUp: { x: 0, y: -5 }, ArrowDown: { x: 0, y: 5 },
+        };
+        const direction = directions[event.key];
+        if (direction) {
+          event.preventDefault();
+          onPan(value => ({ x: value.x + direction.x / zoom, y: value.y + direction.y / zoom }));
+        }
+      }}>
+      <defs>
+        <pattern id={gridId} width="10" height="10" patternUnits="userSpaceOnUse">
+          <path d="M10 0 H0 V10" fill="none" stroke="#c5c5c5" strokeOpacity=".7" strokeWidth=".25" />
+        </pattern>
+      </defs>
+      <g role="img" aria-label="Draufsicht auf den Roboter und das gewählte Szenario">
+        <g aria-label="Boden">
+          <rect width={width} height={height} fill="white" />
+          <image href={environment.svgUrl} width={width} height={height} preserveAspectRatio="none" />
+        </g>
+        {overlays.grid && <rect width={width} height={height} fill={`url(#${gridId})`} />}
+        <g fill="#555" stroke="#484848" strokeWidth=".4">
+          {environment.obstacles.map((obstacle, index) => <rect key={index} x={obstacle.x} y={obstacle.y} width={obstacle.width} height={obstacle.height} />)}
+          <rect width={width} height={height} fill="none" />
+        </g>
+        {overlays.zones && <g fill="none" stroke="#176b38" strokeWidth=".5" strokeDasharray="1.5 1">
+          {Object.entries(environment.zones ?? {}).map(([id, zone]) => <rect key={id} {...zone}>
+            <title>{id}</title>
+          </rect>)}
+        </g>}
+        {overlays.trajectory && <polyline points={path.map(point => `${point.x},${point.y}`).join(' ')}
+          fill="none" stroke="#3578bb" strokeWidth=".4" />}
+        <g transform={`translate(${snapshot.x} ${snapshot.y}) rotate(${headingDeg})`}>
+          <RobotGraphic />
+          {overlays.footprint && <rect x={-robotModel.length / 2} y={-robotModel.width / 2}
+            width={robotModel.length} height={robotModel.width}
+            fill="none" stroke="#e65c00" strokeWidth=".4" />}
+        </g>
+        {overlays.rays && <g stroke="#e09a00" strokeWidth=".25">
+          {snapshot.rays.map((point, index) => <line key={index} x1={rayOrigin.x} y1={rayOrigin.y} x2={point.x} y2={point.y} />)}
+        </g>}
+        {overlays.sensors && <g stroke="#343342" strokeWidth=".12">
+          {snapshot.sensors.map((sensor, index) => <circle key={index}
+            cx={sensor.position.x} cy={sensor.position.y} r=".45" fill={sensor.line ? '#f6c526' : '#ee4788'} />)}
+        </g>}
+      </g>
+      {onPlace && <RobotPlacement pose={snapshot} zoom={zoom} selected={selected}
+        onPlace={onPlace} onSelect={setSelected} />}
+    </svg>
+    {selected && onPlace && <div className="mbot-heading" data-bottom={snapshot.y < pan.y + height / 2}>
+      <button aria-label="15° nach links drehen" onClick={() => turn(-15)}><Icon name="turnLeft" /></button>
+      <span>{formatHeading(snapshot.heading)}</span>
+      <button aria-label="15° nach rechts drehen" onClick={() => turn(15)}><Icon name="turnRight" /></button>
+      <button aria-label="Auswahl aufheben" onClick={() => setSelected(false)}><Icon name="close" /></button>
+    </div>}
+  </div>;
 }

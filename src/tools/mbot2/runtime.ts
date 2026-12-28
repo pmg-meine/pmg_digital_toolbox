@@ -1,4 +1,4 @@
-import { Simulation, type Controller } from './simulation';
+import { Simulation, type Controller, type Pose } from './simulation';
 import type { Point } from './environment';
 
 export const simulationStep = 1 / 60;
@@ -10,6 +10,14 @@ export class SimulationRuntime {
   readonly trajectory: Point[] = [];
 
   constructor(readonly simulation: Simulation) {}
+
+  placeRobot(pose: Pose): boolean {
+    if (!this.simulation.placeRobot(pose)) return false;
+    // Picking the robot up must not draw a line through the arena.
+    const last = this.trajectory.at(-1);
+    if (last && (last.x !== pose.x || last.y !== pose.y)) this.trajectory.length = 0;
+    return true;
+  }
 
   advance(elapsedSeconds: number, controller: Controller, shouldContinue = () => true): boolean {
     this.accumulator += Math.min(Math.max(0, elapsedSeconds), maxCatchUpSteps * simulationStep);

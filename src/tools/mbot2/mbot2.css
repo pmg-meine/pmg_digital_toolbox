@@ -66,7 +66,7 @@
 }
 [data-theme="dark"] .mbot { --surface: #211b26; --danger: #ff9aab; }
 .mbot input { accent-color: var(--purple); }
-.mbot button, .mbot select, .mbot input[type="range"] {
+.mbot button, .mbot select {
   min-height: 44px;
   min-width: 44px;
 }
@@ -100,7 +100,7 @@
   max-width: 100%;
 }
 .mbot-toolbar, .mbot-selectors, .mbot-run, .mbot-layout-options, .mbot-switch,
-.mbot-pane-header, .mbot-tabs, .mbot-motors, .mbot-zoom, .mbot-files, .mbot-dialog-header {
+.mbot-pane-header, .mbot-tabs, .mbot-zoom, .mbot-files, .mbot-dialog-header {
   display: flex;
   align-items: center;
 }
@@ -171,10 +171,10 @@
   .mbot-run { gap: 0; }
   .mbot-state { width: 76px; }
 }
-@container workspace (max-width: 1000px) {
-  .mbot-selectors select { width: 136px; }
+@container workspace (max-width: 540px) {
+  .mbot-layout-options button span { display: none; }
 }
-@container workspace (max-width: 960px) {
+@container workspace (max-width: 930px) {
   .mbot-toolbar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -184,11 +184,11 @@
   .mbot-selectors select { width: auto; }
   .mbot-selectors label { font-size: 12px; gap: 6px; }
 }
-@container workspace (max-width: 650px) {
+@container workspace (max-width: 706px) {
   .mbot-toolbar { grid-template-columns: minmax(0, 1fr); }
-  .mbot-layout-options { margin: 0; }
-  .mbot-selectors label { width: calc(50% - 4px); font-size: 0; gap: 0; }
+  .mbot-selectors label { width: 100%; }
   .mbot-selectors select { width: 100%; }
+  .mbot-layout-options { margin: 0; justify-content: center; }
   .mbot-run { justify-content: space-between; }
   .mbot .mbot-run button { padding: 0 4px; }
 }
@@ -231,7 +231,35 @@
   min-height: 53px;
   border-bottom: 1px solid var(--border);
 }
-.mbot-pane-header > strong { padding: 0 8px 0 4px; font-size: 14px; }
+.mbot-scenario {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: bold;
+  color: var(--muted);
+  gap: 6px;
+  min-width: 0;
+  margin-right: 6px;
+}
+.mbot-scenario select { min-width: 0; max-width: 145px; }
+@container pane (max-width: 632px) {
+  .mbot-output .mbot-pane-header > button > span { display: none; }
+}
+@container pane (max-width: 475px) {
+  .mbot-zoom {
+    position: absolute;
+    left: 6px;
+    top: 59px;
+    z-index: 1;
+    background: var(--surface);
+    border-radius: 6px;
+    box-shadow: 0 1px 5px #251d3026;
+  }
+  .mbot-output:has(.mbot-zoom) .mbot-frame-rate { top: 56px; }
+  .mbot-output .mbot-pane-header { justify-content: space-between; }
+  .mbot .mbot-output .mbot-pane-header > button { margin-left: 0; }
+}
+
 .mbot-programming .mbot-pane-header > select { margin-left: auto; }
 .mbot-output .mbot-pane-header > button { margin-left: auto; }
 .mbot-zoom { margin-left: auto; }
@@ -263,10 +291,10 @@
 [data-theme="dark"] .mbot-programming .blocklyTrash image { filter: brightness(2.8); opacity: .8; }
 .mbot-editor-zoom[inert] { display: none; }
 @container pane (max-width: 580px) {
-  .mbot-pane-header > button > span, .mbot-output .mbot-pane-header > strong { display: none; }
+  .mbot-scenario > span { display: none; }
 }
 @container pane (max-width: 410px) {
-  .mbot-programming .mbot-pane-header > strong { display: none; }
+  .mbot-programming .mbot-pane-header > button > span { display: none; }
   .mbot-programming .mbot-pane-header > select { width: 115px; }
   .mbot-pane-header { padding-inline: 2px; gap: 0; }
   .mbot .mbot-switch button { padding: 0 6px; }
@@ -285,6 +313,26 @@
   .mbot-views { flex-direction: column; }
 }
 .mbot-views > * { flex: 1; min-height: 0; min-width: 0; }
+.mbot-top-view { position: relative; }
+.mbot-placement { cursor: move; }
+.mbot-placement [data-rotate] { cursor: grab; }
+.mbot-placement [data-rotate]:active { cursor: grabbing; }
+.mbot-placement:focus-visible { outline: none; }
+.mbot-placement:focus-visible > rect { stroke: #1762a9; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.mbot-heading {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--purple);
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 5px #251d3033;
+}
+.mbot-heading[data-bottom="true"] { top: auto; bottom: 6px; }
+.mbot-heading span { width: 36px; text-align: center; font-weight: bold; }
 .mbot-map { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .mbot-map.dragging { cursor: grabbing; }
 .mbot-three { position: relative; overflow: auto; }
@@ -302,23 +350,17 @@
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
-.mbot-motors { justify-content: center; gap: 20px; padding: 0 10px; }
-.mbot-motors label { display: flex; align-items: center; gap: 6px; font-weight: bold; }
-.mbot-motors span { min-width: 76px; font-variant-numeric: tabular-nums; }
-.mbot-motors input { width: clamp(68px, 18cqw, 300px); margin: 0; }
-@container pane (max-width: 620px) {
-  .mbot-motors { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; font-size: 11px; }
-  .mbot-motors label { display: grid; grid-template-columns: auto auto; gap: 0; padding-top: 6px; }
-  .mbot-motors label input { width: 100%; grid-column: 1 / -1; grid-row: 2; }
-  .mbot-motors span { min-width: 0; text-align: right; }
-}
-
 /* Secondary panel */
 .mbot-readings { min-height: 45px; border-top: 1px solid var(--border); display: flex; flex-direction: column; max-height: 38%; }
 .mbot-tabs { padding: 0 6px; }
 .mbot-tabs button:last-child { margin-left: auto; }
 .mbot .mbot-tabs button[aria-pressed="true"] { border-radius: 0; box-shadow: inset 0 -3px var(--purple); }
 .mbot-data { overflow: auto; padding: 0 12px 8px; font-variant-numeric: tabular-nums; }
+.mbot-output-dot { width: 8px; height: 8px; border-radius: 50%; }
+.mbot-output-dot.has-output { background: var(--magenta); }
+.mbot-console { min-height: 0; }
+.mbot-console pre { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mbot-console p { color: var(--muted); }
 .mbot-data p { margin: 10px 0; overflow-wrap: anywhere; }
 .mbot-probes, .mbot-probes ol, .mbot-probes li { display: flex; align-items: center; }
 .mbot-probes ol { flex: 1; margin: 0; padding: 0; list-style: none; background: var(--soft); }
@@ -362,6 +404,7 @@
 }
 @container pane (max-width: 330px) {
   .mbot .mbot-zoom button { padding: 0; }
+  .mbot-heading span { display: none; }
   .mbot-output .mbot-pane-header { padding: 0; }
   .mbot .mbot-switch button { padding: 0 3px; }
   .mbot-editor-zoom { left: 128px; }

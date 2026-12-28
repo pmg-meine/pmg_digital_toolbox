@@ -202,3 +202,28 @@ it('rejects imported if mutators that could allocate an unbounded number of bloc
   }] } } };
   expect(() => decodeProgram(JSON.stringify(file))).toThrow('Ungültige Blockerweiterung');
 });
+
+it('serializes print blocks and sends text and live readings only to the program output', () => {
+  const code = codeFor('distance');
+  expect(code).toContain('printValue(distance())');
+  expect(code).not.toContain('alert(');
+  const run = setup(code, 'obstacle');
+  run.advance(1);
+  expect(run.feedback().output).toEqual(['Abstand in cm', '91.25']);
+  expect(run.program.status).toBe('finished');
+});
+
+it('bounds output from a printing loop and retains it across pause and stop until a new run', () => {
+  const run = setup('var i = 0; while (true) { printValue(i++); }');
+  run.advance(1);
+  const output = run.feedback().output!;
+  expect(output).toHaveLength(100);
+  expect(Number(output[99]) - Number(output[0])).toBe(99);
+  run.program.pause();
+  expect(run.feedback().output).toEqual(output);
+  run.program.stop(run.simulation);
+  expect(run.feedback().output).toEqual(output);
+  run.program.start('printValue(false); printValue("' + 'x'.repeat(600) + '");');
+  run.advance(1);
+  expect(run.feedback().output).toEqual(['false', 'x'.repeat(511) + '…']);
+});

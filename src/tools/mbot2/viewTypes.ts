@@ -17,3 +17,9 @@ export interface VisualizationProps {
   path: readonly Point[];
   overlays: Overlays;
 }
+
+/** Display the absolute direction within one turn. Gyroscope readings remain signed. */
+export function formatHeading(radians: number): string {
+  const degrees = Math.round(radians * 180 / Math.PI);
+  return ((degrees % 360 + 360) % 360) + '°';
+}

@@ -3,14 +3,17 @@ import type { RobotAPI } from '../simulation';
 import { bindRobotOperations, finiteNumber } from './robotAdapter';
 
 export type ProgramStatus = 'idle' | 'running' | 'paused' | 'finished' | 'stopped' | 'error';
-export type ProgramFeedback = { status: ProgramStatus; message: string; block: string | null };
+export type ProgramFeedback = { status: ProgramStatus; message: string; block: string | null; output?: readonly string[] };
 export const instructionBudget = 500;
+const outputLimit = 100;
+const lineLimit = 512;
 
 /** A cooperative interpreter, advanced exclusively by simulation ticks. */
 export class RobotProgram {
   private interpreter: Interpreter | null = null;
   private api: RobotAPI | null = null;
   private deadline = 0;
+  private output: readonly string[] = [];
   private block: string | null = null;
   status: ProgramStatus = 'idle';
 
@@ -19,6 +22,7 @@ export class RobotProgram {
   start(code: string) {
     this.deadline = 0;
     this.block = null;
+    this.output = [];
     try {
       this.interpreter = new Interpreter(code, (interpreter, global) => {
         const expose = (name: string, operation: (...args: unknown[]) => unknown) =>
@@ -28,6 +32,14 @@ export class RobotProgram {
           return this.api;
         };
         bindRobotOperations(expose, api);
+        expose('printValue', value => {
+          if (value != null && !['string', 'number', 'boolean'].includes(typeof value)) {
+            throw new Error('Die Ausgabe erwartet Text, eine Zahl oder einen Wahrheitswert.');
+          }
+          const text = String(value);
+          const line = text.length > lineLimit ? text.slice(0, lineLimit - 1) + '…' : text;
+          this.output = [...this.output.slice(1 - outputLimit), line];
+        });
         expose('waitSeconds', seconds => {
           const duration = finiteNumber(seconds);
           if (duration < 0) throw new Error('Die Wartezeit darf nicht negativ sein.');
@@ -56,7 +68,7 @@ export class RobotProgram {
           return;
         }
       }
-      this.report({ status: this.status, message: 'Programm läuft.', block: this.block });
+      this.publish('running', 'Programm läuft.');
     } catch (error) {
       this.finish('error', String(error));
     } finally {
@@ -78,6 +90,6 @@ export class RobotProgram {
 
   private publish(status: ProgramStatus, message: string) {
     this.status = status;
-    this.report({ status, message, block: this.block });
+    this.report({ status, message, block: this.block, output: this.output });
   }
 }

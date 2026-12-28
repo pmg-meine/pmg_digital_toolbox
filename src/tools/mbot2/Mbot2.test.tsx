@@ -17,7 +17,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('optionally displays the animation frame rate and clears it when paused', () => {
+async function renderSimulator() {
+  render(<Mbot2 />);
+  await act(async () => {
+    await vi.dynamicImportSettled();
+    await import('./blockly/BlocklyWorkspace');
+  });
+}
+
+it('optionally displays the animation frame rate and clears it when paused', async () => {
   vi.useFakeTimers();
   let nextFrame: FrameRequestCallback;
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
@@ -27,7 +35,7 @@ it('optionally displays the animation frame rate and clears it when paused', () 
   const cancelFrame = vi.fn();
   vi.stubGlobal('cancelAnimationFrame', cancelFrame);
 
-  render(<Mbot2 />);
+  await renderSimulator();
   const checkbox = screen.getByLabelText('Bildrate (FPS)');
   expect(screen.queryByTitle('Bildrate der laufenden Simulation')).toBeNull();
 
@@ -65,7 +73,7 @@ it('switches visualization modes during execution without resetting telemetry or
   });
   vi.stubGlobal('cancelAnimationFrame', vi.fn());
 
-  render(<Mbot2 />);
+  await renderSimulator();
   fireEvent.click(screen.getByRole('button', { name: 'Start' }));
   act(() => {
     vi.advanceTimersByTime(200);
@@ -106,7 +114,7 @@ vi.mock('./blockly/BlocklyWorkspace', async () => {
       useEffect(() => { onReady(true); }, [onReady]);
       useImperativeHandle(ref, () => ({
         start() {
-          program.current.start('setMotors(50, 50); waitSeconds(0.5); stopMotors();');
+          program.current.start('printValue("Startwert"); setMotors(50, 50); waitSeconds(0.5); stopMotors();');
           return true;
         },
         tick: api => program.current.tick(api),
@@ -120,7 +128,6 @@ vi.mock('./blockly/BlocklyWorkspace', async () => {
 });
 
 it('keeps Blockly execution and workspace intact while switching views', async () => {
-  await import('./blockly/BlocklyWorkspace');
   vi.useFakeTimers();
   let nextFrame: FrameRequestCallback;
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
@@ -129,11 +136,10 @@ it('keeps Blockly execution and workspace intact while switching views', async (
   });
   vi.stubGlobal('cancelAnimationFrame', vi.fn());
 
-  render(<Mbot2 />);
-  await act(async () => {
-    fireEvent.change(screen.getByLabelText('Steuerung'), { target: { value: 'blockly' } });
-    await vi.dynamicImportSettled();
-  });
+  await renderSimulator();
+  expect((screen.getByLabelText('Steuerung') as HTMLSelectElement).value).toBe('blockly');
+  expect(screen.queryByText('Manuell')).toBeNull();
+  expect(screen.getByLabelText('Szenario').closest('#output')).toBeTruthy();
   const workspace = screen.getByTestId('blockly-workspace');
   fireEvent.click(screen.getByLabelText('Fahrspur'));
   fireEvent.click(screen.getByRole('button', { name: 'Start' }));
@@ -177,9 +183,40 @@ it('keeps Blockly execution and workspace intact while switching views', async (
   fireEvent.click(screen.getByRole('button', { name: 'Fortsetzen' }));
   act(() => { vi.advanceTimersByTime(500); });
   expect(screen.getByText('Programm beendet.')).toBeTruthy();
+  expect(screen.getByText('Startwert')).toBeTruthy();
   expect(screen.getByText('0.5 s')).toBeTruthy();
   click('Messwerte');
   expect(screen.getByText('150° / 150°')).toBeTruthy();
   expect(screen.getByText('0 / 0 U/min')).toBeTruthy();
   expect(screen.getByTestId('blockly-workspace')).toBe(workspace);
+});
+
+it('allows placement only between runs and restarts from the stopped pose', async () => {
+  vi.useFakeTimers();
+  await renderSimulator();
+  const placement = () => screen.queryByRole('button', { name: 'Roboter positionieren' });
+  fireEvent.keyDown(placement()!, { key: 'ArrowDown' });
+  click('15° nach links drehen');
+  expect(screen.getByText('30.0 / 76.0 cm')).toBeTruthy();
+  expect(screen.getAllByText('345°')).toHaveLength(2);
+  expect(screen.getByText('-15°')).toBeTruthy();
+  await act(async () => { click('Beide'); });
+  expect(screen.getByTestId('three-view').dataset.position).toBe('translate(30 76)');
+
+  click('Start');
+  expect(placement()).toBeNull();
+  act(() => { vi.advanceTimersByTime(200); });
+  click('Pause');
+  expect(placement()).toBeNull();
+  click('Stopp');
+  const stopped = screen.getByText(/^[\d.]+ \/ [\d.]+ cm$/).textContent;
+  expect(stopped).not.toBe('30.0 / 76.0 cm');
+  expect(placement()).toBeTruthy();
+  click('Start');
+  expect(screen.getByText(stopped!)).toBeTruthy();
+  act(() => { vi.advanceTimersByTime(200); });
+  click('Stopp');
+  expect(screen.queryByText(stopped!)).toBeNull();
+  click('Zurücksetzen');
+  expect(screen.getByText('30.0 / 75.0 cm')).toBeTruthy();
 });

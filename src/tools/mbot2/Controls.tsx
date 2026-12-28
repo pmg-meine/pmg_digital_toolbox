@@ -5,6 +5,12 @@ const paths = {
   pause: 'M8 5v14M16 5v14',
   stop: 'M5 5h14v14H5Z',
   reset: 'M3 5v6h6M3 11a9 9 0 1 1 2 7',
+  turnLeft: 'M3 4v6h6M3 10a9 9 0 1 1 3 9',
+  turnRight: 'M21 4v6h-6M21 10a9 9 0 1 0-3 9',
+  program: 'M8 6l-6 6 6 6M16 6l6 6-6 6M14 3l-4 18',
+  split: 'M2 4H22V20H2ZM11 4V20',
+  simulation: 'M2 4H22V20H2ZM10 8l6 4-6 4Z',
+  equal: 'M12 3V21M2 12h7M6 9l3 3-3 3M22 12h-7M18 9l-3 3 3 3',
   undo: 'M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2',
   redo: 'M15 5l6 6-6 6M21 11H10a6 6 0 0 0-6 6v2',
   folder: 'M3 6V4h7l3 3h8v13H3ZM3 10h18',
@@ -53,27 +59,34 @@ export function Help() {
   return <ToolDialog title="Hilfe" trigger={<Icon name="help" />}>
     <p>Wähle ein Szenario und eine Steuerung. Mit Blockly verbindest du deine Blöcke mit dem Startblock.
       Stoppe das Programm vor dem Bearbeiten. Zurücksetzen stellt den Roboter an den Start.</p>
+    <p>Mit „gib aus“ unter Ausgabe schreibst du Texte und Messwerte in die Programmausgabe.</p>
     <p>Ziehe die Trennlinie oder wähle sie mit Tab und nutze die Pfeiltasten.
       Programm und Simulation vergrößern jeweils eine Seite. Geteilt stellt die Aufteilung wieder her.</p>
+    <p>Nach Stopp kannst du den Roboter in 2D ziehen. Drehe ihn mit dem runden Griff oder den
+      Drehtasten. Mit der Tastatur wählst du den Roboter per Tab und verschiebst ihn mit den Pfeiltasten.
+      Umschalt und Pfeil links oder rechts drehen ihn. Start beginnt das Programm an der neuen Position.</p>
     <p>In 2D verschiebst du die Karte mit Maus, Finger oder Pfeiltasten. Der gelbe Pfeil zeigt die Fahrtrichtung.
       In 3D drehst du die Kamera durch Ziehen und verschiebst sie mit der rechten Maustaste oder zwei Fingern.
       Zum Zoomen nutze zwei Finger oder in 3D das Mausrad.</p>
     <p>Die Messwerte sind idealisiert und noch nicht am echten Roboter überprüft.
       L2, L1, R1 und R2 liegen in Fahrtrichtung von links nach rechts.</p>
-    <p><strong>Arbeitsauftrag</strong> Wähle das Hindernis und vergleiche die manuelle Fahrt mit dem
-      Beispielprogramm. Wie verändert sich der Ultraschallwert?</p>
+    <p><strong>Arbeitsauftrag</strong> Wähle das Szenario „Hindernis“ und das Beispiel „Abstand ausgeben“.
+      Drehe den Roboter und starte das Programm erneut. Wie verändert sich der Ultraschallwert?</p>
   </ToolDialog>;
 }
 
-export function Switcher<T extends string>({ label, options, value, onChange, disabled }: {
+export function Switcher<T extends string>({ label, options, value, onChange, disabled, icons }: {
   label: string;
   options: readonly T[];
   value: T;
   onChange: (choice: T) => void;
   disabled?: T;
+  icons?: Record<T, keyof typeof paths>;
 }) {
   return <div role="group" aria-label={label} className="mbot-switch">
-    {options.map(choice => <button key={choice} aria-pressed={choice === value} disabled={choice === disabled}
-      onClick={() => onChange(choice)}>{choice}</button>)}
+    {options.map(choice => <button key={choice} aria-label={choice} title={choice} aria-pressed={choice === value} disabled={choice === disabled}
+      onClick={() => onChange(choice)}>
+      {icons && <Icon name={icons[choice]} />}<span>{choice}</span>
+    </button>)}
   </div>;
 }

@@ -1,5 +1,8 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Icon, Switcher, ToolDialog } from './Controls';
+import { environments } from './environments';
+import type { Pose } from './simulation';
+import type { ProgramFeedback } from './blockly/program';
 import { Readings } from './Readings';
 import { SimulationView } from './SimulationView';
 import type { VisualizationProps } from './viewTypes';
@@ -21,16 +24,16 @@ type Mode = '2D' | '3D' | 'Beide';
 interface OutputProps extends VisualizationProps {
   visible: boolean;
   programming: boolean;
-  message: string;
-  error: boolean;
+  feedback: ProgramFeedback;
+  onScenarioChange: (index: number) => void;
+  onPlace?: (pose: Pose) => boolean;
   frameRate: number | null;
   overlays: VisualizationProps['overlays'] & { frameRate: boolean };
   onOverlays: (options: OutputProps['overlays']) => void;
-  motorControls: ReactNode;
 }
 
-export function Output({ visible, programming, message, error, frameRate, overlays, onOverlays,
-  motorControls, environment, snapshot, path }: OutputProps) {
+export function Output({ visible, programming, feedback, frameRate, overlays, onOverlays,
+  onScenarioChange, onPlace, environment, snapshot, path }: OutputProps) {
   const [mode, setMode] = useState<Mode>('2D');
   const [threeLoaded, setThreeLoaded] = useState(false);
   const [zoom, setZoom] = useState(1);
@@ -51,7 +54,12 @@ export function Output({ visible, programming, message, error, frameRate, overla
 
   return <div className="mbot-output">
     <div className="mbot-pane-header">
-      <strong>Simulation</strong>
+      <label className="mbot-scenario"><span>Szenario</span>
+        <select aria-label="Szenario" value={environments.indexOf(environment)}
+          onChange={event => onScenarioChange(Number(event.target.value))}>
+          {environments.map((item, index) => <option value={index} key={item.id}>{item.title}</option>)}
+        </select>
+      </label>
       <Switcher label="Ansicht" options={['2D', '3D', 'Beide']} value={mode} onChange={selectMode} />
       {mode !== '3D' && <div className="mbot-zoom">
         <button aria-label="Verkleinern" disabled={zoom <= 1} onClick={() => setZoom(Math.max(1, zoom - .25))}><Icon name="minus" /></button>
@@ -68,7 +76,7 @@ export function Output({ visible, programming, message, error, frameRate, overla
     </div>
     <div className="mbot-view">
       <div className="mbot-views">
-        {visible && mode !== '3D' && <SimulationView {...scene} zoom={zoom} onZoom={setZoom} pan={pan} onPan={setPan} />}
+        {visible && mode !== '3D' && <SimulationView key={environment.id} {...scene} onPlace={onPlace} zoom={zoom} onZoom={setZoom} pan={pan} onPan={setPan} />}
         {threeLoaded && <div className="mbot-three" hidden={mode === '2D'}>
           <Suspense fallback={<p>3D-Ansicht wird geladen …</p>}>
             <ThreeSimulationView {...scene} visible={visible && mode !== '2D'} onFallback={() => setMode('2D')} />
@@ -79,7 +87,6 @@ export function Output({ visible, programming, message, error, frameRate, overla
         {frameRate ?? '–'} FPS
       </span>}
     </div>
-    {motorControls}
-    <Readings snapshot={snapshot} programming={programming} message={message} error={error} />
+    <Readings snapshot={snapshot} programming={programming} feedback={feedback} />
   </div>;
 }

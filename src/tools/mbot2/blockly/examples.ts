@@ -29,6 +29,10 @@ const lineBranches: Block = {
 export const examples = {
   empty: { title: 'Leeres Programm', state: program() },
   movement: { title: 'Geradeaus fahren', state: program(chain(motors(50, 50), wait(2), block('robot_stop'))) },
+  distance: { title: 'Abstand ausgeben', state: program(chain(
+    block('text_print', { TEXT: block('text', {}, { TEXT: 'Abstand in cm' }) }),
+    block('text_print', { TEXT: block('robot_distance') }),
+  )) },
   square: { title: 'Quadrat fahren', state: program(block('controls_repeat_ext', {
     TIMES: num(4), DO: chain(motors(50, 50), wait(2), motors(50, -50), wait(0.53)),
   })) },

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Group, Panel, Separator, useGroupRef } from 'react-resizable-panels';
-import { Help, Switcher } from './Controls';
+import { Help, Icon, Switcher } from './Controls';
 
 type Focus = 'Programm' | 'Geteilt' | 'Simulation';
 type Direction = 'horizontal' | 'vertical';
@@ -62,9 +62,10 @@ export function Workspace({ toolbar, programming, editor, output }: WorkspacePro
       {toolbar}
       {programming && <div className="mbot-layout-options">
         <Switcher label="Arbeitsbereich" options={['Programm', 'Geteilt', 'Simulation']} value={focus}
+          icons={{ Programm: 'program', Geteilt: 'split', Simulation: 'simulation' }}
           disabled={direction ? undefined : 'Geteilt'} onChange={setPreferred} />
         <button title="Gleichmäßig aufteilen" aria-label="Gleichmäßig aufteilen" disabled={!direction}
-          onClick={equalize}>50/50</button>
+          onClick={equalize}><Icon name="equal" /><span>50/50</span></button>
       </div>}
       <Help />
     </div>

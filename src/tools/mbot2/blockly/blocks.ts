@@ -57,8 +57,15 @@ export const toolbox = {
     category('Bewegung', '210', ['robot_motors', 'robot_motor', 'robot_forward', 'robot_backward', 'robot_stop']),
     category('Sensoren', '175', ['robot_distance', 'robot_color', 'robot_brightness', 'robot_line', 'robot_encoder', 'robot_gyro', 'robot_reset_encoder', 'robot_reset_gyro']),
     category('Zeit', '290', ['robot_wait', 'robot_time']),
+    {
+      kind: 'category', name: 'Ausgabe', colour: '20',
+      contents: [
+        { kind: 'block', type: 'text_print', inputs: { TEXT: { shadow: { type: 'text', fields: { TEXT: 'Hallo!' } } } } },
+        { kind: 'block', type: 'text' },
+      ],
+    },
     category('Schleifen', '120', ['controls_repeat_ext', 'robot_forever', 'controls_whileUntil']),
-    category('Logik', '200', ['controls_if', 'logic_compare', 'logic_boolean', 'logic_operation', 'logic_negate', 'text']),
+    category('Logik', '200', ['controls_if', 'logic_compare', 'logic_boolean', 'logic_operation', 'logic_negate']),
     category('Mathematik', '230', ['math_number', 'math_arithmetic', 'math_single', 'math_round', 'math_trig']),
     { kind: 'category', name: 'Variablen', colour: '330', custom: 'VARIABLE' },
   ],
@@ -66,5 +73,5 @@ export const toolbox = {
 
 export const supportedTypes = new Set([
   'robot_start', 'variables_get', 'variables_set', 'math_change',
-  ...toolbox.contents.flatMap(category => 'contents' in category ? category.contents.map(block => block.type) : []),
+  ...toolbox.contents.flatMap(category => category.contents?.map(block => block.type) ?? []),
 ]);
