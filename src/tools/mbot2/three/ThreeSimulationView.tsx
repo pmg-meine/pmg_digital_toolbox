@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { Icon, ToolDialog } from '../Controls';
 import type { VisualizationProps } from '../viewTypes';
 import { createSimulationScene, type CameraPreset } from './scene';
 
-export default function ThreeSimulationView(props: VisualizationProps & { onFallback: () => void }) {
+export default function ThreeSimulationView(props: VisualizationProps & { visible: boolean; onFallback: () => void }) {
   const container = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
   const scene = useRef<ReturnType<typeof createSimulationScene> | null>(null);
@@ -12,7 +13,6 @@ export default function ThreeSimulationView(props: VisualizationProps & { onFall
 
   useEffect(() => {
     if (!container.current) return;
-    let frame = 0;
     let instance: ReturnType<typeof createSimulationScene>;
     try {
       instance = createSimulationScene(container.current, latest.current);
@@ -22,17 +22,12 @@ export default function ThreeSimulationView(props: VisualizationProps & { onFall
     }
     scene.current = instance;
     setPreset('overview');
-    function draw() {
-      instance.render(latest.current);
-      frame = requestAnimationFrame(draw);
-    }
-    frame = requestAnimationFrame(draw);
     const canvas = container.current.querySelector('canvas');
     let disposed = false;
     function dispose() {
       if (disposed) return;
       disposed = true;
-      cancelAnimationFrame(frame);
+
       canvas?.removeEventListener('webglcontextlost', contextLost);
       instance.dispose();
       scene.current = null;
@@ -45,6 +40,17 @@ export default function ThreeSimulationView(props: VisualizationProps & { onFall
     return dispose;
   }, [props.environment]);
 
+  useEffect(() => {
+    if (!props.visible || failed) return;
+    function draw() {
+      if (!scene.current) return;
+      scene.current.render(latest.current);
+      frame = requestAnimationFrame(draw);
+    }
+    let frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, [props.visible, props.environment, failed]);
+
   function selectCamera(next: CameraPreset) {
     setPreset(next);
     scene.current?.setCamera(next, latest.current.snapshot);
@@ -56,14 +62,16 @@ export default function ThreeSimulationView(props: VisualizationProps & { onFall
   </div>;
 
   return <>
-    <div ref={container} className="mbot-three-map" style={{ aspectRatio: `${props.environment.width} / ${props.environment.height}` }} />
-    <div className="mbot-camera-controls">
-      <label>Kamera <select value={preset} onChange={event => selectCamera(event.target.value as CameraPreset)}>
-        <option value="overview">Übersicht</option>
-        <option value="top">Draufsicht</option>
-        <option value="follow">Roboter folgen</option>
-      </select></label>
+    <div ref={container} className="mbot-three-map" />
+    <ToolDialog title="Kamera" className="mbot-camera" trigger={<Icon name="camera" />}>
+      <label>Perspektive
+        <select value={preset} onChange={event => selectCamera(event.target.value as CameraPreset)}>
+          <option value="overview">Übersicht</option>
+          <option value="top">Draufsicht</option>
+          <option value="follow">Roboter folgen</option>
+        </select>
+      </label>
       <button className="secondary-button" onClick={() => selectCamera(preset)}>Kamera zurücksetzen</button>
-    </div>
+    </ToolDialog>
   </>;
 }

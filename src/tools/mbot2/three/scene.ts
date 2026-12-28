@@ -66,6 +66,7 @@ export function createSimulationScene(container: HTMLElement, initial: Visualiza
   }
 
   function setCamera(next: CameraPreset, snapshot: VisualizationProps['snapshot']) {
+    customized = false;
     preset = next;
     controls.target.set(width / 2, 0, height / 2);
     if (next === 'top') {
@@ -81,6 +82,12 @@ export function createSimulationScene(container: HTMLElement, initial: Visualiza
     needsRender = true;
   }
 
+  // Refit untouched presets on aspect changes, preserving user orbit, zoom and pan.
+  let customized = false;
+  function markCustomized() { customized = true; }
+  controls.addEventListener('start', markCustomized);
+  renderer.domElement.addEventListener('keydown', markCustomized);
+
   function resize() {
     const { clientWidth, clientHeight } = container;
     if (!clientWidth || !clientHeight) return;
@@ -88,10 +95,10 @@ export function createSimulationScene(container: HTMLElement, initial: Visualiza
     renderer.setSize(clientWidth, clientHeight, false);
     camera.aspect = clientWidth / clientHeight;
     camera.updateProjectionMatrix();
+    if (!customized && preset !== 'follow') setCamera(preset, initial.snapshot);
     needsRender = true;
   }
   resize();
-  setCamera('overview', initial.snapshot);
   const observer = new ResizeObserver(resize);
   observer.observe(container);
 
@@ -123,6 +130,8 @@ export function createSimulationScene(container: HTMLElement, initial: Visualiza
     dispose() {
       observer.disconnect();
       controls.removeEventListener('change', cameraChanged);
+      controls.removeEventListener('start', markCustomized);
+      renderer.domElement.removeEventListener('keydown', markCustomized);
       controls.dispose();
       const geometries = new Set<THREE.BufferGeometry>();
       const materials = new Set<THREE.Material>();

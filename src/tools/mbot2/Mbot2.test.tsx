@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import Mbot2 from './Mbot2';
+import type { VisualizationProps } from './viewTypes';
+import { stubResizeObserver } from './resizeObserverStub';
+
+beforeEach(() => { stubResizeObserver(); });
+
+function click(name: string) {
+  fireEvent.click(screen.getByRole('button', { name }));
+}
 
 afterEach(() => {
   cleanup();
@@ -20,7 +28,7 @@ it('optionally displays the animation frame rate and clears it when paused', () 
   vi.stubGlobal('cancelAnimationFrame', cancelFrame);
 
   render(<Mbot2 />);
-  const checkbox = screen.getByRole('checkbox', { name: 'Bildrate (FPS)' });
+  const checkbox = screen.getByLabelText('Bildrate (FPS)');
   expect(screen.queryByTitle('Bildrate der laufenden Simulation')).toBeNull();
 
   fireEvent.click(checkbox);
@@ -41,7 +49,11 @@ it('optionally displays the animation frame rate and clears it when paused', () 
 });
 
 vi.mock('./three/ThreeSimulationView', () => ({
-  default: ({ snapshot }: { snapshot: { time: number } }) => <div data-testid="three-view">{snapshot.time}</div>,
+  default: ({ snapshot, path }: VisualizationProps) => <div data-testid="three-view"
+    data-position={`translate(${snapshot.x} ${snapshot.y})`}
+    data-path={path.map(point => `${point.x},${point.y}`).join(' ')}>
+    {snapshot.time}
+  </div>,
 }));
 
 it('switches visualization modes during execution without resetting telemetry or controls', async () => {
@@ -60,12 +72,12 @@ it('switches visualization modes during execution without resetting telemetry or
     nextFrame(200);
   });
   expect(screen.getByText('0.2 s')).toBeTruthy();
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Missionszonen' }));
+  fireEvent.click(screen.getByLabelText('Missionszonen'));
   await act(async () => {
-    fireEvent.change(screen.getByLabelText('Ansicht'), { target: { value: '3d' } });
+    click('3D');
   });
   expect(screen.getByTestId('three-view')).toBeTruthy();
-  expect((screen.getByRole('checkbox', { name: 'Missionszonen' }) as HTMLInputElement).checked).toBe(false);
+  expect((screen.getByLabelText('Missionszonen') as HTMLInputElement).checked).toBe(false);
   expect(screen.getByText('0.2 s')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
   act(() => {
@@ -75,7 +87,7 @@ it('switches visualization modes during execution without resetting telemetry or
   fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
   const time = screen.getByText(/^[0-9]+\.[0-9] s$/).textContent;
   expect(Number.parseFloat(time!)).toBeGreaterThan(.2);
-  fireEvent.change(screen.getByLabelText('Ansicht'), { target: { value: '2d' } });
+  click('2D');
   expect(screen.getByText(time!)).toBeTruthy();
   expect(screen.getByRole('img', { name: /Draufsicht/ })).toBeTruthy();
 });
@@ -123,25 +135,50 @@ it('keeps Blockly execution and workspace intact while switching views', async (
     await vi.dynamicImportSettled();
   });
   const workspace = screen.getByTestId('blockly-workspace');
+  fireEvent.click(screen.getByLabelText('Fahrspur'));
   fireEvent.click(screen.getByRole('button', { name: 'Start' }));
   act(() => {
     vi.advanceTimersByTime(200);
     nextFrame(200);
   });
   expect(screen.getByText('50 / 50 U/min')).toBeTruthy();
-  await act(async () => {
-    fireEvent.change(screen.getByLabelText('Ansicht'), { target: { value: '3d' } });
+  await act(async () => { click('Beide'); });
+  expect(screen.getByRole('img', { name: /Draufsicht/ })).toBeTruthy();
+  expect(Number(screen.getByTestId('three-view').textContent)).toBeCloseTo(.2, 1);
+  click('Programm');
+  expect(screen.queryByRole('img', { name: /Draufsicht/ })).toBeNull();
+  expect(document.querySelector('#output')?.hasAttribute('inert')).toBe(true);
+  act(() => {
+    vi.advanceTimersByTime(100);
+    nextFrame(300);
   });
+  click('Simulation');
+  expect(document.querySelector('#editor')?.hasAttribute('inert')).toBe(true);
+  expect(Number(screen.getByTestId('three-view').textContent)).toBeCloseTo(.3, 1);
+  click('Geteilt');
+  expect(screen.getByRole('button', { name: 'Beide', pressed: true })).toBeTruthy();
+  const map = screen.getByRole('img', { name: /Draufsicht/ });
+  const scene = screen.getByTestId('three-view');
+  expect(map.querySelector('g[transform]')?.getAttribute('transform')).toContain(scene.dataset.position);
+  expect(map.querySelector('polyline')?.getAttribute('points')).toBe(scene.dataset.path);
   expect(screen.getByTestId('blockly-workspace')).toBe(workspace);
-  expect(screen.getByText('0.2 s')).toBeTruthy();
+  expect(screen.getByText('0.3 s')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
   act(() => { vi.advanceTimersByTime(1000); });
+  click('Programmausgabe');
   expect(screen.getByText('Programm pausiert.')).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Ansicht'), { target: { value: '2d' } });
+  click('Panel einklappen');
+  click('Programm');
+  click('Geteilt');
+  expect(screen.getByRole('button', { name: 'Programmausgabe', pressed: true })).toBeTruthy();
+  expect(screen.queryByText('Programm pausiert.')).toBeNull();
+  click('Panel ausklappen');
+  click('2D');
   fireEvent.click(screen.getByRole('button', { name: 'Fortsetzen' }));
   act(() => { vi.advanceTimersByTime(500); });
   expect(screen.getByText('Programm beendet.')).toBeTruthy();
   expect(screen.getByText('0.5 s')).toBeTruthy();
+  click('Messwerte');
   expect(screen.getByText('150° / 150°')).toBeTruthy();
   expect(screen.getByText('0 / 0 U/min')).toBeTruthy();
   expect(screen.getByTestId('blockly-workspace')).toBe(workspace);

@@ -155,3 +155,29 @@ Blockly 12.5.1 and JS-Interpreter 6.0.2 (Apache-2.0) run locally; only the
 Blockly media needed by the editor is served from the same origin under the
 Vite base path. The media directory contains the license and attribution.
 Audio feedback is disabled. See `public/mbot2-third-party-licenses.txt` for notices.
+
+## Responsive workspace
+
+`Workspace` arranges one editor (including its own header actions) and one
+output pane. The toolbar and both pane contents come from the parent.
+`Mbot2` owns the simulation runtime, execution and shared snapshot. To use
+another editor later, supply its content and toolbar actions in the same
+slots and connect its controller in the parent.
+
+The simulator imports the MIT-licensed `Group`, `Panel` and `Separator`
+from react-resizable-panels 4.28.1. Drag the divider or focus it and use
+arrow keys. A ResizeObserver selects a split from the available dimensions.
+Only pointer and keyboard layout changes update the two in-memory percentages.
+The 50/50 button resets the current orientation. Layout changes do not use
+storage or make any network requests.
+
+Focused panes stay mounted with the other pane inert and hidden. Blockly
+resizes on reveal. The output owns the 2D pan and zoom and keeps the Three.js
+scene after first use, suspending its animation frames when hidden. **Beide**
+passes the same snapshot, path and overlays to both views. **Messwerte**
+shows the four probes in physical order. **RGB** opens detailed live readings.
+
+Screenshots from the static preview in Chromium show the
+[desktop split at 1440 × 900](screenshots/desktop.png),
+[focused tablet editor at 1024 × 768](screenshots/tablet.png) and
+[simultaneous 2D and 3D views at 1024 × 768](screenshots/dual.png).

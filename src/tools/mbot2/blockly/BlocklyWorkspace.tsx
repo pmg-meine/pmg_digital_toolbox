@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import * as Blockly from 'blockly/core';
+import { Icon, ToolDialog } from '../Controls';
 import { toolbox } from './blocks';
 import { examples } from './examples';
 import { generateProgram } from './generator';
@@ -44,7 +45,6 @@ export default forwardRef<ProgrammingHandle, {
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
   const [message, setMessage] = useState('');
-  const [example, setExample] = useState<keyof typeof examples>('movement');
   const file = useRef<HTMLInputElement>(null);
 
   useImperativeHandle(ref, () => ({
@@ -68,12 +68,23 @@ export default forwardRef<ProgrammingHandle, {
   useEffect(() => {
     const editor = Blockly.inject(host.current!, {
       toolbox, media: import.meta.env.BASE_URL + 'mbot2-blockly-media/', sounds: false,
-      maxBlocks: 1000, trashcan: true, zoom: { controls: true, wheel: true, pinch: true, startScale: 0.85 },
+      maxBlocks: 1000, trashcan: true, zoom: { controls: false, wheel: true, pinch: true, startScale: 0.85 },
       move: { scrollbars: true, drag: true, wheel: true },
     });
     workspace.current = editor;
     load(editor, examples.empty.state);
-    const resize = new ResizeObserver(() => Blockly.svgResize(editor));
+    // Blockly also handles window resize, even when the host is hidden during rotation.
+    let hiddenOffset: { scrollX: number; scrollY: number } | undefined;
+    const resize = new ResizeObserver(([entry]) => {
+      if (!entry.contentRect.width || !entry.contentRect.height) {
+        hiddenOffset ??= { scrollX: editor.scrollX, scrollY: editor.scrollY };
+        return;
+      }
+      const { scrollX, scrollY } = hiddenOffset ?? editor;
+      hiddenOffset = undefined;
+      Blockly.svgResize(editor);
+      editor.scroll(scrollX, scrollY);
+    });
     resize.observe(host.current!);
     const updateTheme = () => editor.setTheme(document.documentElement.dataset.theme === 'dark' ? darkTheme : Blockly.Themes.Classic);
     const observer = new MutationObserver(updateTheme);
@@ -82,7 +93,13 @@ export default forwardRef<ProgrammingHandle, {
     editor.addChangeListener(event => {
       if (!event.isUiEvent && savingRef.current) {
         try { localStorage.setItem(storageKey, encodeProgram(editor)); }
-        catch { setMessage('Lokales Speichern fehlgeschlagen.'); }
+        catch {
+          savingRef.current = false;
+          setSaving(false);
+          const message = 'Lokales Speichern fehlgeschlagen.';
+          setMessage(message);
+          if (!lockedRef.current) onFeedback({ status: 'error', message, block: null });
+        }
       }
     });
     onReady(true);
@@ -93,12 +110,16 @@ export default forwardRef<ProgrammingHandle, {
       editor.dispose();
       workspace.current = null;
     };
-  }, [onReady]);
+  }, [onReady, onFeedback]);
 
   useEffect(() => { workspace.current?.highlightBlock(activeBlock); }, [activeBlock]);
 
   function replace(state: WorkspaceState) {
-    if (workspace.current) load(workspace.current, state);
+    if (!workspace.current) return;
+    load(workspace.current, state);
+    workspace.current.scroll(0, 0);
+    setMessage('');
+    onFeedback({ status: 'idle', message: '', block: null });
   }
 
   function enableSaving(enabled: boolean) {
@@ -120,43 +141,69 @@ export default forwardRef<ProgrammingHandle, {
     }
   }
 
+  function exportFile() {
+    if (!workspace.current) return;
+    const url = URL.createObjectURL(new Blob([encodeProgram(workspace.current)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'mbot2-programm.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  async function importFile(selected: File) {
+    try {
+      if (selected.size > 500_000) throw new Error('Die Programmdatei ist zu groß.');
+      const state = decodeProgram(await selected.text());
+      if (lockedRef.current) throw new Error('Bitte stoppe das laufende Programm vor dem Import.');
+      replace(state);
+      setMessage('Programm geladen.');
+    } catch (error) {
+      setMessage(String(error));
+      if (!lockedRef.current) onFeedback({ status: 'error', message: String(error), block: null });
+    }
+  }
+
   return <section className="mbot-programming">
-    <div className="mbot-program-toolbar">
-      <label>Beispiele <select value={example} disabled={locked} onChange={event => setExample(event.target.value as keyof typeof examples)}>
+    <div className="mbot-pane-header">
+      <strong>Blockly</strong>
+      <button title="Rückgängig" aria-label="Rückgängig" disabled={locked}
+        onClick={() => workspace.current?.undo(false)}><Icon name="undo" /></button>
+      <button title="Wiederholen" aria-label="Wiederholen" disabled={locked}
+        onClick={() => workspace.current?.undo(true)}><Icon name="redo" /></button>
+      <div className="mbot-editor-zoom" inert={locked}>
+        <button aria-label="Blöcke verkleinern" onClick={() => workspace.current?.zoomCenter(-1)}><Icon name="minus" /></button>
+        <button aria-label="Blöcke einpassen" onClick={() => workspace.current?.zoomToFit()}><Icon name="fit" /></button>
+        <button aria-label="Blöcke vergrößern" onClick={() => workspace.current?.zoomCenter(1)}><Icon name="plus" /></button>
+      </div>
+      <select aria-label="Beispiele" title="Beispiel laden" value="" disabled={locked} onChange={event => {
+        replace(examples[event.target.value as keyof typeof examples].state);
+      }}>
+        <option value="" disabled>Beispiele</option>
         {Object.entries(examples).map(([key, item]) => <option key={key} value={key}>{item.title}</option>)}
-      </select></label>
-      <button className="secondary-button" disabled={locked} onClick={() => replace(examples[example].state)}>Laden</button>
-      <button className="secondary-button" disabled={locked} onClick={() => replace(examples.empty.state)}>Neu</button>
-      <button className="secondary-button" disabled={locked} onClick={() => workspace.current?.undo(false)}>Rückgängig</button>
-      <button className="secondary-button" disabled={locked} onClick={() => workspace.current?.undo(true)}>Wiederholen</button>
+      </select>
+      <ToolDialog title="Datei" trigger={<><Icon name="folder" /><span>Datei</span></>}>
+        <div className="mbot-files">
+          <button className="secondary-button" disabled={locked} onClick={() => {
+            replace(examples.empty.state);
+            setMessage('Neues Programm angelegt.');
+          }}>Neu</button>
+          <button className="secondary-button" disabled={locked} onClick={() => file.current?.click()}>Importieren</button>
+          <input ref={file} type="file" accept=".json,application/json" hidden onChange={event => {
+            const selected = event.target.files?.[0];
+            event.target.value = '';
+            if (selected) void importFile(selected);
+          }} />
+          <button className="secondary-button" onClick={exportFile}>Exportieren</button>
+        </div>
+        <label><input type="checkbox" checked={saving} disabled={locked}
+          onChange={event => enableSaving(event.target.checked)} />
+          Lokal automatisch speichern (gespeichertes Programm laden)
+        </label>
+        <button className="secondary-button" disabled={locked} onClick={() => enableSaving(false)}>Lokale Kopie löschen</button>
+        <p role="status">{message}</p>
+      </ToolDialog>
     </div>
     <div className="mbot-blockly-host" inert={locked} ref={host} aria-label="Blockly-Programmierfläche" />
-    <div className="mbot-program-toolbar">
-      <button className="secondary-button" disabled={locked} onClick={() => file.current?.click()}>Importieren</button>
-      <input ref={file} type="file" accept=".json,application/json" hidden onChange={async event => {
-        const selected = event.target.files?.[0];
-        event.target.value = '';
-        if (!selected) return;
-        try {
-          if (selected.size > 500_000) throw new Error('Die Programmdatei ist zu groß.');
-          const state = decodeProgram(await selected.text());
-          if (lockedRef.current) throw new Error('Bitte stoppe das laufende Programm vor dem Import.');
-          replace(state);
-          setMessage('Programm geladen.');
-        } catch (error) { setMessage(String(error)); }
-      }} />
-      <button className="secondary-button" onClick={() => {
-        if (!workspace.current) return;
-        const url = URL.createObjectURL(new Blob([encodeProgram(workspace.current)], { type: 'application/json' }));
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'mbot2-programm.json';
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 0);
-      }}>Exportieren</button>
-      <label><input type="checkbox" checked={saving} disabled={locked} onChange={event => enableSaving(event.target.checked)} /> Lokal automatisch speichern (gespeichertes Programm laden)</label>
-      <button className="secondary-button" disabled={locked} onClick={() => enableSaving(false)}>Lokale Kopie löschen</button>
-    </div>
-    <p role="status">{message}</p>
   </section>;
 });

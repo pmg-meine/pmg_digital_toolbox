@@ -1,31 +1,38 @@
-import { useCallback, lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { controllers, robotModel, Simulation } from './simulation';
 import { environments } from './environments';
-import { SimulationView } from './SimulationView';
+import { Icon, ToolDialog } from './Controls';
+import { Workspace } from './Workspace';
+import { Output } from './Output';
 import { SimulationRuntime, simulationStep } from './runtime';
 import type { ProgrammingHandle } from './blockly/BlocklyWorkspace';
 import type { ProgramFeedback } from './blockly/program';
 import './mbot2.css';
 
 const BlocklyWorkspace = lazy(() => import('./blockly/BlocklyWorkspace'));
-const ThreeSimulationView = lazy(() => import('./three/ThreeSimulationView'));
 
-const overlayOptions = [
-  ['grid', 'Raster'],
-  ['zones', 'Missionszonen'],
-  ['rays', 'Ultraschallstrahlen'],
-  ['trajectory', 'Fahrspur'],
-  ['footprint', 'Umriss'],
-  ['sensors', 'Bodensensoren'],
-  ['frameRate', 'Bildrate (FPS)'],
-] as const;
+function Motor({ side, value, onChange }: {
+  side: string;
+  value: number;
+  onChange: (rpm: number) => void;
+}) {
+  return <label>Motor {side}
+    <input type="range" min={-robotModel.maxRpm} max={robotModel.maxRpm}
+      value={value} onChange={event => onChange(Number(event.target.value))} />
+    <span>{value} U/min</span>
+  </label>;
+}
+
+const statusLabels = {
+  idle: 'Bereit', running: 'Läuft', paused: 'Pausiert',
+  finished: 'Beendet', stopped: 'Gestoppt', error: 'Fehler',
+};
 
 export default function Mbot2() {
-  const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d');
   const [scenario, setScenario] = useState(0);
   const [controller, setController] = useState('manual');
   const [running, setRunning] = useState(false);
-  const [programWidth, setProgramWidth] = useState(50);
+  const [stopped, setStopped] = useState(false);
   const [blocklyLoaded, setBlocklyLoaded] = useState(false);
   const [blocklyReady, setBlocklyReady] = useState(false);
   const programming = useRef<ProgrammingHandle>(null);
@@ -44,8 +51,6 @@ export default function Mbot2() {
     grid: true, zones: true, rays: false, trajectory: false, footprint: false, sensors: true, frameRate: false,
   });
   const [frameRate, setFrameRate] = useState<number | null>(null);
-  const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
   const [runtime, setRuntime] = useState(() => new SimulationRuntime(new Simulation(environments[0])));
   const [snapshot, setSnapshot] = useState(() => runtime.simulation.snapshot());
   const command = useRef(controllers.demo);
@@ -60,13 +65,9 @@ export default function Mbot2() {
     onFeedback({ status: 'idle', message: '', block: null });
     const nextRuntime = new SimulationRuntime(new Simulation(environments[index]));
     setRuntime(nextRuntime);
+    setStopped(false);
     setRunning(false);
     setSnapshot(nextRuntime.simulation.snapshot());
-  }
-
-  function resetView() {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
   }
 
   useEffect(() => {
@@ -143,129 +144,86 @@ export default function Mbot2() {
         setRunning(programming.current?.start() ?? false);
       }
     } else {
+      setStopped(false);
       setRunning(true);
     }
   }
 
-  const selectors = <>
-    <label>Szenario <select value={scenario} onChange={event => {
-      const index = Number(event.target.value);
-      setScenario(index);
-      reset(index);
-      resetView();
-    }}>
-      {environments.map((environment, index) => <option value={index} key={environment.id}>{environment.title}</option>)}
-    </select></label>
-    <label>Steuerung <select value={controller} onChange={event => {
-      setController(event.target.value);
-      if (event.target.value === 'blockly') setBlocklyLoaded(true);
-      reset();
-    }}>
-      <option value="manual">Manuell</option>
-      <option value="blockly">Blockly</option>
-      <option value="demo">Bewegung demonstrieren</option>
-      <option value="obstacle">Vor Hindernis anhalten</option>
-      <option value="line">Linie folgen</option>
-    </select></label>
-  </>;
-  const buttons = (
-    <div className="mbot-buttons">
-      <button className="primary-button" disabled={isBlockly && !blocklyReady} onClick={toggleRunning}>{running ? 'Pause' : (isBlockly ? feedback.status === 'paused' : snapshot.time > 0) ? 'Fortsetzen' : 'Start'}</button>
-      <button className="secondary-button" onClick={() => {
-        setRunning(false);
-        programming.current?.stop(runtime.simulation);
-        runtime.simulation.stop();
-        setSnapshot(runtime.simulation.snapshot());
-      }}>Stopp</button>
-      <button className="secondary-button" onClick={() => reset()}>Zurücksetzen</button>
-    </div>
-  );
+  function stop() {
+    setRunning(false);
+    setStopped(true);
+    programming.current?.stop(runtime.simulation);
+    runtime.simulation.stop();
+    setSnapshot(runtime.simulation.snapshot());
+  }
 
-  return <div className="mbot sim-content">
-    <p className="mbot-intro">Steuere den virtuellen mBot2 und beobachte Motoren und Sensoren. Die Werte sind idealisiert und noch nicht am echten Roboter überprüft.</p>
-    {isBlockly && <div className="mbot-program-runbar">{selectors}{buttons}
-      <label className="mbot-program-width">Programmierfläche
-        <input aria-label="Breite der Programmierfläche" type="range" min="40" max="65" value={programWidth}
-          onChange={event => setProgramWidth(Number(event.target.value))} />
+  const paused = isBlockly ? feedback.status === 'paused' : !running && !stopped && snapshot.time > 0;
+  function runStatus() {
+    if (isBlockly) return feedback.status;
+    if (running) return 'running';
+    if (stopped) return 'stopped';
+    return paused ? 'paused' : 'idle';
+  }
+
+  const status = runStatus();
+  const error = status === 'error';
+  const toolbar = <>
+    <div className="mbot-selectors">
+      <label>Szenario
+        <select value={scenario} onChange={event => {
+          const index = Number(event.target.value);
+          setScenario(index);
+          reset(index);
+        }}>
+          {environments.map((environment, index) =>
+            <option value={index} key={environment.id}>{environment.title}</option>)}
+        </select>
       </label>
-    </div>}
-    <div className={isBlockly ? 'mbot-layout mbot-blockly-layout' : 'mbot-layout'}
-      style={isBlockly ? { '--program-width': programWidth + 'fr', '--view-width': (100 - programWidth) + 'fr' } as CSSProperties : undefined}>
-      {blocklyLoaded && <div className="mbot-program-column" hidden={!isBlockly}>
-        <Suspense fallback={<p>Blockly wird geladen …</p>}>
-          <BlocklyWorkspace ref={programming} onReady={setBlocklyReady} onFeedback={onFeedback} activeBlock={feedback.block} locked={programLocked} />
-        </Suspense>
-      </div>}
-      <div>
-        <div className="mbot-mode">
-          <label>Ansicht <select value={viewMode} onChange={event => setViewMode(event.target.value as '2d' | '3d')}>
-            <option value="2d">2D</option>
-            <option value="3d">3D</option>
-          </select></label>
-        </div>
-        <div className="mbot-view">
-          {viewMode === '2d' ? <SimulationView environment={environments[scenario]} snapshot={snapshot}
-            path={runtime.trajectory} overlays={overlays}
-            zoom={zoom} onZoom={setZoom} pan={pan} onPan={setPan} /> :
-            <Suspense fallback={<p className="mbot-3d-error">3D-Ansicht wird geladen …</p>}>
-              <ThreeSimulationView environment={environments[scenario]} snapshot={snapshot}
-                path={runtime.trajectory} overlays={overlays} onFallback={() => setViewMode('2d')} />
-            </Suspense>}
-          {overlays.frameRate && <span className="mbot-frame-rate" title="Bildrate der laufenden Simulation">
-            {running ? frameRate ?? '–' : '–'} FPS
-          </span>}
-        </div>
-        <div className="mbot-options">
-          {overlayOptions.map(([key, label]) => <label key={key}>
-            <input type="checkbox" checked={overlays[key]}
-              onChange={event => setOverlays({ ...overlays, [key]: event.target.checked })} />
-            {label}
-          </label>)}
-          {viewMode === '2d' && <><label>Zoom <input type="range" min="1" max="4" step="0.1" value={zoom}
-            onChange={event => setZoom(Number(event.target.value))} /></label>
-          <button className="secondary-button" onClick={resetView}>Ansicht zurücksetzen</button></>}
-        </div>
-        <p>{viewMode === '2d'
-          ? 'Ansicht mit Maus, Finger oder Pfeiltasten verschieben. Gelber Pfeil: Fahrtrichtung.'
-          : 'Ziehen zum Drehen, Mausrad oder zwei Finger zum Zoomen. Rechts ziehen oder mit zwei Fingern verschieben.'}</p>
-      </div>
-      <div className="mbot-controls">
-        {!isBlockly && selectors}
-        {controller === 'manual' && <>
-          <label>Motor links: {left} U/min
-            <input type="range" min={-robotModel.maxRpm} max={robotModel.maxRpm}
-              value={left} onChange={event => setLeft(Number(event.target.value))} />
-          </label>
-          <label>Motor rechts: {right} U/min
-            <input type="range" min={-robotModel.maxRpm} max={robotModel.maxRpm}
-              value={right} onChange={event => setRight(Number(event.target.value))} />
-          </label>
-        </>}
-        {!isBlockly && buttons}
-        {isBlockly && <div className="mbot-program-console" role="status">
-          <h3>Programmausgabe</h3>
-          <p>{feedback.message || 'Bereit'}</p>
-        </div>}
-        <h3>Messwerte</h3>
-        <dl>
-          <dt>Zeit</dt><dd>{snapshot.time.toFixed(1)} s</dd>
-          <dt>Motoren links / rechts</dt><dd>{snapshot.left.toFixed(0)} / {snapshot.right.toFixed(0)} U/min</dd>
-          <dt>Encoder links / rechts</dt><dd>{snapshot.leftEncoder.toFixed(0)}° / {snapshot.rightEncoder.toFixed(0)}°</dd>
-          <dt>Ultraschall</dt><dd>{snapshot.distance.toFixed(1)} cm</dd>
-          <dt>Richtung</dt><dd>{(snapshot.heading * 180 / Math.PI).toFixed(0)}°</dd>
-          <dt>Gyroskop</dt><dd>{snapshot.gyro.toFixed(0)}°</dd>
-          <dt>Kollision</dt><dd>{snapshot.collision ? 'Ja' : 'Nein'}</dd>
-          <dt>Mission</dt><dd>{snapshot.mission}</dd>
-        </dl>
-        <h3>Bodensensoren (links → rechts)</h3>
-        <ol className="mbot-sensors">
-          {snapshot.sensors.map((sensor, index) => <li key={index}>
-            <span className="mbot-swatch" style={{ backgroundColor: `rgb(${sensor.rgb.join(',')})` }} />
-            <span>{['L2', 'L1', 'R1', 'R2'][index]} · {sensor.color} · RGB {sensor.rgb.join('/')} · Helligkeit {sensor.brightness}{sensor.line && ' · Linie'}</span>
-          </li>)}
-        </ol>
+      <label>Steuerung
+        <select value={controller} onChange={event => {
+          setController(event.target.value);
+          if (event.target.value === 'blockly') setBlocklyLoaded(true);
+          reset();
+        }}>
+          <option value="manual">Manuell</option>
+          <option value="blockly">Blockly</option>
+          <option value="demo">Bewegungsdemo</option>
+          <option value="obstacle">Hindernisstopp</option>
+          <option value="line">Linie folgen</option>
+        </select>
+      </label>
+    </div>
+    <div className="mbot-run">
+      <button className="primary-button" disabled={isBlockly && !blocklyReady} onClick={toggleRunning}>
+        <Icon name={running ? 'pause' : 'play'} />{running ? 'Pause' : paused ? 'Fortsetzen' : 'Start'}
+      </button>
+      <button className="mbot-stop" onClick={stop}><Icon name="stop" />Stopp</button>
+      <button aria-label="Zurücksetzen" title="Simulation zurücksetzen" onClick={() => reset()}>
+        <Icon name="reset" /><span>Zurücksetzen</span>
+      </button>
+      <div className="mbot-state" data-running={running}>
+        {error ? <ToolDialog title="Fehler anzeigen" className="mbot-error" trigger="! Fehler">
+          <p role="alert">{feedback.message}</p>
+        </ToolDialog> : <strong role="status">{snapshot.collision ? 'Kollision' : statusLabels[status]}</strong>}
+        <span>{snapshot.time.toFixed(1)} s</span>
       </div>
     </div>
-    <p><strong>Arbeitsauftrag:</strong> Wähle das Hindernis und vergleiche die manuelle Fahrt mit dem Beispielprogramm. Wie verändert sich der Ultraschallwert?</p>
+  </>;
+
+  return <div className="mbot">
+    <Workspace toolbar={toolbar} programming={isBlockly}
+      editor={blocklyLoaded && <Suspense fallback={<p>Blockly wird geladen …</p>}>
+        <BlocklyWorkspace ref={programming} onReady={setBlocklyReady} onFeedback={onFeedback}
+          activeBlock={feedback.block} locked={programLocked} />
+      </Suspense>}
+      output={visible => <Output visible={visible} programming={isBlockly}
+        message={feedback.message} error={error} environment={environments[scenario]}
+        snapshot={snapshot} path={runtime.trajectory} overlays={overlays} onOverlays={setOverlays}
+        frameRate={running ? frameRate : null}
+        motorControls={controller === 'manual' && <div className="mbot-motors">
+          <Motor side="links" value={left} onChange={setLeft} />
+          <Motor side="rechts" value={right} onChange={setRight} />
+        </div>} />}
+    />
   </div>;
 }
