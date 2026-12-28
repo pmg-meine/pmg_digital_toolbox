@@ -11,19 +11,34 @@
 }
 .rover-board {
   position: relative;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.rover canvas {
+.rover-board > svg,
+.rover-board > canvas {
+  position: relative;
   display: block;
   width: 100%;
   border-radius: 8px;
 }
-.rover-board:has(button) canvas {
+.rover-board > canvas {
+  position: absolute;
+  inset: 0;
+}
+.rover-board.editable {
   cursor: crosshair;
+}
+.rover-hit {
+  position: absolute;
+  cursor: grab;
+  touch-action: pinch-zoom;
+}
+.rover-board.dragging,
+.rover-board.dragging .rover-hit {
+  cursor: grabbing;
 }
 .rover-cursor {
   position: absolute;
-  width: 6.25%;
-  height: calc(100% / 12);
   background: transparent;
   padding: 0;
   border: none;
@@ -209,5 +224,54 @@
   }
   .rover :is(textarea, button, select, summary) {
     scroll-margin-top: 120px;
+  }
+}
+
+.rover-palette {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.rover-palette button {
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 2px;
+}
+.rover-selection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+.rover-selection strong {
+  margin-right: auto;
+}
+.rover-selection button {
+  padding-inline: 12px;
+}
+.rover .rover-objects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 0;
+  margin: 4px 0 12px;
+  list-style: none;
+}
+.rover-objects button[aria-pressed="true"] {
+  outline: 2px solid var(--purple);
+}
+@container (max-width: 485px) {
+  .rover-palette {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (max-width: 430px) {
+  .rover-selection strong {
+    width: 100%;
+  }
+  .rover-selection button {
+    flex: auto;
+    padding-inline: 6px;
   }
 }

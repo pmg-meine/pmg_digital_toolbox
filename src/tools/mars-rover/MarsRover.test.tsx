@@ -11,7 +11,6 @@ import MarsRover from "./MarsRover";
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   render(<MarsRover />);
 });
 
@@ -49,6 +48,7 @@ it("paces movement and cancels pending steps on pause and reset", () => {
 
 it("keeps keyboard edits across reset and stops at a hill with a temporary message", () => {
   click(/Feld 3, 6/);
+  click(/Drehen/);
   click("Hügel");
   fireEvent.keyDown(screen.getByRole("button", { name: /Feld/ }), {
     key: "ArrowDown",
@@ -157,4 +157,122 @@ it("buffers an outstanding frame during pause and cancels work on unmount", () =
   advance(2000);
   expect(worker.terminate).toHaveBeenCalledOnce();
   expect(worker.postMessage).toHaveBeenCalledTimes(2);
+});
+
+function board() {
+  const view = screen.getByRole("img", { name: /Marslandschaft/ });
+  const rect = new DOMRect(10, 20, 400, 300);
+  vi.spyOn(view.parentElement!, "getBoundingClientRect").mockReturnValue(rect);
+  function point(x: number, y: number) {
+    return {
+      clientX: rect.left + (x + 0.5) * 25,
+      clientY: rect.top + (y + 0.5) * 25,
+    };
+  }
+  return {
+    view,
+    tap(x: number, y: number) {
+      fireEvent.click(view, point(x, y));
+    },
+    pointer(type: string, x: number, y: number) {
+      const event = new MouseEvent(type, { bubbles: true, ...point(x, y) });
+      Object.assign(event, { isPrimary: true, pointerId: 1 });
+      fireEvent(view, event);
+    },
+  };
+}
+
+it("renders SVG actors and the message at logical coordinates", () => {
+  const { view } = board();
+  expect(view.getAttribute("viewBox")).toBe("0 0 800 600");
+  expect(view.parentElement?.querySelector("canvas")).toBeNull();
+  expect(view.querySelector("text")?.textContent).toBe("Ich bin bereit");
+  const rover = view.querySelector('[data-actor="rover"]');
+  expect(rover?.getAttribute("transform")).toBe("translate(150 300)");
+  expect(rover?.querySelector("path")).toBeTruthy();
+  click("Rover");
+  click(/Feld 3, 6/);
+  expect(rover?.querySelector("g")?.getAttribute("transform")).toBe(
+    "rotate(90 25 25)",
+  );
+});
+
+it("selects, moves and deletes a covered actor independently of the rover", () => {
+  const { tap, view } = board();
+  tap(3, 6);
+  click("Verschieben");
+  tap(6, 6);
+  expect(screen.getByRole("status").textContent).toContain("(6, 6)");
+  tap(6, 6);
+  expect(
+    view.parentElement?.parentElement?.querySelector(".rover-selection strong")
+      ?.textContent,
+  ).toBe("Gestein (6, 6)");
+  tap(1, 1);
+  expect(
+    view.querySelector('[data-actor="rock"]')?.getAttribute("transform"),
+  ).toBe("translate(50 50)");
+  click("Löschen");
+  expect(view.querySelectorAll('[data-actor="rock"]')).toHaveLength(1);
+  expect(screen.getByRole("status").textContent).toContain("(6, 6)");
+});
+
+it("supports keyboard selection and deletion, then requires a new rover before execution", () => {
+  vi.stubGlobal("Worker", TestWorker);
+  const cursor = screen.getByRole("button", { name: /Feld 3, 6/ });
+  fireEvent.click(cursor);
+  fireEvent.keyDown(cursor, { key: "ArrowDown" });
+  fireEvent.click(cursor);
+  expect(screen.getByRole("status").textContent).toContain("(3, 7)");
+  fireEvent.keyDown(cursor, { key: "Delete" });
+  for (const name of [
+    "Act",
+    "Run",
+    "Kompilieren",
+    "Schritt",
+    "Geradeaus fahren",
+  ]) {
+    expect(
+      (screen.getByRole("button", { name }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  }
+  expect(screen.getByRole("status").textContent).toContain(
+    "Platziere einen Rover",
+  );
+  click("Rover");
+  fireEvent.click(cursor);
+  click("Act");
+  const worker = TestWorker.current;
+  expect(worker.postMessage).toHaveBeenCalledWith(
+    expect.objectContaining({
+      layout: expect.objectContaining({ rover: { x: 3, y: 7, rotation: 0 } }),
+    }),
+  );
+  worker.reply({ kind: "compiled" });
+  worker.reply(frame(5, true));
+  expect(screen.queryByRole("button", { name: /Feld/ })).toBeNull();
+  click("Zurücksetzen");
+  expect(screen.getByRole("status").textContent).toContain("(3, 7)");
+});
+
+it("previews snapped drags, cancels cleanly and keeps a committed drag across reset", () => {
+  const { pointer, view } = board();
+  Object.assign(view.parentElement!, { setPointerCapture: vi.fn() });
+  const marker = () =>
+    view.querySelector('[data-actor="marker"]')?.getAttribute("transform");
+  pointer("pointerdown", 11, 8);
+  pointer("pointermove", 1, 2);
+  expect(marker()).toBe("translate(50 100)");
+  pointer("pointercancel", 1, 2);
+  expect(marker()).toBe("translate(550 400)");
+  pointer("pointerdown", 11, 8);
+  pointer("pointerup", 2, 0);
+  expect(marker()).toBe("translate(550 400)");
+  pointer("pointerdown", 11, 8);
+  pointer("pointermove", 2, 1);
+  pointer("pointerup", 2, 1);
+  expect(marker()).toBe("translate(100 50)");
+  click("Schritt");
+  click("Zurücksetzen");
+  expect(marker()).toBe("translate(100 50)");
 });

@@ -9,10 +9,18 @@ in `vendor/abstract-datatype-visualizer/upstream`.
 
 ## Classroom workflow
 
-- Select a palette tool, then tap a cell or use the arrow keys and Enter
-  on the board. The coordinate selectors offer larger targets on small
-  screens. Placing the rover on itself turns it clockwise. Different
-  objects can share a cell. Remove deletes the last non-rover placement.
+- In **Auswahl**, drag an object to a playable cell or select it and tap an
+  empty cell. **Verschieben** also accepts occupied destinations. A cell can
+  hold one of each kind in the editor. Tap a stack repeatedly to cycle
+  through it, or select an item from **Objekte und Koordinaten**.
+- Use the arrow keys and Enter on the board for selection and placement.
+  Escape cancels a drag or clears the selection. **Feld über Koordinaten
+  wählen** offers larger targets when the grid scales below 44 CSS pixels.
+- **Löschen** or the Delete key removes the selected object. **Entfernen**
+  erases the top object in the tapped cell. Deleting the rover leaves the
+  other objects and source intact. Place one with **Rover** to re-enable
+  compilation, execution and manual controls. Placing it on itself or
+  choosing **Drehen** turns it clockwise.
 - Paste one class extending `Rover`. Compile checks the entire class and
   reports the first error with a source position. Act and Run compile
   automatically. Act runs one complete `public void act()`. Run leaves
@@ -56,9 +64,13 @@ parser or new runtime dependency is used by Rover.
   an outstanding reply. Reset and unmount terminate the worker and discard
   stale replies. Vite resolves the worker relative to the build base.
 - `world.ts` owns the independent 16 × 12 simulation. `layout.ts` edits
-  the starting snapshot. `renderer.ts` paints the 800 × 600 canvas, with
-  hills behind rocks, markers and rover. `WorldEditor.tsx` and
-  `MarsRover.tsx` handle interaction and presentation.
+  the starting layout, which can temporarily lack a rover. Only complete
+  worlds enter the runtime. Picking and drawing share the order of hills,
+  rocks, markers and rover from back to front.
+- `WorldView.tsx` renders the 800 × 600 logical world as inline SVG.
+  `useBoardPointer.ts` handles pointer capture and snapped previews.
+  `WorldEditor.tsx` commits edits on release and locks during simulation.
+  `MarsRover.tsx` manages the program and the edited starting layout.
 
 ## Supported subset
 
@@ -85,7 +97,10 @@ characters, 64 active method calls, 32,768 characters per concatenation,
 
 The template credits Thomas Kempe and David Tepaße. Public redistribution
 rights for its graphics have not been established. The built-in drawings
-are original Canvas shapes. Under **Originalgrafiken → ZIP auswählen**,
+are original vector shapes in `Artwork.tsx` and `WorldView.tsx`. They
+scale with the board and require no image downloads. Only the optional
+PNG mode uses a Canvas layer in `renderer.ts`. Messages and selection
+remain SVG in both modes. Under **Originalgrafiken → ZIP auswählen**,
 authorized users can select the original unmodified Planetenszenario ZIP.
 `textures.ts` checks the archive size and SHA-256 digest locally, decodes
 only the seven named PNGs and uses the original 50 × 50 tiles and 500 × 50
@@ -103,7 +118,8 @@ screenshots of private code out of source, tests, build inputs and logs.
 
 Public tests are synthetic. They exercise typing, evaluation order, integer
 and string semantics, delayed nested calls, infinite loops, movement,
-layering, cancellation, UI state and reset. The reserved-row test records
+layering, selection, editing overlapping objects, pointer cancellation,
+rover removal, keyboard controls and reset. The reserved-row test records
 a synthetic trace checked against the supplied scenario classes running
 with the [Greenfoot 4.0.0 desktop runtime](https://www.greenfoot.org/download)
 on OpenJDK 21 with a virtual display. The north guard and the subsequent

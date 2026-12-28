@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { editCell, sampleLayout } from "./layout";
+import { type Layout, sampleLayout } from "./layout";
 import { WorldEditor } from "./WorldEditor";
 import { RoverWorld, type WorldSnapshot } from "./world";
 import { Player, type Phase, type Mode } from "./java/player";
@@ -36,7 +36,7 @@ const phaseLabel: Record<Phase, string> = {
 };
 
 export default function MarsRover() {
-  const [layout, setLayout] = useState(sampleLayout);
+  const [layout, setLayout] = useState<Layout>(sampleLayout);
   const [live, setLive] = useState<WorldSnapshot>();
   const [driving, setDriving] = useState(false);
   const [speed, setSpeed] = useState(2);
@@ -60,6 +60,7 @@ export default function MarsRover() {
   const frame = live ?? layout;
   const active = phase === "act" || phase === "run";
   const busy = active || phase === "paused" || phase === "compiling";
+  const canStart = !!layout.rover && !busy;
   const manual = phase === "idle" && (driving || !!live);
 
   useEffect(() => () => player.dispose(), [player]);
@@ -76,10 +77,12 @@ export default function MarsRover() {
     setOutput("");
   }
   function start(mode: Mode) {
+    if (!layout.rover) return;
     if (mode === "compile" || phase !== "ready") reset();
     player.start(mode, source, layout);
   }
   function execute(command: (world: RoverWorld) => void) {
+    if (!frame.rover) return;
     const world = new RoverWorld({ ...frame, message: "" });
     command(world);
     const next = world.snapshot();
@@ -111,14 +114,14 @@ export default function MarsRover() {
         <div className="rover-buttons">
           <button
             className="secondary-button"
-            disabled={busy || manual}
+            disabled={!canStart || manual}
             onClick={() => start("act")}
           >
             Act
           </button>
           <button
             className="primary-button"
-            disabled={busy || manual}
+            disabled={!canStart || manual}
             onClick={() => start("run")}
           >
             Run
@@ -169,9 +172,9 @@ export default function MarsRover() {
             edit={
               live || busy || driving
                 ? undefined
-                : (brush, x, y) => {
+                : (next) => {
                     reset();
-                    setLayout(editCell(layout, brush, x, y));
+                    setLayout(next);
                   }
             }
           />
@@ -182,7 +185,7 @@ export default function MarsRover() {
             <label htmlFor="rover-source">Java</label>
             <button
               className="secondary-button"
-              disabled={busy || manual}
+              disabled={!canStart || manual}
               onClick={() => start("compile")}
             >
               Kompilieren
@@ -258,7 +261,7 @@ export default function MarsRover() {
               {Object.entries(commands).map(([name, command]) => (
                 <button
                   key={name}
-                  disabled={driving || phase !== "idle"}
+                  disabled={!layout.rover || driving || phase !== "idle"}
                   className="secondary-button"
                   onClick={() => execute(command)}
                 >
@@ -267,7 +270,7 @@ export default function MarsRover() {
               ))}
               <button
                 className="primary-button"
-                disabled={driving || phase !== "idle"}
+                disabled={!layout.rover || driving || phase !== "idle"}
                 onClick={() => setDriving(true)}
               >
                 Geradeaus fahren

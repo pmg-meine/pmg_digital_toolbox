@@ -1,4 +1,18 @@
-import type { WorldSnapshot } from "./world";
+import {
+  WORLD_COLUMNS,
+  WORLD_ROWS,
+  type Actor,
+  type WorldSnapshot,
+} from "./world";
+
+// An incomplete start layout stays in the editor. The runtime always has a rover.
+export type Layout =
+  WorldSnapshot | (Omit<WorldSnapshot, "rover"> & { rover: null });
+export type Cell = { x: number; y: number };
+export type PieceId = "rover" | number;
+export type Piece = { id: PieceId } & (
+  Actor | (WorldSnapshot["rover"] & { kind: "rover" })
+);
 
 export const sampleLayout: WorldSnapshot = {
   rover: { x: 3, y: 6, rotation: 0 },
@@ -14,6 +28,7 @@ export const sampleLayout: WorldSnapshot = {
 };
 
 export const palette = {
+  select: "Auswahl",
   rover: "Rover",
   hill: "Hügel",
   rock: "Gestein",
@@ -22,35 +37,88 @@ export const palette = {
 };
 export type Brush = keyof typeof palette;
 
-export function editCell(
-  layout: WorldSnapshot,
-  brush: Brush,
-  x: number,
-  y: number,
-): WorldSnapshot {
-  if (y === 0) return layout;
-  if (brush === "rover") {
-    const rover = layout.rover;
-    const rotate = rover.x === x && rover.y === y;
-    const rotation = rotate ? (rover.rotation + 90) % 360 : rover.rotation;
-    return { ...layout, rover: { x, y, rotation } };
-  }
+const layer = { hill: 0, rock: 1, marker: 2, rover: 3 };
 
-  const actors = [...layout.actors];
-  const index = actors
-    .map((actor) => actor.x === x && actor.y === y)
-    .lastIndexOf(true);
-  if (brush === "remove") {
-    if (index >= 0) actors.splice(index, 1);
-  } else if (
-    !actors.some(
-      (actor) => actor.kind === brush && actor.x === x && actor.y === y,
-    )
-  ) {
-    if (brush === "hill") actors.push({ kind: brush, x, y, slope: 45 });
-    if (brush === "rock")
-      actors.push({ kind: brush, x, y, color: "blau", water: 12 });
-    if (brush === "marker") actors.push({ kind: brush, x, y });
+// The actor index identifies a placement independently of its position.
+// Deletion clears the selection before indices can be reused.
+export function piecesInPaintOrder(layout: Layout): Piece[] {
+  const pieces: Piece[] = layout.actors.map((actor, id) => ({ ...actor, id }));
+  pieces.sort((a, b) => layer[a.kind] - layer[b.kind]);
+  if (layout.rover)
+    pieces.push({ ...layout.rover, kind: "rover", id: "rover" });
+  return pieces;
+}
+
+export function sameCell(a: Cell, b: Cell) {
+  return a.x === b.x && a.y === b.y;
+}
+
+export function editableCell({ x, y }: Cell) {
+  return (
+    Number.isInteger(x) &&
+    Number.isInteger(y) &&
+    x >= 0 &&
+    x < WORLD_COLUMNS &&
+    y >= 1 &&
+    y < WORLD_ROWS
+  );
+}
+
+export function removePiece(layout: Layout, id: PieceId): Layout {
+  if (id === "rover") return { ...layout, rover: null, message: "" };
+  return {
+    ...layout,
+    actors: layout.actors.filter((_, index) => index !== id),
+  };
+}
+
+export function movePiece(layout: Layout, id: PieceId, cell: Cell): Layout {
+  if (!editableCell(cell)) return layout;
+  if (id === "rover") {
+    if (!layout.rover) return layout;
+    return { ...layout, rover: { ...layout.rover, x: cell.x, y: cell.y } };
   }
+  const actor = layout.actors[id];
+  if (
+    !actor ||
+    layout.actors.some(
+      (other) => other.kind === actor.kind && sameCell(other, cell),
+    )
+  )
+    return layout;
+  const actors = layout.actors.slice();
+  actors[id] = { ...actor, x: cell.x, y: cell.y };
+  return { ...layout, actors };
+}
+
+export function placePiece(
+  layout: Layout,
+  kind: Piece["kind"],
+  cell: Cell,
+): Layout {
+  if (!editableCell(cell)) return layout;
+  const { x, y } = cell;
+  if (kind === "rover") {
+    const rover = layout.rover;
+    if (!rover)
+      return {
+        ...layout,
+        rover: { x, y, rotation: 0 },
+        message: "Ich bin bereit",
+      };
+    if (!sameCell(rover, cell)) return movePiece(layout, "rover", cell);
+    return {
+      ...layout,
+      rover: { ...rover, rotation: (rover.rotation + 90) % 360 },
+    };
+  }
+  if (
+    layout.actors.some((actor) => actor.kind === kind && sameCell(actor, cell))
+  )
+    return layout;
+  const actors = layout.actors.slice();
+  if (kind === "hill") actors.push({ kind, x, y, slope: 45 });
+  if (kind === "rock") actors.push({ kind, x, y, color: "blau", water: 12 });
+  if (kind === "marker") actors.push({ kind, x, y });
   return { ...layout, actors };
 }
