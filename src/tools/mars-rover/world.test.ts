@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { RoverWorld, type WorldSnapshot } from "./world";
 
 function layout(): WorldSnapshot {
-  return { rover: { x: 2, y: 1, rotation: 0 }, actors: [], message: "Ich bin bereit" };
+  return {
+    rover: { x: 2, y: 1, rotation: 0 },
+    actors: [],
+    message: "Ich bin bereit",
+  };
 }
 
 describe("RoverWorld", () => {
@@ -22,7 +26,10 @@ describe("RoverWorld", () => {
 
   it("checks relative directions and only steep hills block movement", () => {
     const initial = layout();
-    initial.actors.push({ kind: "hill", x: 3, y: 1, slope: 30 }, { kind: "hill", x: 2, y: 2, slope: 31 });
+    initial.actors.push(
+      { kind: "hill", x: 3, y: 1, slope: 30 },
+      { kind: "hill", x: 2, y: 2, slope: 31 },
+    );
     const world = new RoverWorld(initial);
     expect(world.huegelVorhanden("vorne")).toBe(false);
     expect(world.huegelVorhanden("rechts")).toBe(true);
@@ -42,7 +49,9 @@ describe("RoverWorld", () => {
     world.entferneMarke();
     expect(world.markeVorhanden()).toBe(true);
     world.analysiereGestein();
-    expect(world.snapshot().message).toBe("Gestein untersucht! Wassergehalt ist 12%.");
+    expect(world.snapshot().message).toBe(
+      "Gestein untersucht! Wassergehalt ist 12%.",
+    );
     expect(world.gesteinVorhanden()).toBe(false);
     const snapshot = world.snapshot();
     snapshot.actors.length = 0;
@@ -57,7 +66,10 @@ describe("RoverWorld", () => {
     initial.rover.y = 0;
     const world = new RoverWorld(initial);
     expect(world.snapshot().rover.y).toBe(1);
-    expect(() => world.setRotation(45)).toThrow();
+    world.setRotation(-315);
+    world.fahre();
+    expect(world.position).toEqual({ x: 3, y: 2, rotation: 45 });
+    expect(() => world.setRotation(0.5)).toThrow();
     initial.rover.x = 16;
     expect(() => new RoverWorld(initial)).toThrow();
   });

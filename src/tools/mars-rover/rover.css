@@ -1,12 +1,10 @@
 .rover {
   container-type: inline-size;
-}
-.rover .sim-topline {
-  flex-wrap: wrap;
+  background: inherit;
 }
 .rover-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
   gap: 24px;
   max-width: 1140px;
   margin: auto;
@@ -35,10 +33,6 @@
   outline: 3px solid #431273;
   outline-offset: -3px;
 }
-.rover h2 {
-  font-size: 18px;
-  margin: 0 0 12px;
-}
 .rover p,
 .rover details {
   font-size: 14px;
@@ -56,6 +50,7 @@
 }
 .rover-buttons button {
   flex: auto;
+  min-width: 44px;
   padding-inline: 10px;
 }
 .rover label {
@@ -64,21 +59,155 @@
   font-size: 14px;
   font-weight: bold;
 }
-.rover input {
+.rover input[type="range"] {
   display: block;
   width: 100%;
   min-height: 44px;
   accent-color: var(--purple);
-}
-@container (max-width: 820px) {
-  .rover-workspace {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
 }
 .rover fieldset {
   border: 0;
   margin: 0;
   padding: 0;
   min-width: 0;
+}
+
+.rover .sim-topline {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+}
+.rover .rover-heading,
+.rover .rover-speed {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}
+.rover .rover-speed {
+  white-space: nowrap;
+}
+.rover .rover-speed input {
+  width: clamp(110px, 16cqw, 190px);
+  margin: 0;
+}
+.rover .rover-heading {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.rover .rover-heading label,
+.rover .rover-heading h2,
+.rover legend {
+  margin: 0;
+  padding: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+.rover legend {
+  margin-bottom: 10px;
+}
+.rover .rover-heading span {
+  color: var(--muted);
+  font-size: 14px;
+}
+.rover textarea,
+.rover pre {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font:
+    15px/1.5 ui-monospace,
+    monospace;
+  color: var(--ink);
+  background: transparent;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+}
+.rover textarea {
+  resize: vertical;
+  min-height: 180px;
+  tab-size: 4;
+}
+.rover pre {
+  height: 108px;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-bottom: 12px;
+}
+.rover p {
+  margin: 10px 0 16px;
+}
+.rover summary {
+  padding: 10px 0;
+  font-weight: 600;
+}
+.rover ul {
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+}
+.rover button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.rover .rover-program {
+  min-width: 0;
+}
+@container (max-width: 820px) {
+  .rover-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .rover .sim-topline {
+    gap: 6px;
+  }
+  .rover textarea {
+    font-size: 16px;
+    height: 230px;
+  }
+}
+
+.rover .rover-coordinates label {
+  margin: 0;
+}
+.rover-coordinates select {
+  min-height: 44px;
+  min-width: 60px;
+  margin-left: 6px;
+  font: inherit;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.rover-coordinates .rover-buttons {
+  margin-bottom: 16px;
+  align-items: center;
+}
+.rover-board:has(.rover-cursor:focus-visible) {
+  outline: 2px solid var(--purple);
+}
+
+/* Keep execution controls reachable when the editor stacks below the board. */
+.simulation-container:not(.simulation-container-expanded):has(> .rover) {
+  overflow: clip;
+}
+.simulation-container:has(> .rover) > .simulation-expand-button {
+  z-index: 2;
+}
+@container (max-width: 820px) {
+  .rover .sim-topline {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: inherit;
+    padding-block: 8px;
+  }
+  .rover :is(textarea, button, select, summary) {
+    scroll-margin-top: 120px;
+  }
 }

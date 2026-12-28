@@ -1,4 +1,4 @@
-import type { Rotation, WorldSnapshot } from "./world";
+import type { WorldSnapshot } from "./world";
 
 export const sampleLayout: WorldSnapshot = {
   rover: { x: 3, y: 6, rotation: 0 },
@@ -10,7 +10,7 @@ export const sampleLayout: WorldSnapshot = {
     { kind: "rock", x: 12, y: 3, color: "rot", water: 5 },
     { kind: "marker", x: 11, y: 8 },
   ],
-  message: "",
+  message: "Ich bin bereit",
 };
 
 export const palette = {
@@ -32,9 +32,7 @@ export function editCell(
   if (brush === "rover") {
     const rover = layout.rover;
     const rotate = rover.x === x && rover.y === y;
-    const rotation = rotate
-      ? (((rover.rotation + 90) % 360) as Rotation)
-      : rover.rotation;
+    const rotation = rotate ? (rover.rotation + 90) % 360 : rover.rotation;
     return { ...layout, rover: { x, y, rotation } };
   }
 

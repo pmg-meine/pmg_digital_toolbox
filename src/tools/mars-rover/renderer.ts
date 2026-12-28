@@ -1,13 +1,66 @@
-import { CELL_SIZE, WORLD_COLUMNS, WORLD_ROWS, type Actor, type WorldSnapshot } from "./world";
+import {
+  CELL_SIZE,
+  WORLD_COLUMNS,
+  WORLD_ROWS,
+  type Actor,
+  type WorldSnapshot,
+} from "./world";
 
-/** Draws original, geometric placeholder artwork in the world's logical coordinates.
- * Set the canvas CSS width independently to make it responsive.
- */
-export function renderWorld(context: CanvasRenderingContext2D, snapshot: WorldSnapshot): void {
+import type { Textures } from "./textures";
+
+export function renderWorld(
+  context: CanvasRenderingContext2D,
+  snapshot: WorldSnapshot,
+  textures?: Textures,
+): void {
   const width = WORLD_COLUMNS * CELL_SIZE;
   const height = WORLD_ROWS * CELL_SIZE;
   context.save();
   context.clearRect(0, 0, width, height);
+  if (textures) {
+    for (let x = 0; x < width; x += CELL_SIZE) {
+      for (let y = 0; y < height; y += CELL_SIZE)
+        context.drawImage(textures.boden, x, y);
+    }
+  } else drawGround(context, width, height);
+
+  // Planet.setPaintOrder lists front to back. Canvas paints back to front.
+  for (const kind of ["hill", "rock", "marker"] as const) {
+    for (const actor of snapshot.actors) {
+      if (actor.kind !== kind) continue;
+      if (!textures) {
+        drawActor(context, actor);
+        continue;
+      }
+      const image =
+        actor.kind === "hill"
+          ? textures.huegel
+          : actor.kind === "marker"
+            ? textures.marke
+            : actor.color === "blau"
+              ? textures.gesteinBlau
+              : textures.gesteinRot;
+      context.drawImage(image, actor.x * CELL_SIZE, actor.y * CELL_SIZE);
+    }
+  }
+  drawRover(context, snapshot.rover, textures);
+  // A 500 × 50 display centered on (7, 0).
+  const left = 7.5 * CELL_SIZE - 250;
+  if (textures) context.drawImage(textures.nachricht, left, 0);
+  if (snapshot.message) {
+    context.fillStyle = "#000";
+    context.font = "25px sans-serif";
+    context.textBaseline = "middle";
+    context.fillText(snapshot.message, left + 10, 25, 480);
+  }
+  context.restore();
+}
+
+function drawGround(
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+) {
   context.fillStyle = "#e8c9a1";
   context.fillRect(0, 0, width, height);
   context.fillStyle = "#d8b48c";
@@ -24,20 +77,6 @@ export function renderWorld(context: CanvasRenderingContext2D, snapshot: WorldSn
     context.lineTo(width, y);
   }
   context.stroke();
-
-  // Draw each category in a stable order so overlapping actors remain visible.
-  for (const kind of ["marker", "hill", "rock"] as const) {
-    snapshot.actors.filter((actor) => actor.kind === kind).forEach((actor) => drawActor(context, actor));
-  }
-  drawRover(context, snapshot.rover);
-
-  if (snapshot.message) {
-    context.fillStyle = "#37261e";
-    context.font = "18px sans-serif";
-    context.textBaseline = "middle";
-    context.fillText(snapshot.message, 10, CELL_SIZE / 2, width - 20);
-  }
-  context.restore();
 }
 
 function drawActor(context: CanvasRenderingContext2D, actor: Actor): void {
@@ -66,10 +105,19 @@ function drawActor(context: CanvasRenderingContext2D, actor: Actor): void {
   context.restore();
 }
 
-function drawRover(context: CanvasRenderingContext2D, rover: WorldSnapshot["rover"]): void {
+function drawRover(
+  context: CanvasRenderingContext2D,
+  rover: WorldSnapshot["rover"],
+  textures?: Textures,
+): void {
   context.save();
   context.translate((rover.x + 0.5) * CELL_SIZE, (rover.y + 0.5) * CELL_SIZE);
-  context.rotate(rover.rotation * Math.PI / 180);
+  context.rotate((rover.rotation * Math.PI) / 180);
+  if (textures) {
+    context.drawImage(textures.rover, -CELL_SIZE / 2, -CELL_SIZE / 2);
+    context.restore();
+    return;
+  }
   context.fillStyle = "#273a45";
   context.fillRect(-18, -15, 30, 30);
   context.fillStyle = "#fff";
