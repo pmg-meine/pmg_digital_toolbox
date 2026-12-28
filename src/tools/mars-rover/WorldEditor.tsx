@@ -193,7 +193,25 @@ export function WorldEditor({
       : selected;
 
   return (
-    <div>
+    <div className="rover-world">
+      <fieldset className="rover-palette" disabled={!edit}>
+        <legend className="visually-hidden">Startwelt</legend>
+        {Object.entries(palette).map(([key, name]) => (
+          <button
+            key={key}
+            title={name}
+            aria-label={name}
+            aria-pressed={brush === key}
+            className={brush === key ? "primary-button" : "secondary-button"}
+            onClick={() => chooseBrush(key as Brush)}
+          >
+            <svg viewBox="0 0 50 50" width="22" height="22" aria-hidden="true">
+              <Artwork kind={key as Brush} />
+            </svg>
+            <span>{name}</span>
+          </button>
+        ))}
+      </fieldset>
       <div
         ref={board}
         className={`rover-board${edit ? " editable" : ""}${preview ? " dragging" : ""}`}
@@ -259,28 +277,7 @@ export function WorldEditor({
           <strong>Platziere einen Rover, um die Simulation zu starten.</strong>
         )}
       </p>
-      <fieldset disabled={!edit}>
-        <legend>Startwelt</legend>
-        <div className="rover-buttons rover-palette">
-          {Object.entries(palette).map(([key, name]) => (
-            <button
-              key={key}
-              aria-pressed={brush === key}
-              className={brush === key ? "primary-button" : "secondary-button"}
-              onClick={() => chooseBrush(key as Brush)}
-            >
-              <svg
-                viewBox="0 0 50 50"
-                width="22"
-                height="22"
-                aria-hidden="true"
-              >
-                <Artwork kind={key as Brush} />
-              </svg>
-              {name}
-            </button>
-          ))}
-        </div>
+      <div>
         {selected && (
           <div className="rover-selection">
             <strong aria-live="polite">{pieceLabel(selected)}</strong>
@@ -316,7 +313,7 @@ export function WorldEditor({
             ? notice || editHint(brush, selected, moving)
             : "Zurücksetzen aktiviert die Startwelt wieder."}
         </p>
-      </fieldset>
+      </div>
       {edit && (
         <details className="rover-coordinates">
           <summary>Feld über Koordinaten wählen</summary>

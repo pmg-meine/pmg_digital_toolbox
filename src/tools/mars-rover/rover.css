@@ -9,10 +9,23 @@
   max-width: 1140px;
   margin: auto;
 }
+.rover-world {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+}
 .rover-board {
+  align-self: start;
   position: relative;
   user-select: none;
   -webkit-user-select: none;
+}
+.rover-board ~ * {
+  grid-column: 1 / -1;
+}
+.rover-world p[role="status"] {
+  margin-bottom: 0;
 }
 .rover-board > svg,
 .rover-board > canvas {
@@ -113,15 +126,11 @@
   margin-bottom: 8px;
 }
 .rover .rover-heading label,
-.rover .rover-heading h2,
-.rover legend {
+.rover .rover-heading h2 {
   margin: 0;
   padding: 0;
   font-size: 17px;
   font-weight: 700;
-}
-.rover legend {
-  margin-bottom: 10px;
 }
 .rover .rover-heading span {
   color: var(--muted);
@@ -229,12 +238,14 @@
 
 .rover-palette {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 6px;
+  width: 80px;
 }
 .rover-palette button {
   flex-direction: column;
   gap: 4px;
-  padding: 7px 2px;
+  padding: 2px;
 }
 .rover-selection {
   display: flex;
@@ -261,9 +272,22 @@
 .rover-objects button[aria-pressed="true"] {
   outline: 2px solid var(--purple);
 }
-@container (max-width: 485px) {
+@container (max-width: 510px) {
   .rover-palette {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 44px;
+  }
+  .rover-palette span {
+    display: none;
+  }
+}
+@container (max-width: 450px) {
+  /* The six touch targets are taller than the map. Use the space below it for the status. */
+  .rover-palette {
+    grid-row: span 2;
+    align-self: start;
+  }
+  .rover-world p[role="status"] {
+    grid-column: 2;
   }
 }
 @container (max-width: 430px) {
