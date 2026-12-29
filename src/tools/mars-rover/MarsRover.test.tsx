@@ -7,10 +7,22 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { EditorView } from "@codemirror/view";
 import MarsRover from "./MarsRover";
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(600);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(450);
+
   render(<MarsRover />);
 });
 
@@ -25,6 +37,23 @@ function click(name: string | RegExp) {
   fireEvent.click(screen.getByRole("button", { name }));
 }
 
+function manual(name: string) {
+  click("Rover steuern");
+  fireEvent.click(screen.getByRole("menuitem", { name }));
+}
+
+function changeSource(source: string) {
+  const view = EditorView.findFromDOM(
+    screen.getByRole("textbox", { name: "Java" }),
+  )!;
+  act(() =>
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: source },
+    }),
+  );
+  return view;
+}
+
 function advance(ms: number) {
   act(() => {
     vi.advanceTimersByTime(ms);
@@ -32,13 +61,13 @@ function advance(ms: number) {
 }
 
 it("paces movement and cancels pending steps on pause and reset", () => {
-  click("Geradeaus fahren");
+  manual("Geradeaus fahren");
   advance(500);
   click("Pause");
   advance(1000);
   expect(screen.getByRole("status").textContent).toContain("(4, 6)");
   fireEvent.change(screen.getByRole("slider"), { target: { value: "4" } });
-  click("Geradeaus fahren");
+  manual("Geradeaus fahren");
   advance(250);
   expect(screen.getByRole("status").textContent).toContain("(5, 6)");
   click("Zurücksetzen");
@@ -54,7 +83,7 @@ it("keeps keyboard edits across reset and stops at a hill with a temporary messa
     key: "ArrowDown",
   });
   click(/Feld 3, 7/);
-  click("Geradeaus fahren");
+  manual("Geradeaus fahren");
   advance(500);
   expect(screen.getByRole("status").textContent).toContain("Zu steil!");
   advance(2500);
@@ -64,8 +93,11 @@ it("keeps keyboard edits across reset and stops at a hill with a temporary messa
     "90° · Hügel voraus",
   );
   click("Entfernen");
+  fireEvent.keyDown(screen.getByRole("button", { name: /Feld 3, 6/ }), {
+    key: "ArrowDown",
+  });
   click(/Feld 3, 7/);
-  click("Schritt");
+  manual("Schritt");
   expect(screen.getByRole("status").textContent).toContain("(3, 7)");
 });
 
@@ -128,9 +160,7 @@ it("resets compiled state after editing and shows compiler errors", () => {
   const worker = TestWorker.current;
   worker.reply({ kind: "compiled" });
   expect(worker.postMessage).toHaveBeenCalledOnce();
-  fireEvent.change(screen.getByLabelText("Java"), {
-    target: { value: "class X {}" },
-  });
+  changeSource("class X {}");
   expect(worker.terminate).toHaveBeenCalledOnce();
   click("Act");
   expect(TestWorker.current.postMessage).toHaveBeenCalledWith(
@@ -174,10 +204,19 @@ function board() {
     tap(x: number, y: number) {
       fireEvent.click(view, point(x, y));
     },
-    pointer(type: string, x: number, y: number) {
+    context(x: number, y: number) {
+      fireEvent.contextMenu(view, point(x, y));
+    },
+    pointer(
+      type: string,
+      x: number,
+      y: number,
+      target: Element = view,
+      pointerType = "mouse",
+    ) {
       const event = new MouseEvent(type, { bubbles: true, ...point(x, y) });
-      Object.assign(event, { isPrimary: true, pointerId: 1 });
-      fireEvent(view, event);
+      Object.assign(event, { isPrimary: true, pointerId: 1, pointerType });
+      fireEvent(target, event);
     },
   };
 }
@@ -225,13 +264,7 @@ it("supports keyboard selection and deletion, then requires a new rover before e
   fireEvent.click(cursor);
   expect(screen.getByRole("status").textContent).toContain("(3, 7)");
   fireEvent.keyDown(cursor, { key: "Delete" });
-  for (const name of [
-    "Act",
-    "Run",
-    "Kompilieren",
-    "Schritt",
-    "Geradeaus fahren",
-  ]) {
+  for (const name of ["Act", "Run", "Kompilieren", "Rover steuern"]) {
     expect(
       (screen.getByRole("button", { name }) as HTMLButtonElement).disabled,
     ).toBe(true);
@@ -272,7 +305,86 @@ it("previews snapped drags, cancels cleanly and keeps a committed drag across re
   pointer("pointermove", 2, 1);
   pointer("pointerup", 2, 1);
   expect(marker()).toBe("translate(100 50)");
-  click("Schritt");
+  manual("Schritt");
   click("Zurücksetzen");
   expect(marker()).toBe("translate(100 50)");
+});
+
+it("places a palette item only on release inside the playable area", () => {
+  const { view, pointer } = board();
+  const hill = screen.getByRole("button", { name: "Hügel" });
+  Object.assign(hill, { setPointerCapture: vi.fn() });
+  const hills = () => view.querySelectorAll('[data-actor="hill"]').length;
+  pointer("pointerdown", -1, 3, hill);
+  pointer("pointermove", 1, 3, hill);
+  expect(hills()).toBe(4);
+  pointer("pointercancel", 1, 3, hill);
+  expect(hills()).toBe(3);
+  pointer("pointerdown", -1, 3, hill);
+  pointer("pointerup", 1, 0, hill);
+  expect(hills()).toBe(3);
+  pointer("pointerdown", -1, 3, hill);
+  pointer("pointerup", 1, 3, hill);
+  expect(hills()).toBe(4);
+  expect(
+    screen
+      .getByRole("button", { name: "Auswahl" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+});
+
+it("duplicates a rock via the context menu and deletes only its copy", () => {
+  const { context, tap, view } = board();
+  context(12, 3);
+  expect(screen.getByRole("menu", { name: "Gestein (12, 3)" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Duplizieren" }));
+  tap(1, 8);
+  expect(view.querySelectorAll('[data-actor="rock"]')).toHaveLength(3);
+  context(1, 8);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Löschen" }));
+  expect(view.querySelectorAll('[data-actor="rock"]')).toHaveLength(2);
+});
+
+it("opens the rover commands by long press, then by keyboard", () => {
+  const { view, pointer } = board();
+  Object.assign(view.parentElement!, { setPointerCapture: vi.fn() });
+  pointer("pointerdown", 3, 6, view, "touch");
+  advance(500);
+  pointer("pointerup", 3, 6, view, "touch");
+  const menu = screen.getByRole("menu");
+  expect(screen.queryByRole("menuitem", { name: "Duplizieren" })).toBeNull();
+  fireEvent.keyDown(menu, { key: "Escape" });
+  expect(screen.queryByRole("menu")).toBeNull();
+  fireEvent.keyDown(screen.getByRole("button", { name: /Feld 3, 6/ }), {
+    key: "F10",
+    shiftKey: true,
+  });
+  fireEvent.click(screen.getByRole("menuitem", { name: "Schritt" }));
+  expect(screen.getByRole("status").textContent).toContain("(4, 6)");
+});
+
+it("marks the current source, rejects stale hints and preserves the draft across pane changes", () => {
+  vi.stubGlobal("Worker", TestWorker);
+  const editor = changeSource("class A {}");
+  advance(350);
+  const previous = TestWorker.current;
+  changeSource("class B {}");
+  expect(previous.terminate).toHaveBeenCalled();
+  const problem = {
+    line: 1,
+    column: 7,
+    length: 1,
+    message: "Zeile 1, Spalte 7 · extends erwartet.",
+  };
+  previous.reply(problem);
+  expect(screen.queryByText(problem.message)).toBeNull();
+  advance(350);
+  expect(TestWorker.current.postMessage).toHaveBeenCalledWith("class B {}");
+  TestWorker.current.reply(problem);
+  click(/Zeile 1, Spalte 7/);
+  expect(editor.state.selection.main.head).toBe(6);
+  click("Simulation");
+  click("Programm");
+  click("Gleichmäßig aufteilen");
+  expect(editor.state.doc.toString()).toBe("class B {}");
 });

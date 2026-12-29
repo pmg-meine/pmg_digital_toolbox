@@ -1,19 +1,9 @@
-.rover {
-  container-type: inline-size;
-  background: inherit;
-}
-.rover-workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
-  gap: 24px;
-  max-width: 1140px;
-  margin: auto;
-}
+@import "./workspace.css";
 .rover-world {
   container-type: inline-size;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 12px;
+  column-gap: 8px;
 }
 .rover-board {
   align-self: start;
@@ -21,6 +11,7 @@
   user-select: none;
   -webkit-user-select: none;
 }
+.rover-world > .rover-heading,
 .rover-board ~ * {
   grid-column: 1 / -1;
 }
@@ -100,101 +91,16 @@
   min-width: 0;
 }
 
-.rover .sim-topline {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  margin-bottom: 16px;
-  padding-bottom: 14px;
-}
-.rover .rover-heading,
-.rover .rover-speed {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-}
-.rover .rover-speed {
-  white-space: nowrap;
-}
-.rover .rover-speed input {
-  width: clamp(110px, 16cqw, 190px);
-  margin: 0;
-}
-.rover .rover-heading {
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-.rover .rover-heading label,
-.rover .rover-heading h2 {
-  margin: 0;
-  padding: 0;
-  font-size: 17px;
-  font-weight: 700;
-}
-.rover .rover-heading span {
-  color: var(--muted);
-  font-size: 14px;
-}
-.rover textarea,
-.rover pre {
-  display: block;
-  width: 100%;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font:
-    15px/1.5 ui-monospace,
-    monospace;
-  color: var(--ink);
-  background: transparent;
-  margin: 0;
-  padding: 12px;
-  overflow: auto;
-}
-.rover textarea {
-  resize: vertical;
-  min-height: 180px;
-  tab-size: 4;
-}
-.rover pre {
-  height: 108px;
-  font-size: 14px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  margin-bottom: 12px;
-}
 .rover p {
-  margin: 10px 0 16px;
+  margin: 10px 0 14px;
 }
 .rover summary {
-  padding: 10px 0;
+  padding-block: 10px;
   font-weight: 600;
 }
-.rover ul {
-  padding-left: 20px;
-  overflow-wrap: anywhere;
-}
 .rover button:disabled {
-  opacity: 0.6;
-  cursor: default;
+  opacity: 0.55;
 }
-.rover .rover-program {
-  min-width: 0;
-}
-@container (max-width: 820px) {
-  .rover-workspace {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
-  .rover .sim-topline {
-    gap: 6px;
-  }
-  .rover textarea {
-    font-size: 16px;
-    height: 230px;
-  }
-}
-
 .rover .rover-coordinates label {
   margin: 0;
 }
@@ -216,36 +122,32 @@
   outline: 2px solid var(--purple);
 }
 
-/* Keep execution controls reachable when the editor stacks below the board. */
-.simulation-container:not(.simulation-container-expanded):has(> .rover) {
-  overflow: clip;
+.rover-palette button[data-placement="true"] {
+  touch-action: pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
 }
-.simulation-container:has(> .rover) > .simulation-expand-button {
-  z-index: 2;
+.rover-board {
+  -webkit-touch-callout: none;
 }
-@container (max-width: 820px) {
-  .rover .sim-topline {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: inherit;
-    padding-block: 8px;
-  }
-  .rover :is(textarea, button, select, summary) {
-    scroll-margin-top: 120px;
-  }
+.rover-palette button[data-placement="true"]:active {
+  cursor: grabbing;
 }
-
+.rover-palette button[data-placement="true"]:disabled {
+  cursor: not-allowed;
+}
 .rover-palette {
   display: grid;
   grid-auto-rows: 1fr;
   gap: 6px;
-  width: 80px;
+  width: 74px;
 }
 .rover-palette button {
   flex-direction: column;
-  gap: 4px;
-  padding: 2px;
+  gap: 2px;
+  padding: 1px;
 }
 .rover-selection {
   display: flex;
@@ -272,19 +174,15 @@
 .rover-objects button[aria-pressed="true"] {
   outline: 2px solid var(--purple);
 }
-@container (max-width: 510px) {
+@container (max-width: 455px) {
   .rover-palette {
     width: 44px;
+    /* Leave room for status when the palette is taller than the map. */
+    grid-row: span 2;
+    align-self: start;
   }
   .rover-palette span {
     display: none;
-  }
-}
-@container (max-width: 450px) {
-  /* The six touch targets are taller than the map. Use the space below it for the status. */
-  .rover-palette {
-    grid-row: span 2;
-    align-self: start;
   }
   .rover-world p[role="status"] {
     grid-column: 2;
@@ -298,4 +196,42 @@
     flex: auto;
     padding-inline: 6px;
   }
+}
+
+.rover-menu {
+  position: fixed;
+  z-index: 1100;
+  display: grid;
+  padding: 6px;
+  min-width: 202px;
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 6px 24px #251d3033;
+  color: var(--ink);
+  background: var(--rover-paper);
+  font-size: 14px;
+}
+.rover-menu strong {
+  padding: 8px 12px;
+  color: var(--muted);
+}
+.rover-menu button {
+  padding: 0 12px;
+  text-align: left;
+  border: none;
+  border-radius: 6px;
+  color: inherit;
+  background: transparent;
+  min-height: 44px;
+}
+.rover-menu button:is(:hover, :focus-visible) {
+  background: var(--rover-tint);
+  color: var(--purple);
+  outline-offset: -2px;
+}
+.rover-menu .rover-first-command {
+  border-top: 1px solid var(--border);
 }

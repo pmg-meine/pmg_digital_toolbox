@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  duplicatePiece,
   movePiece,
   piecesInPaintOrder,
   placePiece,
@@ -61,4 +62,18 @@ describe("starting layout", () => {
     expect(movePiece(sampleLayout, 0, { x, y })).toBe(sampleLayout);
     expect(placePiece(sampleLayout, "rover", { x, y })).toBe(sampleLayout);
   });
+});
+
+it("copies the red rock's composition without changing or overlapping the original", () => {
+  const next = duplicatePiece(sampleLayout, 4, { x: 11, y: 7 });
+  expect(next.actors.at(-1)).toEqual({
+    kind: "rock",
+    x: 11,
+    y: 7,
+    color: "rot",
+    water: 5,
+  });
+  expect(next.actors.length).toBe(sampleLayout.actors.length + 1);
+  expect(duplicatePiece(next, 4, { x: 11, y: 7 })).toBe(next);
+  expect(duplicatePiece(next, "rover", { x: 1, y: 2 })).toBe(next);
 });

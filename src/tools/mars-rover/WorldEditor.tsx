@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ActorMenu, type MenuTarget } from "./ActorMenu";
+import type { ManualCommand } from "./manual";
 import { Artwork } from "./Artwork";
 import {
+  duplicatePiece,
   editableCell,
   movePiece,
   palette,
@@ -55,8 +58,13 @@ function cursorStep(cursor: Cell, key: string): Cell | undefined {
   }
 }
 
-function editHint(brush: Brush, selected: Piece | undefined, moving: boolean) {
-  if (moving) return "Zielfeld wählen. Mit Esc brichst du ab.";
+function editHint(
+  brush: Brush,
+  selected: Piece | undefined,
+  action: Placement,
+) {
+  if (action === "copy") return "Zielfeld für die Kopie wählen. Esc bricht ab.";
+  if (action) return "Zielfeld wählen. Mit Esc brichst du ab.";
   if (brush === "rover")
     return "Rover platzieren oder zum Drehen erneut antippen.";
   if (brush === "remove")
@@ -65,16 +73,18 @@ function editHint(brush: Brush, selected: Piece | undefined, moving: boolean) {
     return "Feld antippen oder mit Pfeiltasten und Eingabe wählen.";
   if (selected)
     return "Zum Verschieben ziehen oder ein freies Feld antippen. Erneutes Antippen wechselt zwischen Objekten auf demselben Feld.";
-  return "Objekt antippen oder ziehen. Mit der Tastatur nutzt du Pfeiltasten, Eingabe und Entf.";
+  return "Objekte aus der Leiste auf die Karte ziehen. Aktionen mit Rechtsklick, langem Drücken oder Umschalt + F10 öffnen.";
 }
 
+type Placement = "move" | "copy" | undefined;
+
 export function WorldEditor({
-  active,
+  control,
   frame,
   textures,
   edit,
 }: {
-  active: boolean;
+  control?: (command: ManualCommand) => void;
   frame: Layout;
   textures?: Textures;
   edit?: (layout: Layout) => void;
@@ -84,37 +94,66 @@ export function WorldEditor({
   const [cursor, setCursor] = useState<Cell>({ x: 3, y: 6 });
   const [brush, setBrush] = useState<Brush>("select");
   const [selection, setSelection] = useState<PieceId>();
-  const [moving, setMoving] = useState(false);
+  const [action, setAction] = useState<Placement>();
+  const [menu, setMenu] = useState<MenuTarget>();
+  const closeMenu = useCallback(() => setMenu(undefined), []);
   const [notice, setNotice] = useState("");
   const pieces = piecesInPaintOrder(frame);
   const selected = edit
     ? pieces.find((piece) => piece.id === selection)
     : undefined;
-  const selectable = !!edit && brush === "select" && !moving;
+  const selectable = !!edit && brush === "select" && !action;
   const editable = !!edit;
 
   useEffect(() => {
+    setMenu(undefined);
     if (editable) return;
     setSelection(undefined);
-    setMoving(false);
+    setAction(undefined);
     setNotice("");
   }, [editable]);
 
-  // On portrait tablets Act can be pressed while only the editor is visible.
-  useEffect(() => {
-    if (
-      active &&
-      board.current &&
-      board.current.getBoundingClientRect().top < 0
-    ) {
-      board.current.scrollIntoView({ block: "center", behavior: "instant" });
+  function openMenu(
+    piece: Piece,
+    point?: { clientX: number; clientY: number },
+  ) {
+    if (!edit && !(control && piece.kind === "rover")) return;
+    if (edit) select(piece);
+    const rect = board.current!.getBoundingClientRect();
+    setMenu({
+      piece,
+      clientX:
+        point?.clientX ??
+        rect.left + (rect.width * (piece.x + 1)) / WORLD_COLUMNS,
+      clientY:
+        point?.clientY ??
+        rect.top + (rect.height * (piece.y + 0.5)) / WORLD_ROWS,
+    });
+  }
+
+  function contextPiece(cell: Cell) {
+    if (selected && sameCell(selected, cell)) return selected;
+    return atCell(pieces, cell)[0];
+  }
+
+  function place(kind: Piece["kind"], cell: Cell) {
+    if (!edit) return;
+    const next = placePiece(frame, kind, cell);
+    if (next === frame) {
+      setNotice("Dort liegt bereits ein Objekt dieser Art.");
+      return;
     }
-  }, [active]);
+    edit(next);
+    const placed = piecesInPaintOrder(next).find(
+      (p) => p.kind === kind && sameCell(p, cell),
+    );
+    if (placed) select(placed);
+  }
 
   function chooseBrush(next: Brush) {
     setBrush(next);
     setSelection(undefined);
-    setMoving(false);
+    setAction(undefined);
     setNotice("");
   }
 
@@ -126,7 +165,7 @@ export function WorldEditor({
     setBrush("select");
     setSelection(piece.id);
     setCursor({ x: cell.x, y: cell.y });
-    setMoving(false);
+    setAction(undefined);
     setNotice("");
   }
 
@@ -158,11 +197,19 @@ export function WorldEditor({
     setCursor(cell);
     setNotice("");
     const stack = atCell(pieces, cell);
-    if (brush === "remove") {
+    if (selected && action === "copy") {
+      const next = duplicatePiece(frame, selected.id, cell);
+      if (next === frame) {
+        setNotice("Dort liegt bereits ein Objekt dieser Art.");
+        return;
+      }
+      edit(next);
+      select({ ...selected, id: frame.actors.length }, cell);
+    } else if (brush === "remove") {
       if (stack.length) remove(stack[0]);
     } else if (brush !== "select") {
       edit(placePiece(frame, brush, cell));
-    } else if (selected && (moving || !stack.length)) {
+    } else if (selected && (action || !stack.length)) {
       move(selected, cell);
     } else if (stack.length) {
       // Repeated taps cycle through a stack from the front to the back.
@@ -172,28 +219,75 @@ export function WorldEditor({
     }
   }
 
-  const { preview, events, escape } = useBoardPointer({
+  const { preview, events, escape, paletteEvents } = useBoardPointer({
+    board,
     enabled: editable,
-    pick(cell) {
-      if (!selectable) return;
-      if (selected && sameCell(selected, cell)) return selected;
-      return atCell(pieces, cell)[0];
-    },
+    pick: (cell) => (selectable ? contextPiece(cell) : undefined),
     apply,
     move,
+    place,
     focus: focusCursor,
+    context(cell, point) {
+      const piece = contextPiece(cell);
+      if (piece) openMenu(piece, point);
+    },
   });
-  const visiblePieces =
-    preview && editable
-      ? piecesInPaintOrder(movePiece(frame, preview.id, preview.cell))
-      : pieces;
-  const highlight =
-    preview && editable
-      ? visiblePieces.find((piece) => piece.id === preview.id)
-      : selected;
+  let visiblePieces = pieces;
+  let highlight = selected;
+  if (preview && editable) {
+    const { origin, cell } = preview;
+    const next =
+      "piece" in origin
+        ? movePiece(frame, origin.piece.id, cell)
+        : placePiece(frame, origin.kind, cell);
+    visiblePieces = piecesInPaintOrder(next);
+    highlight = visiblePieces.find((piece) =>
+      "piece" in origin
+        ? piece.id === origin.piece.id
+        : piece.kind === origin.kind && sameCell(piece, cell),
+    );
+  }
 
+  const rover = pieces.find((piece) => piece.kind === "rover");
   return (
     <div className="rover-world">
+      <div className="rover-heading">
+        <h2>Simulation</h2>
+        <button
+          className="secondary-button"
+          disabled={!rover || !control}
+          aria-haspopup="menu"
+          onClick={() => rover && openMenu(rover)}
+        >
+          Rover steuern
+        </button>
+      </div>
+      {menu && (edit || control) && (
+        <ActorMenu
+          target={menu}
+          close={closeMenu}
+          control={control}
+          edit={
+            edit
+              ? {
+                  move: () => {
+                    setAction("move");
+                    focusCursor();
+                  },
+                  duplicate: () => {
+                    setAction("copy");
+                    focusCursor();
+                  },
+                  rotate: () => {
+                    edit(placePiece(frame, "rover", menu.piece));
+                    focusCursor();
+                  },
+                  remove: () => remove(menu.piece),
+                }
+              : undefined
+          }
+        />
+      )}
       <fieldset className="rover-palette" disabled={!edit}>
         <legend className="visually-hidden">Startwelt</legend>
         {Object.entries(palette).map(([key, name]) => (
@@ -203,7 +297,8 @@ export function WorldEditor({
             aria-label={name}
             aria-pressed={brush === key}
             className={brush === key ? "primary-button" : "secondary-button"}
-            onClick={() => chooseBrush(key as Brush)}
+            data-placement={key !== "remove" && key !== "select"}
+            {...paletteEvents(key as Brush, () => chooseBrush(key as Brush))}
           >
             <svg viewBox="0 0 50 50" width="22" height="22" aria-hidden="true">
               <Artwork kind={key as Brush} />
@@ -225,7 +320,7 @@ export function WorldEditor({
         />
         {/* Touch-action on SVG shapes alone does not reliably prevent scrolling.
             Limit drag handles to occupied tiles so empty terrain still scrolls. */}
-        {selectable &&
+        {(selectable || (!edit && control)) &&
           pieces.map((piece) => (
             <span
               key={piece.id}
@@ -245,6 +340,15 @@ export function WorldEditor({
               apply(cursor);
             }}
             onKeyDown={(event) => {
+              if (
+                event.key === "ContextMenu" ||
+                (event.shiftKey && event.key === "F10")
+              ) {
+                event.preventDefault();
+                const piece = contextPiece(cursor);
+                if (piece) openMenu(piece);
+                return;
+              }
               const next = cursorStep(cursor, event.key);
               if (next) setCursor(next);
               else if (
@@ -282,10 +386,19 @@ export function WorldEditor({
           <div className="rover-selection">
             <strong aria-live="polite">{pieceLabel(selected)}</strong>
             <button
-              className={moving ? "primary-button" : "secondary-button"}
-              aria-pressed={moving}
+              className="secondary-button"
+              aria-haspopup="menu"
+              onClick={() => openMenu(selected)}
+            >
+              Aktionen
+            </button>
+            <button
+              className={
+                action === "move" ? "primary-button" : "secondary-button"
+              }
+              aria-pressed={action === "move"}
               onClick={() => {
-                setMoving(!moving);
+                setAction(action === "move" ? undefined : "move");
                 setNotice("");
                 focusCursor();
               }}
@@ -310,8 +423,10 @@ export function WorldEditor({
         )}
         <p aria-live="polite">
           {editable
-            ? notice || editHint(brush, selected, moving)
-            : "Zurücksetzen aktiviert die Startwelt wieder."}
+            ? notice || editHint(brush, selected, action)
+            : control
+              ? "Mit „Zurücksetzen“ wechselst du von der Handsteuerung zurück zu Java."
+              : "Zurücksetzen aktiviert die Startwelt wieder."}
         </p>
       </div>
       {edit && (

@@ -16,10 +16,17 @@ export type Token = {
   kind: "name" | "number" | "string" | "symbol" | "end";
 };
 
+export class SourceError extends Error {
+  constructor(
+    readonly at: Token,
+    message: string,
+  ) {
+    super("Zeile " + at.line + ", Spalte " + at.column + " · " + message);
+  }
+}
+
 export function fail(at: Token, message: string): never {
-  throw new Error(
-    "Zeile " + at.line + ", Spalte " + at.column + " · " + message,
-  );
+  throw new SourceError(at, message);
 }
 
 export function tokenize(source: string): Token[] {

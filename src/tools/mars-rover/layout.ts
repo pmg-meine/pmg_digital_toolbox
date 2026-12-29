@@ -122,3 +122,24 @@ export function placePiece(
   if (kind === "marker") actors.push({ kind, x, y });
   return { ...layout, actors };
 }
+
+// Copy the original properties (including rock composition) without copying its editor id.
+export function duplicatePiece(
+  layout: Layout,
+  id: PieceId,
+  cell: Cell,
+): Layout {
+  if (id === "rover" || !editableCell(cell)) return layout;
+  const actor = layout.actors[id];
+  if (
+    !actor ||
+    layout.actors.some(
+      (other) => other.kind === actor.kind && sameCell(other, cell),
+    )
+  )
+    return layout;
+  return {
+    ...layout,
+    actors: [...layout.actors, { ...actor, x: cell.x, y: cell.y }],
+  };
+}

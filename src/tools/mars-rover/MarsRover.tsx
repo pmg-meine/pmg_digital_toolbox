@@ -5,16 +5,10 @@ import { RoverWorld, type WorldSnapshot } from "./world";
 import { Player, type Phase, type Mode } from "./java/player";
 import { TexturePicker } from "./TexturePicker";
 import type { Textures } from "./textures";
+import { commands, type ManualCommand } from "./manual";
+import { JavaEditor } from "./JavaEditor";
+import { Workspace } from "./Workspace";
 import "./rover.css";
-
-const commands = {
-  "↶ Links": (world: RoverWorld) => world.drehe("links"),
-  Schritt: (world: RoverWorld) => world.fahre(),
-  "Rechts ↷": (world: RoverWorld) => world.drehe("rechts"),
-  "Marke setzen": (world: RoverWorld) => world.setzeMarke(),
-  "Marke entfernen": (world: RoverWorld) => world.entferneMarke(),
-  "Gestein analysieren": (world: RoverWorld) => world.analysiereGestein(),
-};
 
 const starter = `import greenfoot.*;
 
@@ -90,6 +84,13 @@ export default function MarsRover() {
     if (next.message) setDriving(false);
   }
 
+  function control(command: ManualCommand) {
+    if (!frame.rover || busy || driving || (live && !manual)) return;
+    if (phase !== "idle") reset();
+    if (command === "Geradeaus fahren") setDriving(true);
+    else execute(commands[command]);
+  }
+
   useEffect(() => {
     if (!driving) return;
     const timer = window.setTimeout(
@@ -109,176 +110,149 @@ export default function MarsRover() {
   }, [live, manual]);
 
   return (
-    <div className="sim-content rover">
-      <div className="sim-topline">
-        <div className="rover-buttons">
-          <button
-            className="secondary-button"
-            disabled={!canStart || manual}
-            onClick={() => start("act")}
-          >
-            Act
-          </button>
-          <button
-            className="primary-button"
-            disabled={!canStart || manual}
-            onClick={() => start("run")}
-          >
-            Run
-          </button>
-          <button
-            className="secondary-button"
-            disabled={!active && phase !== "paused" && !driving}
-            onClick={() => {
-              if (driving) setDriving(false);
-              else if (phase === "paused") player.resume();
-              else player.pause();
-            }}
-          >
-            {phase === "paused" ? "Fortsetzen" : "Pause"}
-          </button>
-          <button
-            className="secondary-button"
-            disabled={!live && !driving && phase === "idle"}
-            onClick={reset}
-          >
-            Zurücksetzen
-          </button>
-        </div>
-        <label className="rover-speed">
-          Tempo · {speed} {speed === 1 ? "Takt" : "Takte"}/s
-          <input
-            type="range"
-            min="1"
-            max="8"
-            aria-valuetext={
-              speed === 1 ? "1 Takt pro Sekunde" : speed + " Takte pro Sekunde"
-            }
-            value={speed}
-            onChange={(event) => {
-              const next = Number(event.target.value);
-              setSpeed(next);
-              player.changeSpeed(next);
-            }}
-          />
-        </label>
-      </div>
-      <div className="rover-workspace">
-        <div>
-          <WorldEditor
-            active={active}
-            frame={frame}
-            textures={textures}
-            edit={
-              live || busy || driving
-                ? undefined
-                : (next) => {
-                    reset();
-                    setLayout(next);
-                  }
-            }
-          />
-          <TexturePicker change={setTextures} />
-        </div>
-        <div className="rover-program">
-          <div className="rover-heading">
-            <label htmlFor="rover-source">Java</label>
-            <button
-              className="secondary-button"
-              disabled={!canStart || manual}
-              onClick={() => start("compile")}
-            >
-              Kompilieren
-            </button>
-          </div>
-          <textarea
-            id="rover-source"
-            value={source}
-            rows={13}
-            wrap="soft"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            readOnly={busy || manual}
-            onChange={(event) => {
-              reset();
-              setSource(event.target.value);
-            }}
-          />
-          <p>
-            Act führt <code>act()</code> einmal aus, Run wiederholt die Methode.
-            Änderungen am Code starten eine neue Simulation.
-          </p>
-          <div className="rover-heading">
-            <h2>Konsole</h2>
-            <span aria-live="polite">
-              {manual ? "Manuelle Steuerung" : phaseLabel[phase]}
-            </span>
-          </div>
-          <pre
-            ref={consoleRef}
-            role="log"
-            tabIndex={0}
-            aria-label="Konsolenausgabe"
-          >
-            {output || "Ausgabe mit System.out.println(…)"}
-          </pre>
-          <details>
-            <summary>Rover-Befehle</summary>
-            <ul>
-              <li>
-                <code>fahre()</code>, <code>drehe("links")</code> oder{" "}
-                <code>drehe("rechts")</code>
-              </li>
-              <li>
-                <code>huegelVorhanden("vorne")</code> prüft auf einen steilen
-                Hügel. Auch „links“ und „rechts“ sind möglich.
-              </li>
-              <li>
-                <code>markeVorhanden()</code>, <code>setzeMarke()</code>,{" "}
-                <code>entferneMarke()</code>
-              </li>
-              <li>
-                <code>gesteinVorhanden()</code>,{" "}
-                <code>analysiereGestein()</code>
-              </li>
-              <li>
-                <code>getX()</code>, <code>getY()</code>,{" "}
-                <code>isAtEdge()</code>, <code>getRotation()</code>,{" "}
-                <code>setRotation(90)</code>
-              </li>
-              <li>
-                <code>Greenfoot.delay(2)</code> wartet zwei Takte.
-              </li>
-            </ul>
-          </details>
-          <details>
-            <summary>Von Hand steuern</summary>
-            <p>
-              Mit „Zurücksetzen“ wechselst du zwischen Handsteuerung und Java.
-            </p>
+    <div className="rover">
+      <Workspace
+        showingFrame={phase !== "failed" && (!!live || active)}
+        controls={
+          <>
             <div className="rover-buttons">
-              {Object.entries(commands).map(([name, command]) => (
-                <button
-                  key={name}
-                  disabled={!layout.rover || driving || phase !== "idle"}
-                  className="secondary-button"
-                  onClick={() => execute(command)}
-                >
-                  {name}
-                </button>
-              ))}
+              <button
+                className="secondary-button"
+                disabled={!canStart || manual}
+                onClick={() => start("act")}
+              >
+                Act
+              </button>
               <button
                 className="primary-button"
-                disabled={!layout.rover || driving || phase !== "idle"}
-                onClick={() => setDriving(true)}
+                disabled={!canStart || manual}
+                onClick={() => start("run")}
               >
-                Geradeaus fahren
+                Run
+              </button>
+              <button
+                className="secondary-button"
+                disabled={!active && phase !== "paused" && !driving}
+                onClick={() => {
+                  if (driving) setDriving(false);
+                  else if (phase === "paused") player.resume();
+                  else player.pause();
+                }}
+              >
+                {phase === "paused" ? "Fortsetzen" : "Pause"}
+              </button>
+              <button
+                className="secondary-button"
+                disabled={!live && !driving && phase === "idle"}
+                onClick={reset}
+              >
+                Zurücksetzen
               </button>
             </div>
-          </details>
-        </div>
-      </div>
+            <label className="rover-speed">
+              Tempo · {speed} {speed === 1 ? "Takt" : "Takte"}/s
+              <input
+                type="range"
+                min="1"
+                max="8"
+                aria-valuetext={
+                  speed === 1
+                    ? "1 Takt pro Sekunde"
+                    : speed + " Takte pro Sekunde"
+                }
+                value={speed}
+                onChange={(event) => {
+                  const next = Number(event.target.value);
+                  setSpeed(next);
+                  player.changeSpeed(next);
+                }}
+              />
+            </label>
+          </>
+        }
+        simulation={
+          <div className="rover-simulation">
+            <WorldEditor
+              control={
+                !busy && !driving && (!live || manual) ? control : undefined
+              }
+              frame={frame}
+              textures={textures}
+              edit={
+                live || busy || driving
+                  ? undefined
+                  : (next) => {
+                      reset();
+                      setLayout(next);
+                    }
+              }
+            />
+            <TexturePicker change={setTextures} />
+          </div>
+        }
+        program={
+          <div className="rover-program">
+            <JavaEditor
+              source={source}
+              locked={busy || manual}
+              canCompile={canStart && !manual}
+              compile={() => start("compile")}
+              onChange={(value) => {
+                reset();
+                setSource(value);
+              }}
+            />
+            <div className="rover-heading">
+              <h2>Konsole</h2>
+              <span aria-live="polite">
+                {manual ? "Manuelle Steuerung" : phaseLabel[phase]}
+              </span>
+            </div>
+            <pre
+              ref={consoleRef}
+              role="log"
+              tabIndex={0}
+              aria-label="Konsolenausgabe"
+            >
+              {output || "Ausgabe mit System.out.println(…)"}
+            </pre>
+            <details>
+              <summary>Rover-Befehle</summary>
+              <p>
+                Act führt <code>act()</code> einmal aus, Run wiederholt die
+                Methode. Änderungen am Code starten eine neue Simulation.
+              </p>
+
+              <ul>
+                <li>
+                  <code>fahre()</code>, <code>drehe("links")</code> oder{" "}
+                  <code>drehe("rechts")</code>
+                </li>
+                <li>
+                  <code>huegelVorhanden("vorne")</code> prüft auf einen steilen
+                  Hügel. Auch „links“ und „rechts“ sind möglich.
+                </li>
+                <li>
+                  <code>markeVorhanden()</code>, <code>setzeMarke()</code>,{" "}
+                  <code>entferneMarke()</code>
+                </li>
+                <li>
+                  <code>gesteinVorhanden()</code>,{" "}
+                  <code>analysiereGestein()</code>
+                </li>
+                <li>
+                  <code>getX()</code>, <code>getY()</code>,{" "}
+                  <code>isAtEdge()</code>, <code>getRotation()</code>,{" "}
+                  <code>setRotation(90)</code>
+                </li>
+                <li>
+                  <code>Greenfoot.delay(2)</code> wartet zwei Takte.
+                </li>
+              </ul>
+            </details>
+          </div>
+        }
+      />
     </div>
   );
 }

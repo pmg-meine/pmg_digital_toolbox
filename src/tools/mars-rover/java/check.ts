@@ -8,23 +8,7 @@ import {
   type Type,
   type Variable,
 } from "./syntax";
-
-const signatures = new Map<string, [Type, ...Type[]]>([
-  ["fahre", ["void"]],
-  ["drehe", ["void", "String"]],
-  ["huegelVorhanden", ["boolean", "String"]],
-  ["markeVorhanden", ["boolean"]],
-  ["entferneMarke", ["void"]],
-  ["setzeMarke", ["void"]],
-  ["gesteinVorhanden", ["boolean"]],
-  ["analysiereGestein", ["void"]],
-  ["getX", ["int"]],
-  ["getY", ["int"]],
-  ["getRotation", ["int"]],
-  ["setRotation", ["void", "int"]],
-  ["isAtEdge", ["boolean"]],
-  ["Greenfoot.delay", ["void", "int"]],
-]);
+import { signatures } from "./signatures";
 
 export type CheckedProgram = Program & {
   bindings: Map<Expression, Variable>;
