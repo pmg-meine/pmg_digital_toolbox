@@ -1,33 +1,102 @@
 import { useEffect, useRef, useState } from 'react';
-import { EditorState } from '@codemirror/state';
+import { tags } from '@lezer/highlight';
 import { EditorView, keymap, lineNumbers } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { sql, PostgreSQL } from '@codemirror/lang-sql';
-import { defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import type { PGliteInterface, Results } from '@electric-sql/pglite';
 import { initialize, quoteIdentifier, reset, schema, storageName, type Column } from './database';
 import { scenarios } from './scenarios';
 import { scenarioFromSearch, scenarioUrl } from './navigation';
+import { TableBrowser } from './TableBrowser';
 import './sql-explorer.css';
+
+const sqlHighlighting = HighlightStyle.define([
+  { tag: tags.keyword, color: 'var(--purple)', fontWeight: 'bold' },
+  { tag: [tags.string, tags.number, tags.bool], color: 'var(--magenta)' },
+  { tag: tags.comment, color: 'var(--muted)', fontStyle: 'italic' },
+]);
 
 function Editor({ value, onChange, onRun }: { value: string; onChange: (value: string) => void; onRun: () => void }) {
   const element = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const run = useRef(onRun);
   run.current = onRun;
+
   useEffect(() => {
     if (!element.current) return;
-    const editor = new EditorView({ parent: element.current, state: EditorState.create({ doc: value, extensions: [lineNumbers(), history(), sql({ dialect: PostgreSQL }), syntaxHighlighting(defaultHighlightStyle), keymap.of([{ key: 'Mod-Enter', run: () => { run.current(); return true; } }, ...defaultKeymap, ...historyKeymap, indentWithTab]), EditorView.lineWrapping, EditorView.updateListener.of(update => { if (update.docChanged) onChange(update.state.doc.toString()); }), EditorView.contentAttributes.of({ 'aria-label': 'SQL-Editor' })] }) });
+    const editor = new EditorView({
+      parent: element.current,
+      doc: value,
+      extensions: [
+        lineNumbers(),
+        history(),
+        sql({ dialect: PostgreSQL }),
+        syntaxHighlighting(sqlHighlighting),
+        keymap.of([
+          { key: 'Mod-Enter', run: () => { run.current(); return true; } },
+          ...defaultKeymap,
+          ...historyKeymap,
+          indentWithTab,
+        ]),
+        EditorView.lineWrapping,
+        EditorView.updateListener.of(update => {
+          if (update.docChanged) onChange(update.state.doc.toString());
+        }),
+        EditorView.contentAttributes.of({ 'aria-label': 'SQL-Editor' }),
+      ],
+    });
     view.current = editor;
     return () => { editor.destroy(); view.current = null; };
   }, []);
-  useEffect(() => { const editor = view.current; if (editor && editor.state.doc.toString() !== value) editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: value } }); }, [value]);
+
+  useEffect(() => {
+    const editor = view.current;
+    if (editor && editor.state.doc.toString() !== value) {
+      editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: value } });
+    }
+  }, [value]);
+
   return <div ref={element} className="sql-editor" />;
+}
+
+const postgresDateType = 1082;
+
+function formatValue(value: unknown, type: number) {
+  if (value === null) return 'NULL';
+  if (value === '') return '„“';
+  if (value instanceof Date) {
+    const iso = value.toISOString();
+    return type === postgresDateType ? iso.split('T')[0] : iso;
+  }
+  return typeof value === 'object' ? JSON.stringify(value) : String(value);
+}
+
+function recordCount(count: number) {
+  return count === 1 ? '1 Datensatz' : `${count} Datensätze`;
 }
 
 function ResultTable({ result }: { result: Results }) {
   const rows = result.rows as unknown as unknown[][];
-  return <><p>{rows.length === 0 ? 'Keine Datensätze gefunden.' : `${rows.length} Datensätze gefunden.`}{rows.length > 200 && ` Angezeigt: 200 von ${rows.length}.`}</p><div className="sql-table-scroll"><table><thead><tr>{result.fields.map((field, index) => <th key={index}>{field.name}</th>)}</tr></thead><tbody>{rows.slice(0, 200).map((row, index) => <tr key={index}>{row.map((value, column) => <td key={column}>{value === null ? <em>NULL</em> : value === '' ? <em>„“</em> : value instanceof Date ? value.toISOString() : typeof value === 'object' ? JSON.stringify(value) : String(value)}</td>)}</tr>)}</tbody></table></div></>;
+  return (
+    <div className="sql-table-scroll" tabIndex={0} role="region" aria-label="Ergebnistabelle">
+      <table>
+        <thead>
+          <tr>{result.fields.map((field, index) => <th key={index} scope="col">{field.name}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, 200).map((row, index) => (
+            <tr key={index}>
+              {row.map((value, column) => {
+                const text = formatValue(value, result.fields[column].dataTypeID);
+                return <td key={column}>{value === null || value === '' ? <em>{text}</em> : text}</td>;
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 function openResults(results: Results[], elapsed: number) {
@@ -38,6 +107,7 @@ function openResults(results: Results[], elapsed: number) {
   }
   tab.opener = null;
   const doc = tab.document;
+  doc.documentElement.lang = 'de';
   doc.title = 'SQL-Abfrageergebnis';
   const heading = doc.createElement('h1');
   heading.textContent = 'SQL-Abfrageergebnis';
@@ -47,7 +117,9 @@ function openResults(results: Results[], elapsed: number) {
     title.textContent = `Ergebnis ${index + 1}`;
     doc.body.append(title);
     const summary = doc.createElement('p');
-    summary.textContent = result.fields.length ? `${result.rows.length} Datensätze gefunden.` : `Abfrage erfolgreich ausgeführt. ${result.affectedRows ?? 0} Datensätze betroffen.`;
+    summary.textContent = result.fields.length
+      ? `${recordCount(result.rows.length)} gefunden.`
+      : `Abfrage erfolgreich ausgeführt. ${recordCount(result.affectedRows ?? 0)} betroffen.`;
     doc.body.append(summary);
     if (!result.fields.length) return;
     const table = doc.createElement('table');
@@ -56,7 +128,9 @@ function openResults(results: Results[], elapsed: number) {
     const body = table.createTBody();
     (result.rows as unknown as unknown[][]).forEach(row => {
       const tr = body.insertRow();
-      row.forEach(value => { const cell = tr.insertCell(); cell.textContent = value === null ? 'NULL' : value === '' ? '„“' : value instanceof Date ? value.toISOString() : typeof value === 'object' ? JSON.stringify(value) : String(value); });
+      row.forEach((value, column) => {
+        tr.insertCell().textContent = formatValue(value, result.fields[column].dataTypeID);
+      });
     });
     doc.body.append(table);
   });
@@ -64,7 +138,18 @@ function openResults(results: Results[], elapsed: number) {
   duration.textContent = `Dauer: ${elapsed.toFixed(0)} ms`;
   doc.body.append(duration);
   const style = doc.createElement('style');
-  style.textContent = 'body { font: 16px system-ui, sans-serif; margin: 2rem; } table { border-collapse: collapse; } th, td { border: 1px solid #888; padding: .4rem .6rem; text-align: left; }';
+  const theme = getComputedStyle(document.documentElement);
+  style.textContent = `
+    body {
+      margin: 1.5rem;
+      font: 14px/1.5 ${theme.fontFamily};
+      color: ${theme.color};
+      background: ${theme.backgroundColor};
+    }
+    table { border-spacing: 0; }
+    th, td { padding: .4rem .75rem; text-align: left; border-bottom: 1px solid ${theme.getPropertyValue('--border')}; }
+    th { position: sticky; top: 0; color: ${theme.getPropertyValue('--purple')}; background: ${theme.backgroundColor}; }
+  `;
   doc.head.append(style);
 }
 
@@ -75,37 +160,126 @@ function TablePreview({ result, table, page, total, busy, onPage, onClose }: { r
     dialog.current?.showModal();
   }, []);
 
-  return <dialog ref={dialog} className="sql-preview-dialog" aria-labelledby="sql-preview-title" onClose={onClose} onCancel={event => { if (busy) event.preventDefault(); }}>
-    <h2 id="sql-preview-title">Vorschau: {table}</h2>
-    <p>Seite {page + 1} von {Math.max(1, Math.ceil(total / 100))} · {total} Datensätze insgesamt</p>
-    <ResultTable result={result} />
-    <div><button type="button" disabled={busy || page === 0} onClick={() => onPage(page - 1)}>Vorherige Seite</button> <button type="button" disabled={busy || (page + 1) * 100 >= total} onClick={() => onPage(page + 1)}>Nächste Seite</button></div>
-    <form method="dialog"><button type="submit" disabled={busy}>Schließen</button></form>
-  </dialog>;
+  const pages = Math.max(1, Math.ceil(total / 100));
+  return (
+    <dialog ref={dialog} className="sql-preview-dialog" aria-labelledby="sql-preview-title"
+      onClose={onClose} onCancel={event => { if (busy) event.preventDefault(); }}>
+      <div className="sql-heading">
+        <h2 id="sql-preview-title">Vorschau · {table}</h2>
+        <form method="dialog"><button className="sql-action" disabled={busy}>Schließen</button></form>
+      </div>
+      <ResultTable key={page} result={result} />
+      <div className="sql-pagination">
+        <button className="secondary-button" type="button" disabled={busy || page === 0}
+          onClick={() => onPage(page - 1)}>Zurück</button>
+        <span role="status">Seite {page + 1} von {pages} · {recordCount(total)}</span>
+        <button className="secondary-button" type="button" disabled={busy || page + 1 >= pages}
+          onClick={() => onPage(page + 1)}>Weiter</button>
+      </div>
+    </dialog>
+  );
 }
 
 type HistoryItem = { query: string; success?: boolean; detail?: string };
 
 function QueryHistory({ items, onSelect, onClear }: { items: HistoryItem[]; onSelect: (query: string) => void; onClear: () => void }) {
   const list = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
 
-  useEffect(() => { if (list.current) list.current.scrollTop = list.current.scrollHeight; }, [items]);
+  useEffect(() => {
+    if (open && list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [items, open]);
 
-  return <details onToggle={event => {
-    if (event.currentTarget.open && list.current) list.current.scrollTop = list.current.scrollHeight;
-  }}>
-    <summary>Abfrageverlauf</summary>
-    {items.length === 0 ? <p>Der Verlauf ist leer.</p> : <>
-      <div className="sql-history-list" ref={list} aria-label="Bisherige Abfragen">
-        {[...items].reverse().map((item, index) => <button className={`sql-history-item ${item.success === undefined ? '' : item.success ? 'sql-history-success' : 'sql-history-error'}`} type="button" key={index} onClick={() => onSelect(item.query)} title={[item.query, item.detail].filter(Boolean).join(' — ')}><code>{item.query}</code>{item.detail && <span>{item.detail}</span>}</button>)}
+  return (
+    <>
+      <div className="sql-heading">
+        <h2>SQL-Editor</h2>
+        <button className="sql-action" type="button" aria-expanded={open} aria-controls="sql-history"
+          onClick={() => setOpen(!open)}>
+          Abfrageverlauf
+        </button>
       </div>
-      <button type="button" onClick={onClear}>Verlauf löschen</button>
-    </>}
-  </details>;
+      <div id="sql-history" hidden={!open}>
+        {items.length === 0 ? <p>Der Verlauf ist leer.</p> : (
+          <>
+            <div className="sql-history-list" ref={list}>
+              {[...items].reverse().map((item, index) => (
+                <button className="sql-history-item" type="button" key={index}
+                  onClick={() => onSelect(item.query)} title={[item.query, item.detail].filter(Boolean).join(' — ')}>
+                  <code>{item.query}</code>
+                  {item.detail && <span>{item.success === false && 'Fehler · '}{item.detail}</span>}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="sql-action" onClick={onClear}>Verlauf löschen</button>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+function QueryResults({ results, elapsed, error }: { results: Results[]; elapsed: number; error: string }) {
+  return (
+    <section className="sql-results">
+      <div className="sql-heading">
+        <h2>Abfrageergebnis</h2>
+        {results.length > 0 && (
+          <button type="button" className="sql-action" onClick={() => openResults(results, elapsed)}>
+            In neuem Tab öffnen <span aria-hidden="true">↗</span>
+          </button>
+        )}
+      </div>
+      {error && <pre className="sql-error" role="alert">{error}</pre>}
+      {!error && results.length === 0 && <p>Führe eine Abfrage aus, um die Ergebnisse zu sehen.</p>}
+      {results.map((result, index) => (
+        <section key={index}>
+          {results.length > 1 && <h3>Ergebnis {index + 1}</h3>}
+          <p role="status">
+            {result.fields.length ? (
+              <>
+                {result.rows.length ? recordCount(result.rows.length) : 'Keine Datensätze gefunden'}
+                {result.rows.length > 200 && ' · Erste 200 angezeigt'}
+              </>
+            ) : (
+              <>Abfrage erfolgreich ausgeführt.{result.affectedRows !== undefined && ` ${recordCount(result.affectedRows)} betroffen.`}</>
+            )}
+            {index === 0 && <span> · {elapsed.toFixed(0)} ms{results.length > 1 && ' insgesamt'}</span>}
+          </p>
+          {result.fields.length > 0 && <ResultTable result={result} />}
+        </section>
+      ))}
+    </section>
+  );
+}
+
+type StorageMode = 'temporary' | 'persistent';
+
+function StorageOptions({ mode, onChange }: { mode: StorageMode; onChange: (mode: StorageMode) => void }) {
+  function switchMode(next: StorageMode) {
+    const message = next === 'temporary'
+      ? 'Zur temporären Datenbank wechseln? Der aktuelle Editorinhalt und Verlauf werden verworfen. Gespeicherte Daten bleiben erhalten.'
+      : 'Datenbank und Verlauf auf diesem Gerät speichern und vorhandene Daten öffnen? Änderungen und Verlauf der temporären Datenbank gehen verloren.';
+    if (window.confirm(message)) onChange(next);
+  }
+
+  return (
+    <fieldset className="sql-storage" aria-describedby="sql-storage-note">
+      <legend className="visually-hidden">Speichermodus</legend>
+      <label>
+        <input type="radio" name="storage-mode" checked={mode === 'temporary'} onChange={() => switchMode('temporary')} />
+        Temporär
+      </label>
+      <label>
+        <input type="radio" name="storage-mode" checked={mode === 'persistent'} onChange={() => switchMode('persistent')} />
+        Lokal speichern
+      </label>
+    </fieldset>
+  );
 }
 
 export default function SqlExplorer() {
-  const [storageMode, setStorageMode] = useState<'temporary' | 'persistent'>('temporary');
+  const [storageMode, setStorageMode] = useState<StorageMode>('temporary');
   const [scenarioId, setScenarioId] = useState(() => scenarioFromSearch(window.location.search, scenarios.map(item => item.id)));
   const scenario = scenarios.find(item => item.id === scenarioId) ?? scenarios[0];
   const [database, setDatabase] = useState<PGliteInterface | null>(null);
@@ -147,6 +321,7 @@ export default function SqlExplorer() {
     (async () => {
       try {
         const { PGliteWorker } = await import('@electric-sql/pglite/worker');
+        if (cancelled) return;
         connection = await PGliteWorker.create(new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }), storageMode === 'persistent' ? { dataDir: `idb://${key}`, id: key } : {});
         await initialize(connection, scenario);
         const discovered = await schema(connection);
@@ -170,7 +345,7 @@ export default function SqlExplorer() {
       const output = await database.exec(query, { rowMode: 'array' });
       setElapsed(performance.now() - start); setResults(output);
       const count = output.reduce((total, result) => total + (result.fields.length ? result.rows.length : (result.affectedRows ?? 0)), 0);
-      saveHistory({ query, success: true, detail: `${count} Datensätze` });
+      saveHistory({ query, success: true, detail: recordCount(count) });
     } catch (problem) {
       const message = problem instanceof Error ? problem.message : String(problem);
       setError(message);
@@ -203,26 +378,83 @@ export default function SqlExplorer() {
     catch (problem) { setError(String(problem)); }
     finally { setBusy(''); }
   }
-  const tables = Array.from(new Map(columns.map(column => [`${column.table_schema}.${column.table_name}`, column])).values());
-  if (initializing) {
-    return <div className="sql-loading" role="status" aria-live="polite">
-      <div className="sql-loading-spinner" aria-hidden="true" />
-      <h2>Datenbank wird vorbereitet …</h2>
-      <p>Der SQL Explorer lädt die Datenbank. Das kann beim ersten Öffnen einen Moment dauern.</p>
-      <p>Bitte warte, bis die Datenbank bereit ist.</p>
-    </div>;
+  function clearHistory() {
+    setHistoryItems([]);
+    try {
+      if (storageMode === 'persistent') localStorage.removeItem(`${key}:history`);
+    } catch { /* Storage may be disabled. */ }
   }
-  return <div className="sql-workbench">
-    <fieldset className="sql-storage"><legend>Wie möchtest du mit deiner Datenbank arbeiten?</legend>
-      <label className="sql-storage-option"><input type="radio" name="storage-mode" checked={storageMode === 'temporary'} onChange={() => { if (storageMode === 'persistent' && window.confirm('Zur temporären Datenbank wechseln? Der aktuelle Editorinhalt und Verlauf werden verworfen. Gespeicherte Daten bleiben erhalten.')) setStorageMode('temporary'); }} /> Temporär arbeiten</label>
-      <p>Änderungen und Abfragen gehen beim Neuladen oder Schließen verloren.</p>
-      <label className="sql-storage-option"><input type="radio" name="storage-mode" checked={storageMode === 'persistent'} onChange={() => { if (storageMode === 'temporary' && window.confirm('Lokal gespeicherte Daten öffnen? Änderungen und Verlauf der temporären Datenbank gehen verloren.')) setStorageMode('persistent'); }} /> Lokal speichern und weiterarbeiten</label>
-      <p>Datenbank und Verlauf bleiben auf diesem Gerät. Datenbankinhalte werden nicht an einen Server übertragen. Gib keine echten personenbezogenen Daten ein.</p>
-    </fieldset>
-    {busy && busy !== 'Abfrage wird ausgeführt …' && <p role="status">{busy}</p>}
-    <div className="sql-layout"><aside className="sql-schema"><h2>Tabellen</h2><label className="sql-scenario">Szenario <select value={scenarioId} disabled={!!busy} onChange={event => { setScenarioId(event.target.value); }}>{scenarios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><p><button type="button" disabled={!database || !!busy} onClick={() => void resetDatabase()}>Datenbank zurücksetzen</button></p>{tables.map(table => { const id = `${table.table_schema}.${table.table_name}`; return <details key={id}><summary>{id}</summary><button type="button" disabled={!!busy} onClick={() => void showTable(table.table_name, table.table_schema)}>Datensätze ansehen</button><ul>{columns.filter(column => `${column.table_schema}.${column.table_name}` === id).map(column => <li key={column.column_name}><strong>{column.column_name}</strong> · {column.data_type}{column.primary_key && ' · Primärschlüssel'}{column.foreign_key && ` · Fremdschlüssel → ${column.foreign_key}`}{column.is_nullable === 'YES' && ' · NULL möglich'}</li>)}</ul></details>; })}</aside>
-    <main className="sql-main"><h2>SQL-Editor</h2><QueryHistory items={historyItems} onSelect={setQuery} onClear={() => { setHistoryItems([]); try { if (storageMode === 'persistent') localStorage.removeItem(`${key}:history`); } catch { /* Storage may be disabled. */ } }} /><Editor value={query} onChange={setQuery} onRun={() => void runQuery()} /><p className="sql-run-controls"><button className="primary-button" type="button" disabled={!database || !!busy} onClick={() => void runQuery()}>Ausführen</button>{busy === 'Abfrage wird ausgeführt …' && <span className="sql-query-spinner" role="status" aria-label="Abfrage wird ausgeführt" />} <small>Strg+Enter / Cmd+Enter</small></p>{error && <pre className="sql-error" role="alert">{error}</pre>}<h2 className="sql-results-heading">Abfrageergebnis</h2>{results.length > 0 && <button type="button" onClick={() => openResults(results, elapsed)}>Ergebnisse in neuem Tab öffnen</button>}{results.map((result, index) => <section key={index}>{results.length > 1 && <h3>Ergebnis {index + 1}</h3>}{result.fields.length ? <ResultTable result={result} /> : <p>Abfrage erfolgreich ausgeführt.{result.affectedRows !== undefined && ` ${result.affectedRows} Datensätze betroffen.`}</p>}</section>)}{results.length > 0 && <p>Dauer: {elapsed.toFixed(0)} ms</p>}</main></div>
-    {preview && previewTable && <TablePreview result={preview} table={selected} page={previewPage} total={previewTotal} busy={!!busy} onPage={page => void showTable(previewTable.name, previewTable.schema, page)} onClose={() => setPreview(null)} />}
-    <details className="sql-reference"><summary>SQL-Referenz</summary><p>Das niedersächsische Abitur behandelt unter anderem diese Abfragen (Beispiele mit allgemeinen Tabellennamen):</p><pre>{`SELECT DISTINCT name AS person FROM tabelle\nWHERE (alter >= 10 AND ort LIKE 'Ha%') OR name LIKE '_na'\nORDER BY person ASC LIMIT 10;\n\nSELECT gruppe, COUNT(*) AS anzahl, AVG(wert), SUM(wert), MIN(wert), MAX(wert)\nFROM tabelle WHERE wert BETWEEN 1 AND 10 AND gruppe IN ('a', 'b')\nGROUP BY gruppe HAVING COUNT(*) > 2 ORDER BY anzahl DESC;\n\nSELECT a.name, b.name FROM a, b WHERE a.id = b.a_id;`}</pre><p>Vergleiche: =, &lt;&gt;, &lt;, &gt;, &lt;=, &gt;=; Rechenzeichen: +, -, *, /. NOT kehrt Bedingungen um. IS NULL prüft fehlende Werte. LIKE verwendet % für beliebig viele und _ für genau ein Zeichen.</p><p>Zusätzlich unterstützt PostgreSQL unter anderem JOIN sowie Änderungen mit INSERT INTO tabelle (spalte) VALUES (wert), UPDATE tabelle SET spalte = wert WHERE bedingung und DELETE FROM tabelle WHERE bedingung. Ohne WHERE betreffen UPDATE und DELETE alle Zeilen.</p><p>PostgreSQL unterscheidet sich von SQLite bzw. SQL Island: Datentypen werden strenger geprüft; Zeichenketten stehen in einfachen Anführungszeichen. Ganzzahldivision liefert eine Ganzzahl.</p><p><a href="https://cuvo.nibis.de/index.php?p=download&amp;upload=788">Ergänzende Hinweise zum Kerncurriculum, Abschnitt 8</a></p></details>
-  </div>;
+
+  if (initializing) {
+    return (
+      <div className="sql-loading" role="status">
+        <div className="sql-spinner" aria-hidden="true" />
+        <h2>Datenbank wird vorbereitet …</h2>
+        <p>Das kann beim ersten Öffnen einen Moment dauern.</p>
+      </div>
+    );
+  }
+
+  const running = busy === 'Abfrage wird ausgeführt …';
+  return (
+    <div className="sql-workbench">
+      <div className="sql-toolbar">
+        <label className="sql-scenario">
+          <span className="visually-hidden">Szenario</span>
+          <select value={scenarioId} disabled={!!busy} onChange={event => setScenarioId(event.target.value)}>
+            {scenarios.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        <button className="sql-action" type="button" disabled={!database || !!busy}
+          aria-label="Datenbank zurücksetzen" title="Datenbank zurücksetzen" onClick={() => void resetDatabase()}>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+            strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M2 2v4h4 M2 6a6 6 0 1 1 .5 5" />
+          </svg>
+          <span>Zurücksetzen</span>
+        </button>
+        <StorageOptions mode={storageMode} onChange={setStorageMode} />
+      </div>
+      <p id="sql-storage-note">
+        {storageMode === 'temporary'
+          ? 'Neuladen oder Schließen löscht Änderungen und Verlauf.'
+          : 'Datenbank und Verlauf bleiben auf diesem Gerät.'}
+        {' '}SQL läuft lokal im Browser. Gib keine echten personenbezogenen Daten ein.
+      </p>
+      {busy && !running && <p role="status">{busy}</p>}
+      <div className="sql-layout">
+        <TableBrowser columns={columns} busy={!!busy} onPreview={showTable} />
+        <div className="sql-main">
+          <QueryHistory items={historyItems} onSelect={setQuery} onClear={clearHistory} />
+          <Editor value={query} onChange={setQuery} onRun={runQuery} />
+          <div className="sql-run-controls">
+            <button className="primary-button" type="button" disabled={!database || !!busy || !query.trim()}
+              onClick={() => void runQuery()}>
+              <svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true">
+                <path d="M1 1L11 7L1 13Z" />
+              </svg>
+              Ausführen
+            </button>
+            {running && <span className="sql-spinner" role="status" aria-label="Abfrage wird ausgeführt" />}
+            <small>Strg+Enter / Cmd+Enter</small>
+          </div>
+          {!running && <QueryResults results={results} elapsed={elapsed} error={error} />}
+        </div>
+      </div>
+      {preview && previewTable && (
+        <TablePreview result={preview} table={selected} page={previewPage} total={previewTotal} busy={!!busy}
+          onPage={page => void showTable(previewTable.name, previewTable.schema, page)}
+          onClose={() => setPreview(null)} />
+      )}
+      <details className="sql-reference">
+        <summary>SQL-Referenz</summary>
+        <p>Das niedersächsische Abitur behandelt unter anderem diese Abfragen (Beispiele mit allgemeinen Tabellennamen):</p>
+        <pre>{`SELECT DISTINCT name AS person FROM tabelle\nWHERE (alter >= 10 AND ort LIKE 'Ha%') OR name LIKE '_na'\nORDER BY person ASC LIMIT 10;\n\nSELECT gruppe, COUNT(*) AS anzahl, AVG(wert), SUM(wert), MIN(wert), MAX(wert)\nFROM tabelle WHERE wert BETWEEN 1 AND 10 AND gruppe IN ('a', 'b')\nGROUP BY gruppe HAVING COUNT(*) > 2 ORDER BY anzahl DESC;\n\nSELECT a.name, b.name FROM a, b WHERE a.id = b.a_id;`}</pre>
+        <p>Vergleiche: =, &lt;&gt;, &lt;, &gt;, &lt;=, &gt;=; Rechenzeichen: +, -, *, /. NOT kehrt Bedingungen um. IS NULL prüft fehlende Werte. LIKE verwendet % für beliebig viele und _ für genau ein Zeichen.</p>
+        <p>Zusätzlich unterstützt PostgreSQL unter anderem JOIN sowie Änderungen mit INSERT INTO tabelle (spalte) VALUES (wert), UPDATE tabelle SET spalte = wert WHERE bedingung und DELETE FROM tabelle WHERE bedingung. Ohne WHERE betreffen UPDATE und DELETE alle Zeilen.</p>
+        <p>PostgreSQL unterscheidet sich von SQLite bzw. SQL Island: Datentypen werden strenger geprüft; Zeichenketten stehen in einfachen Anführungszeichen. Ganzzahldivision liefert eine Ganzzahl.</p>
+        <p><a href="https://cuvo.nibis.de/index.php?p=download&amp;upload=788">Ergänzende Hinweise zum Kerncurriculum, Abschnitt 8</a></p>
+      </details>
+    </div>
+  );
 }

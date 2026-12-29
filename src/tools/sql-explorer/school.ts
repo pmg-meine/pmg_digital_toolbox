@@ -12,10 +12,15 @@ CREATE TABLE arbeitsgemeinschaften (id integer PRIMARY KEY, bezeichnung varchar(
 CREATE TABLE teilnahmen (schueler_id integer NOT NULL REFERENCES schueler(id), ag_id integer NOT NULL REFERENCES arbeitsgemeinschaften(id), PRIMARY KEY (schueler_id, ag_id));
 
 INSERT INTO lehrkraefte SELECT i, (ARRAY['Anna','Ben','Clara','David','Eva','Fatima','Jonas','Sophie','Mert','Nora'])[1+(i-1)%10], (ARRAY['Meyer','Schulz','Weber','Fischer','Wagner','Yilmaz','Özdemir'])[1+((i-1)/10)%7], 'L'||i FROM generate_series(1,70) i;
+-- Reserve the class leads for 10a–c and give every other class its own teacher.
 INSERT INTO klassen
 SELECT jahrgang::text || chr(97+klasse), jahrgang,
   CASE WHEN jahrgang=10 AND klasse<3 THEN 'R30'||(klasse+1) ELSE 'R'||(100+(jahrgang-5)*6+klasse) END,
-  CASE WHEN jahrgang=10 AND klasse=0 THEN 12 WHEN jahrgang=10 AND klasse=1 THEN 18 WHEN jahrgang=10 AND klasse=2 THEN 25 ELSE 1+(jahrgang-5)*6+klasse END
+  CASE 1+(jahrgang-5)*6+klasse
+    WHEN 31 THEN 12 WHEN 32 THEN 18 WHEN 33 THEN 25
+    WHEN 12 THEN 31 WHEN 18 THEN 32 WHEN 25 THEN 33
+    ELSE 1+(jahrgang-5)*6+klasse
+  END
 FROM generate_series(5,10) jahrgang CROSS JOIN generate_series(0,5) klasse;
 
 INSERT INTO schueler VALUES
@@ -32,15 +37,32 @@ WITH classes AS (
  FROM classes CROSS JOIN LATERAL generate_series(1,
    (CASE WHEN nr=1 THEN 18 WHEN nr=2 THEN 29 WHEN nr<=23 THEN 24 ELSE 23 END)::integer
    - CASE bezeichnung WHEN '10a' THEN 2 WHEN '9b' THEN 1 WHEN '7c' THEN 1 WHEN '8a' THEN 1 ELSE 0 END) slot
+), available_names AS (
+ SELECT vorname, nachname
+ FROM unnest(ARRAY[
+   'Mia','Leon','Emma','Noah','Lina','Finn','Amira','Paul','Sophia','Emil',
+   'Aylin','Ömer','Zoë','Luca','Marie','Mila','Elias','Maja','Jonah','Ella',
+   'Theo','Leni','Ida','Jakob','Yuna','Samir','Nele','Louis','Sofia','Oskar',
+   'Jana','Ben','Clara','Mert','Lea','Yusuf','Malik','Leyla','Alex','Jule'
+ ]) AS vorname
+ CROSS JOIN unnest(ARRAY[
+   'Müller','Schmidt','Weber','Fischer','Wagner','Meyer','Yılmaz','Nguyen','Kaya','Becker',
+   'Öztürk','Schneider','Hoffmann','Wolf','Klein','Richter','Schäfer','Koch','König','Peters',
+   'Engel','Nowak','Ali','Brandt','Schröder','Hansen','Schulz','Bauer','Krüger','Lange'
+ ]) AS nachname
+ EXCEPT SELECT vorname, nachname FROM schueler
+ EXCEPT SELECT vorname, nachname FROM lehrkraefte
+), names AS (
+ -- Shuffle the pairs reproducibly so classmates do not all share a surname.
+ SELECT vorname, nachname, row_number() OVER (ORDER BY md5(vorname || ' ' || nachname)) AS position
+ FROM available_names
 )
 INSERT INTO schueler
-SELECT (105+position)::integer,
- (ARRAY['Mia','Leon','Emma','Noah','Lina','Finn','Amira','Paul','Sophia','Emil','Aylin','Ömer','Zoë','Luca','Marie'])[1+(position*7)%15],
- (ARRAY['Müller','Schmidt','Weber','Fischer','Wagner','Meyer','Yılmaz','Nguyen','Kaya','Becker','Öztürk'])[1+(position*7)%11],
+SELECT (105+position)::integer, vorname, nachname,
  make_date((2021-jahrgang-(position%2))::integer, 1, 1) + (position*37%365)::integer,
  bezeichnung,
  (ARRAY['Meine','Meine','Meine','Meine','Rötgesbüttel','Vordorf','Adenbüttel','Groß Schwülper','Didderse','Isenbüttel','Gifhorn','Braunschweig','Abbesbüttel'])[1+(position*7)%13]
-FROM slots;
+FROM slots JOIN names USING (position) ORDER BY position;
 
 INSERT INTO buecher
 SELECT i, (ARRAY['Tintenherz','Der Sternenwald','Das Geheimnis der Brücke','Die Zeitmaschine','Reise zum Mond','Das Rätsel im Turm','Natur entdecken','Die kleine Drachenpost','Abenteuer am Meer','Weltraumforscher'])[1+(i-1)%10],

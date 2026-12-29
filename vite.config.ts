@@ -12,6 +12,8 @@ function getBuildHash(): string {
 
 export default defineConfig({
   plugins: [react()],
+  // Keep the worker’s WASM and data files next to the PGlite module in development.
+  optimizeDeps: { exclude: ["@electric-sql/pglite"] },
   worker: { format: "es" },
   define: {
     "import.meta.env.VITE_BUILD_HASH": JSON.stringify(getBuildHash()),
