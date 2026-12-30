@@ -8,6 +8,7 @@ import { JavaLanguage } from "../compiler/java/JavaLanguage";
 import { ErrorMarker } from "../compiler/common/monacoproviders/ErrorMarker";
 import { SchedulerState } from "../compiler/common/interpreter/SchedulerState";
 import type { IMain } from "../compiler/common/IMain";
+import { roverDarkTheme } from "./darkTheme";
 import { RoverModule } from "./RoverModule";
 import type {
   Editor,
@@ -20,8 +21,15 @@ function mount(host: EditorHost): Editor {
   const container = document.querySelector<HTMLDivElement>("#editor")!;
   const themes = new ThemeManager(container);
   const themeRoot = window.parent.document.documentElement;
-  const updateTheme = () =>
-    themes.switchTheme(themeRoot.dataset.theme === "dark" ? "dark" : "light");
+  const updateTheme = () => {
+    if (themeRoot.dataset.theme === "dark" && window.frameElement) {
+      const style = window.parent.getComputedStyle(window.frameElement);
+      monaco.editor.defineTheme("rover-dark", roverDarkTheme(style));
+      monaco.editor.setTheme("rover-dark");
+    } else {
+      themes.switchTheme("light");
+    }
+  };
   updateTheme();
   const observer = new MutationObserver(updateTheme);
   observer.observe(themeRoot, {
