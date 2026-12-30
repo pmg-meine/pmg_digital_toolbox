@@ -105,11 +105,11 @@ const PrintLine = memo(function PrintLine({ text, visible }: { text: string; vis
 });
 
 export function FloatingOutput({ feedback }: { feedback: ProgramFeedback }) {
-  const floating = useContext(WindowMode) !== 'docked';
+  const fullscreen = useContext(WindowMode) === 'fullscreen';
   const lines = feedback.output?.slice(-10) ?? [];
   const first = (feedback.outputCount ?? lines.length) - lines.length;
 
   return <div className="mbot-floating-output" aria-hidden="true">
-    {lines.map((text, index) => <PrintLine key={first + index} text={text} visible={floating} />)}
+    {lines.map((text, index) => <PrintLine key={first + index} text={text} visible={fullscreen} />)}
   </div>;
 }

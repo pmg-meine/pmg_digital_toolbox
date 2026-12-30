@@ -227,9 +227,10 @@ Closing returns focus to the launcher and leaves execution running.
 Switching layouts closes the window. Its size and position stay in memory
 until the simulator unmounts and are constrained to the current viewport.
 
-In either floating mode, **gib aus** lines stack upwards from the bottom
-of the window. Up to ten recent lines appear as space permits. Each fades
-away after three seconds of display time, even while the program is paused.
+Only **Vollbild im Simulationsfenster** overlays **gib aus** lines at the
+bottom of the window. Up to ten recent lines stack upwards as space permits.
+Each expires three seconds after printing, even while the program is paused
+or the window is outside fullscreen.
 Reduced motion skips the animation. The full **Programmausgabe** panel
 retains the last 100 lines independently of the overlay.
 

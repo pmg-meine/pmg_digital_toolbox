@@ -145,7 +145,8 @@ export function Help() {
     <p>Wenn nur „Programm“ sichtbar ist, öffnest du unten rechts das Simulationsfenster.
       Ziehe oben links am Pfeilkreuz zum Verschieben oder an den schrägen Linien zum Vergrößern
       und Verkleinern. Das geht auch im Fenstervollbild und mit Tab und den Pfeiltasten.
-      Die Ausgabe erscheint unten für drei Sekunden. Der Verlauf bleibt in der Programmausgabe.</p>
+      Nur im Fenstervollbild erscheint die Ausgabe unten für drei Sekunden.
+      Der Verlauf bleibt in der Programmausgabe.</p>
     <p>Mit der Taste oben rechts oder Esc verlässt du das Fenstervollbild.
       Schließe das Fenster mit dem Kreuz oder mit Esc. Das Programm läuft dabei weiter.</p>
     <p>Nach Stopp kannst du den Roboter in 2D ziehen. Drehe ihn mit dem runden Griff oder den

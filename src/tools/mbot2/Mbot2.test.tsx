@@ -312,7 +312,7 @@ it('zooms out past the whole map, clamps the scale and resets pan and zoom throu
   expect(map.getAttribute('viewBox')).toBe(initial);
 });
 
-it('expires floating prints across fullscreen and reopening while keeping the console history', async () => {
+it('overlays recent prints only in window fullscreen and keeps console history after expiry', async () => {
   vi.useFakeTimers();
   await renderSimulator();
   togglePanes('Simulation');
@@ -320,14 +320,17 @@ it('expires floating prints across fullscreen and reopening while keeping the co
   click('Start');
   act(() => { vi.advanceTimersByTime(100); });
   click('Pause');
-  const line = screen.getByText('Startwert');
+  expect(screen.queryByText('Startwert')).toBeNull();
   click('Vollbild im Simulationsfenster');
-  expect(screen.getByText('Startwert')).toBe(line);
+  expect(screen.getByText('Startwert')).toBeTruthy();
   click('Vollbild im Simulationsfenster verlassen');
+  expect(screen.queryByText('Startwert')).toBeNull();
   click('Simulationsfenster schließen');
   act(() => { vi.advanceTimersByTime(3000); });
   click('Simulationsfenster öffnen');
+  click('Vollbild im Simulationsfenster');
   expect(screen.queryByText('Startwert')).toBeNull();
+  click('Vollbild im Simulationsfenster verlassen');
   click('Programmausgabe');
   expect(screen.getByText('Startwert')).toBeTruthy();
 });
@@ -335,7 +338,7 @@ it('expires floating prints across fullscreen and reopening while keeping the co
 it('expires floating lines independently after three seconds even when paused or the log rolls over', () => {
   vi.useFakeTimers();
   const print = (outputCount: number, output: string[]) =>
-    <WindowMode.Provider value="floating">
+    <WindowMode.Provider value="fullscreen">
       <FloatingOutput feedback={{ status: 'paused', message: '', block: null, outputCount, output }} />
     </WindowMode.Provider>;
   const { rerender } = render(print(100, ['Wert']));
