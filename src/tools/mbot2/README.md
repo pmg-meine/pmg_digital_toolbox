@@ -204,12 +204,15 @@ passes the same snapshot, path and overlays to both views. **Messwerte**
 shows the four probes in physical order. **RGB** opens detailed live readings.
 
 In **Programm**, the **Simulation** button at the bottom right opens the same
-output pane in a non-modal window. Drag the title bar with a mouse or finger,
-or focus it and use the arrow keys (Shift for larger steps). The window stays
-within the tab when the viewport changes. Close it with the × button or press
-Escape inside the window. Closing returns focus to the launcher and leaves
-execution running. Switching layouts closes the window. Its last position is
-kept in memory only until the simulator unmounts.
+output pane in a non-modal window. Drag the title bar to move it. Drag the
+upper-left or lower-right grip to resize it while keeping the opposite corner
+fixed. Both gestures work with a mouse or finger. Keyboard users can focus
+the title bar or either grip and use the arrow keys (Shift for larger steps).
+
+The window fits within the tab when the viewport changes. Close it with the
+× button or press Escape inside the window. Closing returns focus to the
+launcher and leaves execution running. Switching layouts closes the window.
+Its position and size stay in memory until the simulator unmounts.
 
 Screenshots from the static preview in Chromium show the
 [desktop split at 1440 × 900](screenshots/desktop.png),

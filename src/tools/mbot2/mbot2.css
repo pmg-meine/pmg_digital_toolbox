@@ -246,13 +246,28 @@
   flex: 1;
   gap: 8px;
   min-height: 44px;
-  padding-left: 12px;
+  padding-left: 4px;
   font-weight: 700;
   user-select: none;
   touch-action: none;
   cursor: grab;
 }
 .mbot-window-handle:active { cursor: grabbing; }
+.mbot-window-grip {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--purple);
+  cursor: nwse-resize;
+  touch-action: none;
+  user-select: none;
+}
+.mbot-window-grip:is(:hover, :focus-visible) { background: var(--selected); }
+.mbot-window-grip[data-corner="topLeft"] svg { transform: rotate(180deg); }
+.mbot-window-grip[data-corner="bottomRight"] { position: absolute; bottom: 0; right: 0; }
+/* Keep the grip clear of the scrollbar, RGB button and collapsed panel toggle. */
+.mbot-floating .mbot-readings { padding-right: 44px; }
 
 .mbot-divider {
   display: grid;

@@ -8,55 +8,110 @@ interface WindowProps {
 }
 
 type Offset = { x: number; y: number };
+type Corner = 'topLeft' | 'bottomRight';
+type Action = 'move' | Corner;
+type Drag = Offset & { pointerId: number; rect: DOMRect; action: Action };
 
 const arrows: Record<string, Offset> = {
   ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 },
   ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 },
 };
 
+// Keep the opposite corner fixed and leave room for the controls and map.
+function resize(rect: DOMRect, corner: Corner, dx: number, dy: number) {
+  const fromStart = corner === 'topLeft';
+  const maxWidth = fromStart ? rect.right : document.documentElement.clientWidth - rect.left;
+  const maxHeight = fromStart ? rect.bottom : document.documentElement.clientHeight - rect.top;
+  // A small viewport can already be narrower or shorter than the usual minimum.
+  const minWidth = Math.min(352, rect.width);
+  const minHeight = Math.min(328, rect.height);
+  const width = Math.min(maxWidth, Math.max(minWidth, rect.width + (fromStart ? -dx : dx)));
+  const height = Math.min(maxHeight, Math.max(minHeight, rect.height + (fromStart ? -dy : dy)));
+  const x = fromStart ? rect.right - width : rect.left;
+  const y = fromStart ? rect.bottom - height : rect.top;
+  return { position: { x, y }, size: { width, height } };
+}
+
 /** Keep the same output mounted as it moves between the split and floating layouts. */
 export function OutputWindow({ floating, onClose, children }: WindowProps) {
   const panel = useRef<HTMLDivElement>(null);
   const handle = useRef<HTMLDivElement>(null);
-  const drag = useRef<(Offset & { pointerId: number }) | null>(null);
+  const drag = useRef<Drag | null>(null);
   const [position, setPosition] = useState<Offset | null>(null);
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
 
   useLayoutEffect(() => {
     if (floating) handle.current?.focus({ preventScroll: true });
     return () => { drag.current = null; };
   }, [floating]);
 
-  function beginDrag(event: PointerEvent<HTMLDivElement>) {
-    if (!event.isPrimary || event.button !== 0) return;
+  function adjust(action: Action, rect: DOMRect, dx: number, dy: number) {
+    if (action === 'move') {
+      setPosition({ x: rect.left + dx, y: rect.top + dy });
+      return;
+    }
+    const next = resize(rect, action, dx, dy);
+    setPosition(next.position);
+    setSize(next.size);
+  }
+
+  function beginDrag(event: PointerEvent<HTMLDivElement>, action: Action) {
+    if (!event.isPrimary || event.button !== 0 || drag.current) return;
     event.preventDefault();
     event.currentTarget.focus({ preventScroll: true });
-    const rect = panel.current!.getBoundingClientRect();
-    drag.current = { pointerId: event.pointerId, x: event.clientX - rect.left, y: event.clientY - rect.top };
+    drag.current = {
+      action, pointerId: event.pointerId, rect: panel.current!.getBoundingClientRect(),
+      x: event.clientX, y: event.clientY,
+    };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
   function move(event: PointerEvent<HTMLDivElement>) {
-    const offset = drag.current;
-    if (offset?.pointerId !== event.pointerId) return;
-    setPosition({ x: event.clientX - offset.x, y: event.clientY - offset.y });
+    const start = drag.current;
+    if (start?.pointerId !== event.pointerId) return;
+    adjust(start.action, start.rect, event.clientX - start.x, event.clientY - start.y);
   }
 
-  function moveByKey(event: KeyboardEvent<HTMLDivElement>) {
+  function adjustByKey(event: KeyboardEvent<HTMLDivElement>, action: Action) {
     const direction = arrows[event.key];
     if (!direction) return;
     event.preventDefault();
     event.stopPropagation();
-    const rect = panel.current!.getBoundingClientRect();
     const step = event.shiftKey ? 50 : 10;
-    setPosition({ x: rect.left + step * direction.x, y: rect.top + step * direction.y });
+    adjust(action, panel.current!.getBoundingClientRect(), step * direction.x, step * direction.y);
   }
+
+  function interaction(action: Action) {
+    return {
+      tabIndex: 0,
+      role: 'group',
+      'aria-description': 'Mit den Pfeiltasten verschieben, mit Umschalt in größeren Schritten.',
+      onPointerDown: (event: PointerEvent<HTMLDivElement>) => beginDrag(event, action),
+      onPointerMove: move,
+      onLostPointerCapture: () => { drag.current = null; },
+      onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => adjustByKey(event, action),
+    };
+  }
+
+  function grip(corner: Corner) {
+    const label = corner === 'topLeft' ? 'oben links' : 'unten rechts';
+    return <div {...interaction(corner)} className="mbot-window-grip" data-corner={corner}
+      aria-label={`Fenstergröße ändern (${label})`} title="Größe durch Ziehen oder mit den Pfeiltasten ändern">
+      <Icon name="resize" />
+    </div>;
+  }
+
+  // CSS clamps the displayed bounds on rotation without discarding the preferred size.
+  const windowStyle = floating && position ? {
+    left: `clamp(0px, ${position.x}px, 100% - var(--window-width))`,
+    top: `clamp(0px, ${position.y}px, 100% - var(--window-height))`,
+    '--window-width': size ? `min(100%, ${size.width}px)` : undefined,
+    '--window-height': size ? `min(100%, ${size.height}px)` : undefined,
+  } : undefined;
 
   return <div ref={panel} className={floating ? 'mbot-pane mbot-floating' : 'mbot-pane'}
     role={floating ? 'dialog' : undefined} aria-label={floating ? 'Simulationsfenster' : undefined}
-    style={floating && position ? {
-      left: `clamp(0px, ${position.x}px, 100% - var(--window-width))`,
-      top: `clamp(0px, ${position.y}px, 100% - var(--window-height))`,
-    } : undefined}
+    style={windowStyle}
     onKeyDown={event => {
       if (floating && event.key === 'Escape') {
         event.stopPropagation();
@@ -64,11 +119,9 @@ export function OutputWindow({ floating, onClose, children }: WindowProps) {
       }
     }}>
     {floating && <div className="mbot-window-header">
-      <div ref={handle} className="mbot-window-handle" tabIndex={0} role="group"
-        aria-label="Simulationsfenster verschieben" aria-description="Mit den Pfeiltasten verschieben, mit Umschalt in größeren Schritten."
-        title="Ziehen oder mit den Pfeiltasten verschieben" onKeyDown={moveByKey}
-        onPointerDown={beginDrag} onPointerMove={move}
-        onLostPointerCapture={() => { drag.current = null; }}>
+      {grip('topLeft')}
+      <div ref={handle} className="mbot-window-handle" {...interaction('move')}
+        aria-label="Simulationsfenster verschieben" title="Ziehen oder mit den Pfeiltasten verschieben">
         <Icon name="move" /> Simulation
       </div>
       <button aria-label="Simulationsfenster schließen" title="Schließen (Esc)" onClick={onClose}>
@@ -76,5 +129,6 @@ export function OutputWindow({ floating, onClose, children }: WindowProps) {
       </button>
     </div>}
     {children}
+    {floating && grip('bottomRight')}
   </div>;
 }

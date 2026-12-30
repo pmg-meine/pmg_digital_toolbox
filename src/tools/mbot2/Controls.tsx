@@ -2,6 +2,7 @@ import { useId, useRef, type ReactNode } from 'react';
 
 const paths = {
   window: 'M2 4H22V20H2ZM11 11H19V17H11Z',
+  resize: 'M4 20L20 4M11 20L20 11M18 20L20 18',
   move: 'M12 2V22M9 5l3-3 3 3M9 19l3 3 3-3M2 12H22M5 9l-3 3 3 3M19 9l3 3-3 3',
   play: 'M6 4l13 8-13 8Z',
   pause: 'M8 5v14M16 5v14',
@@ -66,6 +67,8 @@ export function Help() {
       Programm und Simulation vergrößern jeweils eine Seite. Geteilt stellt die Aufteilung wieder her.</p>
     <p>Im Bereich „Programm“ öffnest du unten rechts das Simulationsfenster.
       Ziehe das Fenster an der Titelleiste oder wähle die Leiste per Tab und nutze die Pfeiltasten.
+      Ziehe oben links oder unten rechts an der Ecke, um die Größe zu ändern.
+      Auch die Ecken kannst du mit Tab auswählen und mit den Pfeiltasten verschieben.
       Schließe das Fenster mit dem Kreuz oder mit Esc. Das Programm läuft dabei weiter.</p>
     <p>Nach Stopp kannst du den Roboter in 2D ziehen. Drehe ihn mit dem runden Griff oder den
       Drehtasten. Mit der Tastatur wählst du den Roboter per Tab und verschiebst ihn mit den Pfeiltasten.

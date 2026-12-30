@@ -119,6 +119,16 @@ it('keeps the window available in compact mode and restores the previous split w
   expect(screen.getByText('Ausgeblendet')).toBeTruthy();
 });
 
+function pointerOn(handle: HTMLElement) {
+  handle.setPointerCapture = vi.fn();
+
+  // jsdom does not yet implement PointerEvent or pointer capture.
+  return function pointer(type: string, x: number, y: number) {
+    const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+    fireEvent(handle, Object.assign(event, { pointerId: 7, isPrimary: true }));
+  };
+}
+
 it('drags the window from its title bar and stops when pointer capture ends', () => {
   mountWorkspace();
   choose('Programm');
@@ -126,14 +136,7 @@ it('drags the window from its title bar and stops when pointer capture ends', ()
   const handle = screen.getByLabelText('Simulationsfenster verschieben');
   const overlay = screen.getByRole('dialog', { name: 'Simulationsfenster' });
   vi.spyOn(overlay, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 200, 480, 500));
-  handle.setPointerCapture = vi.fn();
-
-  // jsdom does not yet implement PointerEvent or pointer capture.
-  function pointer(type: string, x: number, y: number) {
-    const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
-    fireEvent(handle, Object.assign(event, { pointerId: 7, isPrimary: true }));
-  }
-
+  const pointer = pointerOn(handle);
   pointer('pointerdown', 130, 220);
   expect(handle.setPointerCapture).toHaveBeenCalledWith(7);
   pointer('pointermove', 300, 180);
@@ -142,4 +145,56 @@ it('drags the window from its title bar and stops when pointer capture ends', ()
   pointer('lostpointercapture', 300, 180);
   pointer('pointermove', 420, 230);
   expect(overlay.style.left).toContain('270px');
+});
+
+it('resizes from the upper left without moving the lower right or replacing the output', () => {
+  mountWorkspace();
+  choose('Programm');
+  choose('Simulationsfenster öffnen');
+  const overlay = screen.getByRole('dialog', { name: 'Simulationsfenster' });
+  const output = screen.getByText('Sichtbar');
+  vi.spyOn(overlay, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 200, 480, 500));
+  const pointer = pointerOn(screen.getByLabelText('Fenstergröße ändern (oben links)'));
+  pointer('pointerdown', 120, 220);
+  pointer('pointermove', 60, 130);
+  expect(overlay.style.left).toContain('40px');
+  expect(overlay.style.top).toContain('110px');
+  expect(overlay.style.getPropertyValue('--window-width')).toContain('540px');
+  expect(overlay.style.getPropertyValue('--window-height')).toContain('590px');
+  pointer('pointermove', -50, -10);
+  expect(overlay.style.getPropertyValue('--window-width')).toContain('580px');
+  expect(overlay.style.getPropertyValue('--window-height')).toContain('700px');
+  pointer('lostpointercapture', -50, -10);
+  expect(screen.getByText('Sichtbar')).toBe(output);
+  choose('Simulationsfenster schließen');
+  choose('Simulationsfenster öffnen');
+  expect(overlay.style.getPropertyValue('--window-width')).toContain('580px');
+  expect(overlay.style.getPropertyValue('--window-height')).toContain('700px');
+  choose('Geteilt');
+  expect(overlay.style.getPropertyValue('--window-width')).toBe('');
+  expect(screen.queryByLabelText(/Fenstergröße ändern/)).toBeNull();
+});
+
+it('limits lower-right resizing to the viewport and keeps the controls usable', () => {
+  mountWorkspace();
+  choose('Programm');
+  choose('Simulationsfenster öffnen');
+  const overlay = screen.getByRole('dialog', { name: 'Simulationsfenster' });
+  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024);
+  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(768);
+  vi.spyOn(overlay, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 200, 480, 500));
+  const grip = screen.getByLabelText('Fenstergröße ändern (unten rechts)');
+  fireEvent.keyDown(grip, { key: 'ArrowRight', shiftKey: true });
+  expect(overlay.style.getPropertyValue('--window-width')).toContain('530px');
+  expect(overlay.style.getPropertyValue('--window-height')).toContain('500px');
+  const pointer = pointerOn(grip);
+  pointer('pointerdown', 560, 680);
+  pointer('pointermove', 1200, 900);
+  expect(overlay.style.getPropertyValue('--window-width')).toContain('924px');
+  expect(overlay.style.getPropertyValue('--window-height')).toContain('568px');
+  pointer('pointermove', 110, 210);
+  expect(overlay.style.getPropertyValue('--window-width')).toContain('352px');
+  expect(overlay.style.getPropertyValue('--window-height')).toContain('328px');
+  expect(overlay.style.left).toContain('100px');
+  expect(overlay.style.top).toContain('200px');
 });
