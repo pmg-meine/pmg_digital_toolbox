@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Group, Panel, Separator, useGroupRef } from 'react-resizable-panels';
+import { OutputWindow } from './OutputWindow';
 import { Help, Icon, Switcher } from './Controls';
 
 type Focus = 'Programm' | 'Geteilt' | 'Simulation';
@@ -32,6 +33,20 @@ export function Workspace({ toolbar, programming, editor, output }: WorkspacePro
   const availableFocus = direction || preferred !== 'Geteilt' ? preferred : 'Programm';
   const focus = programming ? availableFocus : 'Simulation';
   const split = focus === 'Geteilt';
+  const programOnly = focus === 'Programm';
+  const [windowOpen, setWindowOpen] = useState(false);
+  const launcher = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  const floating = programOnly && windowOpen;
+  const outputVisible = !programOnly || floating;
+
+  useLayoutEffect(() => {
+    if (!programOnly) setWindowOpen(false);
+    if (restoreFocus.current) {
+      launcher.current?.focus({ preventScroll: true });
+      restoreFocus.current = false;
+    }
+  }, [programOnly, floating]);
 
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
@@ -83,11 +98,20 @@ export function Workspace({ toolbar, programming, editor, output }: WorkspacePro
         </Panel>
         <Separator aria-label="Größe der Programmierfläche" className="mbot-divider"
           disabled={!split} hidden={!split} style={{ flexBasis: divider }} />
-        <Panel id="output" minSize={split ? minimum[orientation] : 0} inert={focus === 'Programm'}
-          className="mbot-pane" aria-label="Simulation">
-          {output(focus !== 'Programm')}
+        <Panel id="output" minSize={split ? minimum[orientation] : 0} inert={!outputVisible} aria-label="Simulation">
+          <OutputWindow floating={floating} onClose={() => {
+            restoreFocus.current = true;
+            setWindowOpen(false);
+          }}>
+            {output(outputVisible)}
+          </OutputWindow>
         </Panel>
       </Group>
+      {programOnly && !floating && <button ref={launcher} className="primary-button mbot-launcher"
+        aria-label="Simulationsfenster öffnen" aria-haspopup="dialog"
+        onClick={() => setWindowOpen(true)}>
+        <Icon name="window" /> Simulation
+      </button>}
     </div>
   </>;
 }

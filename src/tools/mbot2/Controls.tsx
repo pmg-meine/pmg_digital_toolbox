@@ -1,6 +1,8 @@
 import { useId, useRef, type ReactNode } from 'react';
 
 const paths = {
+  window: 'M2 4H22V20H2ZM11 11H19V17H11Z',
+  move: 'M12 2V22M9 5l3-3 3 3M9 19l3 3 3-3M2 12H22M5 9l-3 3 3 3M19 9l3 3-3 3',
   play: 'M6 4l13 8-13 8Z',
   pause: 'M8 5v14M16 5v14',
   stop: 'M5 5h14v14H5Z',
@@ -62,6 +64,9 @@ export function Help() {
     <p>Mit „gib aus“ unter Ausgabe schreibst du Texte und Messwerte in die Programmausgabe.</p>
     <p>Ziehe die Trennlinie oder wähle sie mit Tab und nutze die Pfeiltasten.
       Programm und Simulation vergrößern jeweils eine Seite. Geteilt stellt die Aufteilung wieder her.</p>
+    <p>Im Bereich „Programm“ öffnest du unten rechts das Simulationsfenster.
+      Ziehe das Fenster an der Titelleiste oder wähle die Leiste per Tab und nutze die Pfeiltasten.
+      Schließe das Fenster mit dem Kreuz oder mit Esc. Das Programm läuft dabei weiter.</p>
     <p>Nach Stopp kannst du den Roboter in 2D ziehen. Drehe ihn mit dem runden Griff oder den
       Drehtasten. Mit der Tastatur wählst du den Roboter per Tab und verschiebst ihn mit den Pfeiltasten.
       Umschalt und Pfeil links oder rechts drehen ihn. Start beginnt das Programm an der neuen Position.</p>

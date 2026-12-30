@@ -194,15 +194,66 @@
 }
 
 /* Two permanently mounted panes. Focus changes only their visibility. */
-.mbot-space { flex: 1; min-height: 0; }
+.mbot-space { position: relative; flex: 1; min-height: 0; }
 .mbot-space [data-panel][inert], .mbot-divider[hidden] { display: none !important; }
 .mbot-space .mbot-pane {
+  width: 100%;
+  height: 100%;
   min-width: 0;
   min-height: 0;
   overflow: hidden !important;
   touch-action: auto !important;
   container: pane / size;
 }
+/* Keep Blockly's floating toolbox below the window even when they overlap. */
+.mbot-programming { isolation: isolate; }
+
+/* Leave room for the editor trash can and scroll bars. */
+.mbot-launcher {
+  position: absolute;
+  right: 96px;
+  bottom: 40px;
+  z-index: 2;
+  box-shadow: 0 3px 12px #251d3033;
+}
+@container workspace (max-width: 555px) {
+  .mbot-launcher { right: 28px; bottom: 104px; }
+}
+.mbot-space .mbot-floating {
+  --window-width: min(clamp(484px, 36vw, 560px), 100% - 24px);
+  --window-height: min(clamp(504px, 60dvh, 550px), 72dvh);
+  position: fixed;
+  z-index: 10;
+  width: var(--window-width);
+  height: var(--window-height);
+  left: max(12px, 100% - var(--window-width) - 40px);
+  top: max(12px, 100% - var(--window-height) - 40px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 36px #160e2638, 0 2px 6px #160e2626;
+}
+.mbot-floating .mbot-output { flex: 1; min-height: 0; }
+.mbot-window-header, .mbot-window-handle {
+  display: flex;
+  align-items: center;
+  color: var(--purple);
+}
+.mbot-window-header { background: var(--soft); border-bottom: 1px solid var(--border); }
+.mbot-window-handle {
+  flex: 1;
+  gap: 8px;
+  min-height: 44px;
+  padding-left: 12px;
+  font-weight: 700;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+.mbot-window-handle:active { cursor: grabbing; }
+
 .mbot-divider {
   display: grid;
   place-items: center;

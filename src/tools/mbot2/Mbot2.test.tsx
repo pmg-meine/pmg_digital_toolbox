@@ -154,11 +154,21 @@ it('keeps Blockly execution and workspace intact while switching views', async (
   click('Programm');
   expect(screen.queryByRole('img', { name: /Draufsicht/ })).toBeNull();
   expect(document.querySelector('#output')?.hasAttribute('inert')).toBe(true);
+  const originalScene = screen.getByTestId('three-view');
+  click('Simulationsfenster öffnen');
+  const overlay = screen.getByRole('dialog', { name: 'Simulationsfenster' });
+  expect(overlay.contains(screen.getByRole('img', { name: /Draufsicht/ }))).toBe(true);
+  expect(overlay.contains(originalScene)).toBe(true);
   act(() => {
     vi.advanceTimersByTime(100);
     nextFrame(300);
   });
+  expect(Number(originalScene.textContent)).toBeCloseTo(.3, 1);
+  click('Simulationsfenster schließen');
+  expect(screen.queryByRole('img', { name: /Draufsicht/ })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
   click('Simulation');
+  expect(screen.getByTestId('three-view')).toBe(originalScene);
   expect(document.querySelector('#editor')?.hasAttribute('inert')).toBe(true);
   expect(Number(screen.getByTestId('three-view').textContent)).toBeCloseTo(.3, 1);
   click('Geteilt');

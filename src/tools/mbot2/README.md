@@ -203,7 +203,16 @@ scene after first use, suspending its animation frames when hidden. **Beide**
 passes the same snapshot, path and overlays to both views. **Messwerte**
 shows the four probes in physical order. **RGB** opens detailed live readings.
 
+In **Programm**, the **Simulation** button at the bottom right opens the same
+output pane in a non-modal window. Drag the title bar with a mouse or finger,
+or focus it and use the arrow keys (Shift for larger steps). The window stays
+within the tab when the viewport changes. Close it with the × button or press
+Escape inside the window. Closing returns focus to the launcher and leaves
+execution running. Switching layouts closes the window. Its last position is
+kept in memory only until the simulator unmounts.
+
 Screenshots from the static preview in Chromium show the
 [desktop split at 1440 × 900](screenshots/desktop.png),
-[focused tablet editor at 1024 × 768](screenshots/tablet.png) and
+[focused tablet editor at 1024 × 768](screenshots/tablet.png),
+[floating simulation in program focus at 1366 × 768](screenshots/window.png) and
 [simultaneous 2D and 3D views at 1024 × 768](screenshots/dual.png).
