@@ -214,8 +214,19 @@ The window fits within the tab when the viewport changes. Close it with the
 launcher and leaves execution running. Switching layouts closes the window.
 Its position and size stay in memory until the simulator unmounts.
 
+**Vollbild im Simulationsfenster** fills the current window with the selected
+view or both views. The window stays in place and the program keeps running.
+Use the upper-right button or press Escape inside the window to restore its
+controls. The Toolbox's own fullscreen setting remains independent.
+
+The simulation toolbar has two dropdowns. **Einblendungen** stays open while
+you toggle layers. **Kamera** appears when 3D is available and lets you select
+or reset a perspective. Press Escape to return to the dropdown button or tap
+outside to dismiss the list.
+
 Screenshots from the static preview in Chromium show the
 [desktop split at 1440 × 900](screenshots/desktop.png),
 [focused tablet editor at 1024 × 768](screenshots/tablet.png),
-[floating simulation in program focus at 1366 × 768](screenshots/window.png) and
+[floating simulation in program focus at 1366 × 768](screenshots/window.png),
+[same window in fullscreen mode](screenshots/window-fullscreen.png) and
 [simultaneous 2D and 3D views at 1024 × 768](screenshots/dual.png).

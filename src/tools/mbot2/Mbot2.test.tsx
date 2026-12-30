@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import Mbot2 from './Mbot2';
 import type { VisualizationProps } from './viewTypes';
@@ -36,6 +36,7 @@ it('optionally displays the animation frame rate and clears it when paused', asy
   vi.stubGlobal('cancelAnimationFrame', cancelFrame);
 
   await renderSimulator();
+  click('Einblendungen');
   const checkbox = screen.getByLabelText('Bildrate (FPS)');
   expect(screen.queryByTitle('Bildrate der laufenden Simulation')).toBeNull();
 
@@ -80,7 +81,9 @@ it('switches visualization modes during execution without resetting telemetry or
     nextFrame(200);
   });
   expect(screen.getByText('0.2 s')).toBeTruthy();
+  click('Einblendungen');
   fireEvent.click(screen.getByLabelText('Missionszonen'));
+  click('Einblendungen');
   await act(async () => {
     click('3D');
   });
@@ -141,7 +144,9 @@ it('keeps Blockly execution and workspace intact while switching views', async (
   expect(screen.queryByText('Manuell')).toBeNull();
   expect(screen.getByLabelText('Szenario').closest('#output')).toBeTruthy();
   const workspace = screen.getByTestId('blockly-workspace');
+  click('Einblendungen');
   fireEvent.click(screen.getByLabelText('Fahrspur'));
+  click('Einblendungen');
   fireEvent.click(screen.getByRole('button', { name: 'Start' }));
   act(() => {
     vi.advanceTimersByTime(200);
@@ -157,13 +162,22 @@ it('keeps Blockly execution and workspace intact while switching views', async (
   const originalScene = screen.getByTestId('three-view');
   click('Simulationsfenster öffnen');
   const overlay = screen.getByRole('dialog', { name: 'Simulationsfenster' });
-  expect(overlay.contains(screen.getByRole('img', { name: /Draufsicht/ }))).toBe(true);
+  const originalMap = within(overlay).getByRole('img', { name: /Draufsicht/ });
   expect(overlay.contains(originalScene)).toBe(true);
+  click('Vollbild im Simulationsfenster');
+  const exit = within(overlay).getByRole('button');
+  expect(exit.getAttribute('aria-label')).toBe('Vollbild im Simulationsfenster verlassen');
+  expect(within(overlay).queryByRole('combobox')).toBeNull();
+  expect(within(overlay).getByRole('img')).toBe(originalMap);
+  expect(within(overlay).getByTestId('three-view')).toBe(originalScene);
   act(() => {
     vi.advanceTimersByTime(100);
     nextFrame(300);
   });
   expect(Number(originalScene.textContent)).toBeCloseTo(.3, 1);
+  fireEvent.keyDown(originalMap, { key: 'Escape' });
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Vollbild im Simulationsfenster' }));
+  expect(within(overlay).getByRole('button', { name: 'Beide', pressed: true })).toBeTruthy();
   click('Simulationsfenster schließen');
   expect(screen.queryByRole('img', { name: /Draufsicht/ })).toBeNull();
   expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
@@ -199,6 +213,49 @@ it('keeps Blockly execution and workspace intact while switching views', async (
   expect(screen.getByText('150° / 150°')).toBeTruthy();
   expect(screen.getByText('0 / 0 U/min')).toBeTruthy();
   expect(screen.getByTestId('blockly-workspace')).toBe(workspace);
+});
+
+it('keeps layers open for multiple changes and dismisses them before the window', async () => {
+  await renderSimulator();
+  click('Programm');
+  click('Simulationsfenster öffnen');
+  const trigger = screen.getByRole('button', { name: 'Einblendungen' });
+  const layers = () => screen.queryByRole('group', { name: 'Einblendungen' });
+  expect(layers()).toBeNull();
+  fireEvent.click(trigger);
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  const grid = within(layers()!).getByRole('checkbox', { name: 'Raster' });
+  fireEvent.click(grid);
+  fireEvent.click(within(layers()!).getByRole('checkbox', { name: 'Fahrspur' }));
+  fireEvent.keyDown(grid, { key: 'Escape' });
+  expect(layers()).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+  fireEvent.click(trigger);
+  expect(within(layers()!).getByRole('checkbox', { name: 'Raster', checked: false })).toBeTruthy();
+  fireEvent.pointerDown(screen.getByRole('img', { name: /Draufsicht/ }));
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  expect(screen.getByRole('dialog', { name: 'Simulationsfenster' })).toBeTruthy();
+});
+
+it('restores feedback and placement after exiting window fullscreen and clears it on layout changes', async () => {
+  await renderSimulator();
+  click('Programm');
+  click('Simulationsfenster öffnen');
+  click('Programmausgabe');
+  click('Panel einklappen');
+  click('Vollbild im Simulationsfenster');
+  expect(screen.queryByRole('button', { name: 'Roboter positionieren' })).toBeNull();
+  expect(screen.queryByLabelText(/Fenstergröße ändern/)).toBeNull();
+  click('Vollbild im Simulationsfenster verlassen');
+  expect(screen.getByRole('button', { name: 'Roboter positionieren' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Programmausgabe', pressed: true })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Panel ausklappen' })).toBeTruthy();
+  click('Vollbild im Simulationsfenster');
+  click('Geteilt');
+  expect(screen.getByRole('button', { name: 'Einblendungen' })).toBeTruthy();
+  click('Programm');
+  click('Simulationsfenster öffnen');
+  expect(screen.getByRole('button', { name: 'Vollbild im Simulationsfenster' })).toBeTruthy();
 });
 
 it('allows placement only between runs and restarts from the stopped pose', async () => {

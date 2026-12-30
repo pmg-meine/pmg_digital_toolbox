@@ -1,9 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { Icon, ToolDialog } from '../Controls';
+import { createPortal } from 'react-dom';
+import { Icon, SettingsDropdown } from '../Controls';
 import type { VisualizationProps } from '../viewTypes';
 import { createSimulationScene, type CameraPreset } from './scene';
 
-export default function ThreeSimulationView(props: VisualizationProps & { visible: boolean; onFallback: () => void }) {
+interface ThreeViewProps extends VisualizationProps {
+  visible: boolean;
+  cameraSlot: HTMLElement | null;
+  onFallback: () => void;
+}
+
+const presets = [
+  ['overview', 'Übersicht'],
+  ['top', 'Draufsicht'],
+  ['follow', 'Roboter folgen'],
+] as const;
+
+export default function ThreeSimulationView(props: ThreeViewProps) {
   const container = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
   const scene = useRef<ReturnType<typeof createSimulationScene> | null>(null);
@@ -58,20 +71,24 @@ export default function ThreeSimulationView(props: VisualizationProps & { visibl
 
   if (failed) return <div className="mbot-3d-error" role="alert">
     <p>Die 3D-Ansicht konnte nicht gestartet werden. WebGL ist möglicherweise nicht verfügbar.</p>
-    <button className="secondary-button" onClick={props.onFallback}>Zur 2D-Ansicht</button>
+    {props.cameraSlot && <button className="secondary-button" onClick={props.onFallback}>Zur 2D-Ansicht</button>}
   </div>;
 
   return <>
     <div ref={container} className="mbot-three-map" />
-    <ToolDialog title="Kamera" className="mbot-camera" trigger={<Icon name="camera" />}>
-      <label>Perspektive
-        <select value={preset} onChange={event => selectCamera(event.target.value as CameraPreset)}>
-          <option value="overview">Übersicht</option>
-          <option value="top">Draufsicht</option>
-          <option value="follow">Roboter folgen</option>
-        </select>
-      </label>
-      <button className="secondary-button" onClick={() => selectCamera(preset)}>Kamera zurücksetzen</button>
-    </ToolDialog>
+    {/* Keep the menu in the output toolbar, outside the possibly small 3D viewport. */}
+    {props.visible && props.cameraSlot && createPortal(
+      <SettingsDropdown title="Kamera" icon="camera">
+        {close => <>
+          {presets.map(([value, name]) => <button key={value} aria-pressed={preset === value}
+            onClick={() => { selectCamera(value); close(); }}>
+            {name}
+            {preset === value && <span aria-hidden="true">✓</span>}
+          </button>)}
+          <button onClick={() => { selectCamera(preset); close(); }}>
+            <Icon name="reset" /> Kamera zurücksetzen
+          </button>
+        </>}
+      </SettingsDropdown>, props.cameraSlot)}
   </>;
 }

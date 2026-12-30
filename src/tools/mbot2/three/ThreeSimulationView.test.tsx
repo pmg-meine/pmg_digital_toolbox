@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { environments } from '../environments';
 import { Simulation } from '../simulation';
@@ -11,6 +11,35 @@ vi.mock('./scene', () => ({ createSimulationScene: vi.fn() }));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+it('selects and resets the camera from the toolbar without rebuilding the scene', () => {
+  const scene = { render: vi.fn(), setCamera: vi.fn(), dispose: vi.fn() };
+  vi.mocked(createSimulationScene).mockReturnValue(scene);
+  const environment = environments[0];
+  const snapshot = new Simulation(environment).snapshot();
+  const slot = render(<div />).container;
+  const toolbar = within(slot);
+  const view = (cameraSlot: HTMLElement | null) =>
+    <ThreeSimulationView visible environment={environment} snapshot={snapshot}
+      path={[]} cameraSlot={cameraSlot} onFallback={vi.fn()}
+      overlays={{ grid: true, trajectory: false, zones: true, footprint: false, sensors: true, rays: false }} />;
+  const { rerender } = render(view(slot));
+  const open = () => fireEvent.click(toolbar.getByRole('button', { name: 'Kamera' }));
+  open();
+  fireEvent.click(toolbar.getByRole('button', { name: 'Draufsicht' }));
+  expect(scene.setCamera).toHaveBeenCalledWith('top', snapshot);
+  expect(toolbar.queryByRole('group')).toBeNull();
+  rerender(view(null));
+  expect(toolbar.queryByRole('button')).toBeNull();
+  rerender(view(slot));
+  open();
+  expect(toolbar.getByRole('button', { name: 'Draufsicht', pressed: true })).toBeTruthy();
+  fireEvent.click(toolbar.getByRole('button', { name: 'Kamera zurücksetzen' }));
+  expect(scene.setCamera).toHaveBeenLastCalledWith('top', snapshot);
+  expect(scene.setCamera).toHaveBeenCalledTimes(2);
+  expect(createSimulationScene).toHaveBeenCalledTimes(1);
 });
 
 it('suspends drawing when hidden and reuses the camera and a single frame loop on reveal', () => {
@@ -27,7 +56,7 @@ it('suspends drawing when hidden and reuses the camera and a single frame loop o
   const environment = environments[0];
   const simulation = new Simulation(environment);
   const props = {
-    environment, path: [], onFallback: vi.fn(),
+    environment, path: [], cameraSlot: null, onFallback: vi.fn(),
     overlays: { grid: true, trajectory: false, zones: true, footprint: false, sensors: true, rays: false },
   };
   const view = (visible: boolean) =>

@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { Icon, Switcher, ToolDialog } from './Controls';
+import { lazy, Suspense, useContext, useEffect, useState } from 'react';
+import { Icon, SettingsDropdown, Switcher } from './Controls';
+import { WindowFullscreen } from './OutputWindow';
 import { environments } from './environments';
 import type { Pose } from './simulation';
 import type { ProgramFeedback } from './blockly/program';
@@ -36,6 +37,8 @@ export function Output({ visible, programming, feedback, frameRate, overlays, on
   onScenarioChange, onPlace, environment, snapshot, path }: OutputProps) {
   const [mode, setMode] = useState<Mode>('2D');
   const [threeLoaded, setThreeLoaded] = useState(false);
+  const fullscreen = useContext(WindowFullscreen);
+  const [cameraSlot, setCameraSlot] = useState<HTMLDivElement | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const scene = { environment, snapshot, path, overlays };
@@ -53,7 +56,7 @@ export function Output({ visible, programming, feedback, frameRate, overlays, on
   }
 
   return <div className="mbot-output">
-    <div className="mbot-pane-header">
+    {!fullscreen && <div className="mbot-pane-header">
       <label className="mbot-scenario"><span>Szenario</span>
         <select aria-label="Szenario" value={environments.indexOf(environment)}
           onChange={event => onScenarioChange(Number(event.target.value))}>
@@ -66,24 +69,29 @@ export function Output({ visible, programming, feedback, frameRate, overlays, on
         <button aria-label="2D-Ansicht zurücksetzen" title="2D-Ansicht zurücksetzen" onClick={resetView}><Icon name="fit" /></button>
         <button aria-label="Vergrößern" disabled={zoom >= 4} onClick={() => setZoom(Math.min(4, zoom + .25))}><Icon name="plus" /></button>
       </div>}
-      <ToolDialog title="Einblendungen" trigger={<><Icon name="layers" /><span>Einblendungen</span></>}>
-        {overlayOptions.map(([key, label]) => <label key={key}>
-          <input type="checkbox" checked={overlays[key]}
-            onChange={event => onOverlays({ ...overlays, [key]: event.target.checked })} />
-          {label}
-        </label>)}
-      </ToolDialog>
-    </div>
+      <div className="mbot-view-options">
+        <div className="mbot-camera-slot" ref={setCameraSlot} />
+        <SettingsDropdown title="Einblendungen" icon="layers">
+          {overlayOptions.map(([key, label]) => <label key={key}>
+            <input type="checkbox" checked={overlays[key]}
+              onChange={event => onOverlays({ ...overlays, [key]: event.target.checked })} />
+            {label}
+          </label>)}
+        </SettingsDropdown>
+      </div>
+    </div>}
     <div className="mbot-view">
       <div className="mbot-views">
-        {visible && mode !== '3D' && <SimulationView key={environment.id} {...scene} onPlace={onPlace} zoom={zoom} onZoom={setZoom} pan={pan} onPan={setPan} />}
+        {visible && mode !== '3D' && <SimulationView key={environment.id} {...scene}
+          onPlace={fullscreen ? undefined : onPlace} zoom={zoom} onZoom={setZoom} pan={pan} onPan={setPan} />}
         {threeLoaded && <div className="mbot-three" hidden={mode === '2D'}>
           <Suspense fallback={<p>3D-Ansicht wird geladen …</p>}>
-            <ThreeSimulationView {...scene} visible={visible && mode !== '2D'} onFallback={() => setMode('2D')} />
+            <ThreeSimulationView {...scene} visible={visible && mode !== '2D'}
+              cameraSlot={fullscreen ? null : cameraSlot} onFallback={() => setMode('2D')} />
           </Suspense>
         </div>}
       </div>
-      {overlays.frameRate && <span className="mbot-frame-rate" title="Bildrate der laufenden Simulation">
+      {!fullscreen && overlays.frameRate && <span className="mbot-frame-rate" title="Bildrate der laufenden Simulation">
         {frameRate ?? '–'} FPS
       </span>}
     </div>

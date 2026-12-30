@@ -1,7 +1,9 @@
-import { useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 const paths = {
   window: 'M2 4H22V20H2ZM11 11H19V17H11Z',
+  expand: 'M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15',
+  restore: 'M3 9H9V3M15 3V9H21M21 15H15V21M9 21V15H3',
   resize: 'M4 20L20 4M11 20L20 11M18 20L20 18',
   move: 'M12 2V22M9 5l3-3 3 3M9 19l3 3 3-3M2 12H22M5 9l-3 3 3 3M19 9l3 3-3 3',
   play: 'M6 4l13 8-13 8Z',
@@ -58,6 +60,55 @@ export function ToolDialog({ title, trigger, children, className }: DialogProps)
   </>;
 }
 
+interface DropdownProps {
+  title: string;
+  icon: 'layers' | 'camera';
+  children: ReactNode | ((close: () => void) => ReactNode);
+}
+
+export function SettingsDropdown({ title, icon, children }: DropdownProps) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const id = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    function dismissOutside(event: Event) {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    }
+    document.addEventListener('pointerdown', dismissOutside, true);
+    document.addEventListener('focusin', dismissOutside, true);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside, true);
+      document.removeEventListener('focusin', dismissOutside, true);
+    };
+  }, [open]);
+
+  function close() {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  }
+
+  return <div ref={root} className="mbot-dropdown" onKeyDown={event => {
+    if (open && event.key === 'Escape') {
+      event.stopPropagation();
+      close();
+    }
+  }}>
+    <button ref={trigger} title={title} aria-label={title} aria-expanded={open} aria-controls={id}
+      onClick={event => {
+        event.currentTarget.focus({ preventScroll: true });
+        setOpen(!open);
+      }}>
+      <Icon name={icon} /><span>{title}</span>
+    </button>
+    <div id={id} role="group" tabIndex={-1} aria-label={title} hidden={!open} className="mbot-settings">
+      {typeof children === 'function' ? children(close) : children}
+    </div>
+  </div>;
+}
+
 export function Help() {
   return <ToolDialog title="Hilfe" trigger={<Icon name="help" />}>
     <p>Wähle ein Szenario und eine Steuerung. Mit Blockly verbindest du deine Blöcke mit dem Startblock.
@@ -69,6 +120,8 @@ export function Help() {
       Ziehe das Fenster an der Titelleiste oder wähle die Leiste per Tab und nutze die Pfeiltasten.
       Ziehe oben links oder unten rechts an der Ecke, um die Größe zu ändern.
       Auch die Ecken kannst du mit Tab auswählen und mit den Pfeiltasten verschieben.
+      Mit „Vollbild im Simulationsfenster“ füllt die Ansicht das Fenster aus.
+      Mit der Taste oben rechts oder Esc blendest du die Bedienelemente wieder ein.
       Schließe das Fenster mit dem Kreuz oder mit Esc. Das Programm läuft dabei weiter.</p>
     <p>Nach Stopp kannst du den Roboter in 2D ziehen. Drehe ihn mit dem runden Griff oder den
       Drehtasten. Mit der Tastatur wählst du den Roboter per Tab und verschiebst ihn mit den Pfeiltasten.

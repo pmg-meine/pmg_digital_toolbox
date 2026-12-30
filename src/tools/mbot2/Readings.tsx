@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { WindowFullscreen } from './OutputWindow';
 import { Icon, ToolDialog } from './Controls';
 import type { ProgramFeedback } from './blockly/program';
 import { formatHeading } from './viewTypes';
@@ -69,6 +70,7 @@ export function Readings({ snapshot, programming, feedback }: ReadingsProps) {
   const error = feedback.status === 'error';
   const [expanded, setExpanded] = useState(true);
   const [consoleSelected, setConsoleSelected] = useState(false);
+  const fullscreen = useContext(WindowFullscreen);
   const showConsole = programming && consoleSelected;
 
   function select(consoleTab: boolean) {
@@ -76,7 +78,7 @@ export function Readings({ snapshot, programming, feedback }: ReadingsProps) {
     setConsoleSelected(consoleTab);
   }
 
-  return <section className="mbot-readings" aria-label="Rückmeldung">
+  return <section className="mbot-readings" aria-label="Rückmeldung" hidden={fullscreen}>
     <div className="mbot-tabs">
       <button aria-pressed={!showConsole} onClick={() => select(false)}>Messwerte</button>
       {programming && <button aria-pressed={showConsole} onClick={() => select(true)}

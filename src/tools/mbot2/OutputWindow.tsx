@@ -1,5 +1,7 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { createContext, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { Icon } from './Controls';
+
+export const WindowFullscreen = createContext(false);
 
 interface WindowProps {
   floating: boolean;
@@ -36,14 +38,23 @@ function resize(rect: DOMRect, corner: Corner, dx: number, dy: number) {
 export function OutputWindow({ floating, onClose, children }: WindowProps) {
   const panel = useRef<HTMLDivElement>(null);
   const handle = useRef<HTMLDivElement>(null);
+  const fullscreenButton = useRef<HTMLButtonElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
   const drag = useRef<Drag | null>(null);
   const [position, setPosition] = useState<Offset | null>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
 
   useLayoutEffect(() => {
     if (floating) handle.current?.focus({ preventScroll: true });
+    else setFullscreen(false);
     return () => { drag.current = null; };
   }, [floating]);
+
+  function toggleFullscreen() {
+    drag.current = null;
+    setFullscreen(!fullscreen);
+    fullscreenButton.current?.focus({ preventScroll: true });
+  }
 
   function adjust(action: Action, rect: DOMRect, dx: number, dy: number) {
     if (action === 'move') {
@@ -109,26 +120,31 @@ export function OutputWindow({ floating, onClose, children }: WindowProps) {
     '--window-height': size ? `min(100%, ${size.height}px)` : undefined,
   } : undefined;
 
+  const fullscreenLabel = fullscreen ? 'Vollbild im Simulationsfenster verlassen' : 'Vollbild im Simulationsfenster';
   return <div ref={panel} className={floating ? 'mbot-pane mbot-floating' : 'mbot-pane'}
     role={floating ? 'dialog' : undefined} aria-label={floating ? 'Simulationsfenster' : undefined}
     style={windowStyle}
     onKeyDown={event => {
       if (floating && event.key === 'Escape') {
         event.stopPropagation();
-        onClose();
+        if (fullscreen) toggleFullscreen();
+        else onClose();
       }
     }}>
-    {floating && <div className="mbot-window-header">
-      {grip('topLeft')}
-      <div ref={handle} className="mbot-window-handle" {...interaction('move')}
+    {floating && <div className="mbot-window-header" data-fullscreen={fullscreen}>
+      {!fullscreen && grip('topLeft')}
+      {!fullscreen && <div ref={handle} className="mbot-window-handle" {...interaction('move')}
         aria-label="Simulationsfenster verschieben" title="Ziehen oder mit den Pfeiltasten verschieben">
         <Icon name="move" /> Simulation
-      </div>
-      <button aria-label="Simulationsfenster schließen" title="Schließen (Esc)" onClick={onClose}>
-        <Icon name="close" />
+      </div>}
+      <button ref={fullscreenButton} aria-label={fullscreenLabel} title={fullscreenLabel} onClick={toggleFullscreen}>
+        <Icon name={fullscreen ? 'restore' : 'expand'} />
       </button>
+      {!fullscreen && <button aria-label="Simulationsfenster schließen" title="Schließen (Esc)" onClick={onClose}>
+        <Icon name="close" />
+      </button>}
     </div>}
-    {children}
-    {floating && grip('bottomRight')}
+    <WindowFullscreen.Provider value={floating && fullscreen}>{children}</WindowFullscreen.Provider>
+    {floating && !fullscreen && grip('bottomRight')}
   </div>;
 }
