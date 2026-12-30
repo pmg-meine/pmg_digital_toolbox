@@ -70,13 +70,11 @@
 .rover,
 .rover-menu {
   --rover-paper: #fff;
-  --rover-literal: #08695f;
   --rover-error: #ac243b;
   --rover-tint: color-mix(in srgb, var(--purple) 10%, var(--rover-paper));
 }
 [data-theme="dark"] :is(.rover, .rover-menu) {
   --rover-paper: #211b26;
-  --rover-literal: #83d9cb;
   --rover-error: #ff9aab;
 }
 .rover {
@@ -275,6 +273,7 @@
   overflow-wrap: anywhere;
 }
 .rover-editor {
+  width: 100%;
   flex: 1;
   min-height: 168px;
 }
@@ -298,51 +297,6 @@
 }
 .rover-check button:hover {
   text-decoration: underline;
-}
-.rover .cm-editor {
-  height: 100%;
-}
-.rover .cm-editor.cm-focused {
-  outline: none;
-}
-.rover .cm-editor .cm-content {
-  padding-block: 10px;
-  caret-color: var(--ink);
-}
-.rover .cm-editor .cm-gutters {
-  background: transparent;
-  color: var(--muted);
-  border-color: var(--border);
-}
-.rover .cm-editor :is(.cm-activeLine, .cm-activeLineGutter) {
-  background: var(--rover-tint);
-}
-.rover .cm-editor .cm-tooltip {
-  background: var(--rover-paper);
-  color: var(--ink);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font-size: 14px;
-}
-.rover .cm-editor .cm-tooltip-autocomplete > ul > li {
-  padding: 8px;
-  min-height: 36px;
-}
-.rover .cm-editor .cm-tooltip-autocomplete > ul > li[aria-selected] {
-  background: var(--rover-tint);
-  color: var(--purple);
-}
-.rover .cm-editor .cm-completionDetail {
-  color: var(--muted);
-  margin-left: 12px;
-}
-@media (pointer: coarse) {
-  .rover-editor {
-    font-size: 16px;
-  }
-  .rover .cm-editor .cm-tooltip-autocomplete > ul > li {
-    min-height: 44px;
-  }
 }
 @container pane (max-width:450px) {
   .rover-program,

@@ -35,6 +35,7 @@ export default function MarsRover() {
   const [driving, setDriving] = useState(false);
   const [speed, setSpeed] = useState(2);
   const [source, setSource] = useState(starter);
+  const [line, setLine] = useState<number>();
   const [phase, setPhase] = useState<Phase>("idle");
   const [output, setOutput] = useState("");
   const [textures, setTextures] = useState<Textures>();
@@ -45,6 +46,7 @@ export default function MarsRover() {
         phase: setPhase,
         frame: (step) => {
           setLive(step.world);
+          setLine(step.line);
           if (step.output)
             setOutput((previous) => (previous + step.output).slice(-8192));
         },
@@ -67,6 +69,7 @@ export default function MarsRover() {
     player.dispose();
     setDriving(false);
     setLive(undefined);
+    setLine(undefined);
     setPhase("idle");
     setOutput("");
   }
@@ -194,6 +197,7 @@ export default function MarsRover() {
           <div className="rover-program">
             <JavaEditor
               source={source}
+              line={busy ? line : undefined}
               locked={busy || manual}
               canCompile={canStart && !manual}
               compile={() => start("compile")}

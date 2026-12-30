@@ -50,16 +50,8 @@ export class JavaLanguage extends ProgrammingLanguage {
     }
 
     public registerMain(main: IMain, errorMarker: ErrorMarker) {
-        let compiler = new JavaCompiler(main, errorMarker);
-        let repl = new JavaRepl(main, compiler);
-        let settings = main.getSettings();
-
-        this.registerCompiler(main, compiler);
-        this.registerRepl(main, repl);
-        this.registerSettings(main, settings)
-
-        JavaOnDidTypeProvider.configureEditor(main.getMainEditor());
-        new JavaSymbolAndMethodMarker(main);
+        const compiler = this.registerEditor(main, errorMarker);
+        this.registerRepl(main, new JavaRepl(main, compiler));
 
         if (main.getBottomDiv()?.jUnitTab.bodyDiv) {
             this.jUnitTestrunner = new JUnitTestrunner(main, main.getBottomDiv().jUnitTab.bodyDiv);
@@ -69,6 +61,16 @@ export class JavaLanguage extends ProgrammingLanguage {
 
 
 
+
+    /** Single-file hosts can use the Java providers without starting a REPL. */
+    public registerEditor(main: IMain, errorMarker: ErrorMarker): JavaCompiler {
+        const compiler = new JavaCompiler(main, errorMarker);
+        this.registerCompiler(main, compiler);
+        this.registerSettings(main, main.getSettings());
+        JavaOnDidTypeProvider.configureEditor(main.getMainEditor());
+        new JavaSymbolAndMethodMarker(main);
+        return compiler;
+    }
 
     private registerProviders() {
 

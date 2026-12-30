@@ -36,8 +36,9 @@ in `vendor/abstract-datatype-visualizer/upstream`.
   choosing **Drehen** turns it clockwise.
 - Paste one class extending `Rover`. Suggestions appear while typing or
   with **Vorschläge** and Ctrl+Space. Select with the arrow keys and Enter,
-  or tap an entry. The first compiler problem is underlined after a short
-  typing pause. Tap the message to jump to the source position.
+  or tap an entry. Online-IDE underlines compiler problems.
+  Tap the first error below the editor to jump to it. Hover over a method
+  for help. Use Shift+Alt+F (Ctrl+Shift+I on Linux) to format and Ctrl+Z to undo.
   **Kompilieren** checks the entire class and
   reports the first error with a source position. Act and Run compile
   automatically. Act runs one complete `public void act()`. Run leaves
@@ -51,48 +52,51 @@ in `vendor/abstract-datatype-visualizer/upstream`.
   of individual commands and clear messages after 2.5 seconds. The Java
   mode exposes intermediate frames, including rock analysis.
 
-## Runtime choice
+## Online-IDE integration
 
-A local synthetic probe of the pinned Online-IDE compiler
-(`c039e8a7d510fa46be3884d0f63f9a247ec93a68`) registered a native Rover
-via `JavaCompiler.setAdditionalModules`. An extending class called its
-inherited method four times through nested loops and a helper. Advancing
-`Interpreter.scheduler.run(1)` exposed the intermediate calls and output.
-The scheduler can be stepped, but both incrementing 2147483647 and folding
-`2147483647 + 1` produced 2147483648. OpenJDK 21 produced -2147483648.
-The vendor's default SystemModule also registers HTTP, WebSocket and file
-APIs. Adding a library alone cannot provide the required isolation and
-integer semantics. Changing shared code generation would affect the ADT tool.
+The ADT visualizer and Rover share Martin Pabst’s vendored Online-IDE
+(`vendor/abstract-datatype-visualizer/upstream`, GPL-3.0). Both pages
+use the same Vite build, Monaco, Java language providers, compiler and
+runtime sources. The generated directory `public/abstract-datatype-visualizer`
+is ignored. There is no Java dependency on the toolbox landing page.
 
-The PoC therefore uses the restricted AST fallback for execution. The vendor
-and its GPL-3.0 notices remain unchanged.
-
-- `Workspace.tsx` uses react-resizable-panels for accessible keyboard and
-  touch resizing, as in the mBot2 workspace. Hidden panes stay mounted so
-  editing history, world state and the running mission survive layout changes.
-- `JavaEditor.tsx` reuses CodeMirror from the SQL tool. Its Java language
-  extension supplies highlighting and an incremental Lezer tree. The
-  completion provider uses that tree for declaration suggestions and the
-  compiler's method signatures for Rover calls. Suggestions are hints,
-  with no guarantee of type correctness in incomplete expressions.
-- The lint extension displays the first problem from `java/check.worker.ts`.
-  This separate worker runs the same restricted compiler without evaluating
-  student code. Editing cancels pending checks. Editor and panel packages
-  are bundled locally. Their MIT notices are in
+- `JavaEditor.tsx` mounts the same-origin `rover.html` in the programming
+  pane. That frame owns a single in-memory `GUIFile` and Monaco model.
+  `src/rover/editor.ts` in the vendor tree supplies the workspace methods
+  used by Online-IDE providers. `JavaLanguage.registerEditor` registers
+  the editor services shared with the full ADT host. Rover uses the
+  built-in tokenizer, completions, signatures, hover, formatting, symbol
+  highlighting, theme manager and error markers. The live compiler
+  updates diagnostics without starting a program. Monaco follows pane
+  resizing automatically. Unmount disposes the editor, model and theme
+  observer and removes the entire frame.
+- For one mission file, a file tree and class diagram would occupy
+  board space with little benefit. The full IDE's REPL, debugger and
+  execution shortcuts require a local running interpreter. They stay
+  in the ADT host. Rover highlights the last student instruction at a
+  suspension point using the worker scheduler's program position.
+- `src/rover/RoverModule.ts` registers library declarations with
+  `JavaCompiler.setAdditionalModules` in both the editor and worker.
+  German method comments supply inline help. Only the worker provides a
+  simulation. Its native callbacks use the interpreter thread's return
+  stack and delegate to `RoverWorld`. Small generators reproduce the
+  template's delay sequence during moves, messages and rock analysis.
+- `src/rover/mission.ts` resolves the subclass from compiled types and
+  adds a separate driver file. The driver constructs one instance and
+  calls its `act()` in a loop. The worker-only clock accepts a cycle
+  boundary only from that driver. `Interpreter.scheduler.run(1)`
+  preserves the Java call stack. Each request ends at a delay, a cycle
+  boundary or 2,000 scheduler steps. No implicit timer runs the program.
+  `DummyPrintManager` is extended to capture console output. Runtime
+  errors report the interpreter's source range when available.
+- `java/protocol.ts` describes the editor and worker interfaces.
+  `java/player.ts` issues one request at a time and controls simulation
+  time. Pause buffers an outstanding reply. Reset, editing and unmount
+  terminate the worker and discard stale replies. The browser loads
+  the frame and worker relative to Vite's configured deployment base.
+- `Workspace.tsx` retains both panes and their state when switching views.
+  Its react-resizable-panels MIT notice is in
   `public/mars-rover-third-party-licenses.txt`.
-
-- `java/syntax.ts` tokenizes source. `parser.ts` builds an AST using
-  recursive descent and precedence parsing. `check.ts` binds variables,
-  validates scopes, signatures and types, and tracks constant expressions.
-- `java/runtime.ts` evaluates checked nodes directly. Generator delegation
-  retains local frames and loop positions through delays. Java values never
-  select JavaScript properties or execute as code. Calls resolve to student
-  methods or an explicit set of scenario and string operations.
-- `java/mission.worker.ts` compiles and advances at most 2,000 checkpoints
-  per request, including in empty loops. `java/player.ts` requests one
-  slice at a time and schedules the next after each delay. Pause buffers
-  an outstanding reply. Reset and unmount terminate the worker and discard
-  stale replies. Vite resolves the worker relative to the build base.
 - `world.ts` owns the independent 16 × 12 simulation. `layout.ts` edits
   the starting layout, which can temporarily lack a rover. Only complete
   worlds enter the runtime. Picking and drawing share the order of hills,
@@ -102,26 +106,57 @@ and its GPL-3.0 notices remain unchanged.
   `WorldEditor.tsx` commits edits on release and locks during simulation.
   `MarsRover.tsx` manages the program and the edited starting layout.
 
-## Supported subset
+## Java scope and isolation
 
-One class with optional `import greenfoot.*;` or `import greenfoot.Greenfoot;`,
-instance fields, typed helper methods, parameters, returns, local variables,
-`this`, `int`, `boolean`, `String`, `void`, assignment, increment/decrement,
-arithmetic, comparisons, short circuiting, `if` / `else`, `for`, `while`,
-`do-while`, string concatenation, `isEmpty()`, `equals(String)` and
-`System.out.println`. Integer arithmetic wraps to 32 bits and division
-truncates towards zero. String literals and constant concatenations are
-interned. Runtime concatenation creates a new reference. This matters for
-the scenario's direction checks, which use reference equality.
+Use one direct subclass of `Rover` with a no-argument constructor and
+`public void act()`. Both `import greenfoot.*;` and
+`import greenfoot.Greenfoot;` work. Online-IDE supports additional helper
+classes, constructors, fields, overloads, loops, arrays, strings and
+`System.out.println`. The in-app command list describes the simulation
+API. There is one world and one controllable rover.
 
-The in-app command list covers the allowed Rover methods and
-`Greenfoot.delay(int)`. No arbitrary object construction, extra classes,
-method overloads, arrays, exceptions, general Java libraries or other
-Greenfoot actors are programmable. Use one declaration per statement and
-decimal integer literals. Diagnostics and definite assignment checks cover
-this subset and can differ from javac. Limits include 50,000 source
-characters, 64 active method calls, 32,768 characters per concatenation,
-2,048 non-rover actors and the latest 8,192 console characters.
+`src/rover/CoreModule.ts` explicitly lists the allowed Java classes,
+including primitive wrappers, strings, collections, math, exceptions
+and an output-only System. The editor uses `prepareSystemModule` to
+apply the same list. The worker build substitutes this module for the
+full system library and omits editor-only assets. HTTP, WebSocket,
+MQTT, file, input, graphics, thread and timer classes are unavailable.
+Only the dedicated module worker executes compiler-generated JavaScript.
+It has no DOM, no toolbox objects and no source-evaluation API in the Java
+library. This is isolation for classroom programs. It does not enforce a
+heap quota or constitute a sandbox against compiler vulnerabilities.
+A large allocation can exhaust memory. The adapter limits recursion
+to 256 interpreter frames and keeps the latest 8,192 console characters.
+
+The pinned compiler uses JavaScript numbers. Post-increment and constant
+folding use different code paths. Both produce 2147483648 when adding
+one to the maximum Java int. OpenJDK 21 wraps to -2147483648. Large
+products can lose precision and constant integer division by zero can
+produce Infinity. Runtime division by a zero variable raises an error.
+Online-IDE can compare computed strings by value, including direction
+arguments. Its definite assignment, literal range and shadowing checks
+also differ from javac. The integration keeps the shared code generator
+intact. Review these probes when updating the vendor.
+
+## Updating and testing
+
+Start with `vendor/abstract-datatype-visualizer/UPSTREAM.md` and
+`README-INTEGRATION.md`. Record the new revision, retain the upstream
+licenses and reapply local ADT changes, the shared editor registration,
+the interpreter-first import order (cyclic type dependencies), the
+Rover adapter and both build entries. Review all allowed native classes
+and their methods again. Check esbuild's headless module resolution
+and the generated Monaco notices. Keep both package locks in sync.
+
+Run the root checks above. `java/online.test.ts` builds the same worker
+into a temporary directory and runs it via Node worker threads with
+synthetic inputs. No earlier application build is needed. From the
+vendor's `upstream` directory, also run the ADT suite above and
+`../../../node_modules/.bin/tsc --noEmit`. Serve the static build at
+the configured base and a nested preview path. Check completion,
+diagnostics, editing after a runtime error, repeated Act, Pause inside
+a loop, Reset, theme switching and both orientations. Open the ADT
+visualizer and run its example after changes to shared dependencies.
 
 ## Graphics and privacy
 
@@ -138,8 +173,8 @@ display. This requires a secure context, Web Crypto, raw Deflate support
 and ImageBitmap. The file is never executed. Selecting standard graphics
 or leaving the tool releases the bitmaps.
 
-Only toolbox resources and the same-origin workers are loaded. The tool
-does not persist, upload or log files, layouts or source. No remote
+Only toolbox resources and same-origin workers are loaded. The tool
+does not persist or upload files, layouts or source. No remote
 compiler, analytics, account, external assets or storage APIs are used.
 Keep scenario archives, original assets, private solutions, traces and
 screenshots of private code out of source, tests, build inputs and logs.
@@ -149,21 +184,26 @@ screenshots of private code out of source, tests, build inputs and logs.
 Public tests are synthetic. They exercise typing, evaluation order, integer
 and string semantics, delayed nested calls, infinite loops, movement,
 layering, selection, palette drops, duplication, long press, pointer
-cancellation, rover removal, keyboard controls, reset, completions and
-stale diagnostics. The reserved-row test records
+cancellation, rover removal, keyboard controls, reset, blocked APIs and
+the editor bridge. The reserved-row test records
 a synthetic trace checked against the supplied scenario classes running
 with the [Greenfoot 4.0.0 desktop runtime](https://www.greenfoot.org/download)
 on OpenJDK 21 with a virtual display. The north guard and the subsequent
 position check both display the blocked message. Other edges first incur
 the move delay. The desktop speed curve is not reproduced.
 
-In a private local check, 18 unmodified files completed one Act with matching
+In a previous private check of the original browser runtime, 18 unmodified files completed one Act with matching
 coordinates, rotation and marker locations at every delay and at completion,
 plus matching console output. A harness used the desktop runtime's paint
 callback at delays. Sixteen ran from (4, 5) facing east with a marker at
 (5, 5) and a steep hill at (7, 5). Two further files used a marker on each
 playable cell. Two files had unresolved calls in both javac with the supplied
-classes and the browser subset. No reference source was corrected or embedded.
+classes and the browser subset. The migration check compared Online-IDE
+against that earlier browser implementation on the selected layouts.
+All 18 matched for one Act, including intermediate world snapshots,
+delays and console output. Both other files still failed compilation.
+This comparison did not rerun desktop Greenfoot. No reference source
+was corrected or embedded.
 
 A desktop simulation-thread probe completed the active Act after Pause
 interrupted a delay. The browser deliberately suspends mid-Act so even

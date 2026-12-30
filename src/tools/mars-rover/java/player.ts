@@ -1,5 +1,5 @@
-import type { Reply, Request } from "./mission.worker";
-import type { Step } from "./runtime";
+import { onlineIde } from "../../onlineIde";
+import type { Reply, Request, Step } from "./protocol";
 import type { WorldSnapshot } from "../world";
 
 export type Mode = "compile" | "act" | "run";
@@ -36,10 +36,7 @@ export class Player {
     this.dispose();
     this.observer.phase("compiling");
     try {
-      const worker = new Worker(
-        new URL("./mission.worker.ts", import.meta.url),
-        { type: "module" },
-      );
+      const worker = new Worker(onlineIde.roverWorker, { type: "module" });
       this.worker = worker;
       worker.onmessage = (event: MessageEvent<Reply>) => {
         if (this.worker !== worker) return;

@@ -7,8 +7,16 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { EditorView } from "@codemirror/view";
+import type { EditorHost } from "./java/protocol";
 import MarsRover from "./MarsRover";
+
+let host: EditorHost;
+const editor = {
+  update: vi.fn(),
+  suggest: vi.fn(),
+  reveal: vi.fn(),
+  dispose: vi.fn(),
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -24,6 +32,14 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(450);
 
   render(<MarsRover />);
+  const frame = screen.getByTitle("Java · Online-IDE") as HTMLIFrameElement;
+  Object.assign(frame.contentWindow!, {
+    mountRoverEditor: (options: EditorHost) => {
+      host = options;
+      return editor;
+    },
+  });
+  fireEvent.load(frame);
 });
 
 afterEach(() => {
@@ -43,15 +59,7 @@ function manual(name: string) {
 }
 
 function changeSource(source: string) {
-  const view = EditorView.findFromDOM(
-    screen.getByRole("textbox", { name: "Java" }),
-  )!;
-  act(() =>
-    view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: source },
-    }),
-  );
-  return view;
+  act(() => host.change(source));
 }
 
 function advance(ms: number) {
@@ -363,28 +371,28 @@ it("opens the rover commands by long press, then by keyboard", () => {
   expect(screen.getByRole("status").textContent).toContain("(4, 6)");
 });
 
-it("marks the current source, rejects stale hints and preserves the draft across pane changes", () => {
+it("connects suggestions, diagnostics and the current instruction across pane changes", () => {
   vi.stubGlobal("Worker", TestWorker);
-  const editor = changeSource("class A {}");
-  advance(350);
-  const previous = TestWorker.current;
-  changeSource("class B {}");
-  expect(previous.terminate).toHaveBeenCalled();
-  const problem = {
-    line: 1,
-    column: 7,
-    length: 1,
-    message: "Zeile 1, Spalte 7 · extends erwartet.",
-  };
-  previous.reply(problem);
-  expect(screen.queryByText(problem.message)).toBeNull();
-  advance(350);
-  expect(TestWorker.current.postMessage).toHaveBeenCalledWith("class B {}");
-  TestWorker.current.reply(problem);
+  changeSource("class A {}");
+  click("Vorschläge");
+  expect(editor.suggest).toHaveBeenCalled();
+  act(() => host.diagnostic("Zeile 1, Spalte 7 · Fehler"));
   click(/Zeile 1, Spalte 7/);
-  expect(editor.state.selection.main.head).toBe(6);
+  expect(editor.reveal).toHaveBeenCalled();
+  act(() => host.diagnostic(""));
   click("Simulation");
   click("Programm");
   click("Gleichmäßig aufteilen");
-  expect(editor.state.doc.toString()).toBe("class B {}");
+  click("Run");
+  expect(TestWorker.current.postMessage).toHaveBeenCalledWith(
+    expect.objectContaining({ source: "class A {}" }),
+  );
+  TestWorker.current.reply({ kind: "compiled" });
+  const reply = frame(4, false);
+  TestWorker.current.reply({ ...reply, step: { ...reply.step, line: 8 } });
+  expect(editor.update).toHaveBeenLastCalledWith(true, 8);
+  click("Zurücksetzen");
+  expect(editor.update).toHaveBeenLastCalledWith(false, undefined);
+  cleanup();
+  expect(editor.dispose).toHaveBeenCalled();
 });

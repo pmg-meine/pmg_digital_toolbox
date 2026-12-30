@@ -8,8 +8,15 @@ import { tools } from "./data/tools";
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 function open(path: string, base = "/pmg_digital_toolbox/") {
+  // The split panes may mount before the route assertions finish in jsdom.
+  vi.stubGlobal("ResizeObserver", class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
   history.replaceState(null, "", `${base}#${path}`);
   render(
     <HashRouter>
