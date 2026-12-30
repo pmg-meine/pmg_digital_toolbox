@@ -23,6 +23,27 @@ describe('fictional school scenario', () => {
     expect(sizes[35]).toBe(29); expect(sizes[34]).toBeLessThan(29);
     expect(await count('SELECT count(*)::int n FROM schueler WHERE id BETWEEN 101 AND 950')).toBe(850);
   });
+  it('gives each of the 70 teachers a distinct surname', async () => {
+    expect(await count('SELECT count(*)::int n FROM lehrkraefte')).toBe(70);
+    expect(await count('SELECT count(DISTINCT nachname)::int n FROM lehrkraefte')).toBe(70);
+  });
+  it('distinguishes pupils, class leads and club rosters in the seed', async () => {
+    expect(await count(`
+      SELECT count(DISTINCT (vorname, nachname))::int n FROM (
+        SELECT vorname, nachname FROM schueler
+        UNION ALL
+        SELECT vorname, nachname FROM lehrkraefte
+      ) people
+    `)).toBe(850 + 70);
+    expect(await count('SELECT count(DISTINCT klassenleitung_id)::int n FROM klassen')).toBe(36);
+    expect(await count('SELECT count(DISTINCT bezeichnung)::int n FROM arbeitsgemeinschaften')).toBe(15);
+    expect(await count(`
+      SELECT count(DISTINCT members)::int n FROM (
+        SELECT array_agg(schueler_id ORDER BY schueler_id) AS members
+        FROM teilnahmen GROUP BY ag_id
+      ) rosters
+    `)).toBe(15);
+  });
   it('provides varied valid records and non-overlapping loans', async () => {
     expect(await count("SELECT count(*)::int n FROM buecher WHERE titel='Tintenherz' AND autor='Cornelia Funke'")).toBeGreaterThan(0);
     expect(await count('SELECT count(DISTINCT genre)::int n FROM buecher')).toBe(7);

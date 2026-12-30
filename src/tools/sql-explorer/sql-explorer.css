@@ -1,36 +1,269 @@
-.sql-workbench { min-width: 0; }
-.sql-loading { min-height: 18rem; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 2rem; border: 1px solid var(--border); border-radius: .5rem; }
-.sql-loading h2 { margin-bottom: .5rem; }
-.sql-loading p { margin: .25rem 0; }
-.sql-loading-spinner { width: 2.5rem; height: 2.5rem; border: .25rem solid var(--border); border-top-color: currentColor; border-radius: 50%; animation: sql-loading-spin 1s linear infinite; }
-@keyframes sql-loading-spin { to { transform: rotate(360deg); } }
-.sql-run-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
-.sql-query-spinner { width: 1.25rem; height: 1.25rem; border: .2rem solid var(--border); border-top-color: currentColor; border-radius: 50%; animation: sql-loading-spin 1s linear infinite; }
-@media (prefers-reduced-motion: reduce) { .sql-loading-spinner, .sql-query-spinner { animation: none; } }
-.sql-workbench button, .sql-workbench select { min-height: 44px; }
-.sql-workbench details { margin: .6rem 0; }
-.sql-workbench summary { cursor: pointer; padding: .5rem 0; }
-.sql-layout { display: grid; grid-template-columns: minmax(210px, 1fr) minmax(0, 3fr); gap: 1rem; }
-.sql-layout aside, .sql-layout main { min-width: 0; border: 1px solid var(--border); border-radius: .5rem; padding: 1rem; }
-.sql-layout aside ul { padding-left: 1.2rem; overflow-wrap: anywhere; }
-.sql-editor { border: 1px solid var(--border); min-height: 200px; font-size: 1rem; }
-.sql-editor .cm-editor { min-height: 200px; background: transparent; color: inherit; }
-.sql-editor .cm-gutters { background: transparent; color: inherit; border-color: var(--border); }
-.sql-history-list { max-height: 9rem; overflow-y: auto; border: 1px solid var(--border); }
-.sql-history-item { display: block; width: 100%; height: 3rem; text-align: left; overflow: hidden; }
-.sql-history-item code { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.sql-table-scroll { overflow: auto; max-height: 420px; }
-.sql-table-scroll table { border-collapse: collapse; width: max-content; min-width: 100%; }
-.sql-table-scroll th, .sql-table-scroll td { border: 1px solid var(--border); padding: .4rem .6rem; text-align: left; }
+.sql-loading {
+  min-height: 18rem;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  padding: 2rem;
+}
+.sql-loading h2 { margin: 1rem 0 .5rem; font-size: 1.15rem; }
+.sql-loading p { color: var(--muted); font-size: .9rem; }
+.sql-spinner {
+  width: 1.25rem;
+  aspect-ratio: 1;
+  border: 3px solid var(--border);
+  border-top-color: var(--purple);
+  border-radius: 50%;
+  animation: sql-spin 1s linear infinite;
+}
+.sql-loading .sql-spinner { width: 2rem; }
+@keyframes sql-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .sql-spinner { animation: none; }
+}
+
+.sql-workbench {
+  --sql-gap: clamp(1rem, 2vw, 1.75rem);
+  --sql-tint: color-mix(in srgb, var(--purple) 5%, transparent);
+  --sql-surface: #fff;
+  --sql-control: 36px;
+  padding: 17px var(--sql-gap) 0;
+  font-size: .875rem;
+  line-height: 1.5;
+}
+[data-theme="dark"] .sql-workbench { --sql-surface: #211b26; }
+@media (any-pointer: coarse), (max-width: 730px) {
+  .sql-workbench { --sql-control: 44px; }
+}
+.sql-workbench h2 { margin: 0; font-size: 1.075rem; }
+.sql-workbench h3 { margin: 1rem 0 .25rem; font-size: .95rem; }
+.sql-workbench p { margin: 0 0 .75rem; color: var(--muted); }
 .sql-workbench pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-.sql-error { border: 2px solid #c33; padding: .75rem; }
-.sql-preview-dialog { width: min(90vw, 70rem); max-height: 85vh; border: 1px solid var(--border); border-radius: .5rem; padding: 1.5rem; color: var(--ink); background: #fff; }
-.sql-preview-dialog::backdrop { background: rgb(0 0 0 / 55%); }
-.sql-preview-dialog form { margin-top: 1rem; }
-[data-theme="dark"] .sql-preview-dialog { background: #29212f; }
-@media (max-width: 700px) { .sql-layout { grid-template-columns: 1fr; } }
-.sql-history-item { display: flex; align-items: center; gap: .75rem; }
-.sql-history-item code { flex: 0 1 auto; min-width: 0; }
-.sql-history-item span { color: #666; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.sql-history-success { background: #e3f3e5; color: #172a1a; }
-.sql-history-error { background: #f9e3e3; color: #391b1b; }
+.sql-workbench button, .sql-workbench summary, .sql-storage label {
+  min-height: var(--sql-control);
+  font-size: .875rem;
+}
+.sql-workbench summary,
+.sql-workbench button:not(.primary-button, .secondary-button) {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  border: 0;
+  border-radius: .45rem;
+  background: none;
+  padding: .3rem .5rem;
+  color: var(--purple);
+  font-weight: 600;
+  cursor: pointer;
+}
+.sql-workbench summary { list-style: none; }
+.sql-workbench summary::-webkit-details-marker { display: none; }
+.sql-workbench summary::after,
+.sql-workbench [aria-expanded]::after {
+  content: "";
+  flex: none;
+  width: .38rem;
+  height: .38rem;
+  margin: 0 .15rem 0 auto;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg) translateY(-2px);
+}
+.sql-workbench details[open] > summary::after,
+.sql-workbench [aria-expanded="true"]::after {
+  transform: rotate(225deg) translateY(-2px);
+}
+.sql-workbench summary:hover,
+.sql-workbench button:not(.primary-button, .secondary-button):enabled:hover {
+  background: var(--sql-tint);
+}
+.sql-workbench button:disabled { cursor: not-allowed; }
+.sql-workbench :focus-visible { outline: 2px solid var(--purple); outline-offset: 1px; }
+
+/* Leave room for the shared full-screen button. */
+.sql-toolbar, .sql-run-controls, .sql-heading, .sql-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
+}
+.sql-toolbar { min-height: 44px; padding-right: 4.5rem; }
+.sql-scenario select {
+  max-width: 100%;
+  min-height: var(--sql-control);
+  padding: .35rem .6rem;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  background: var(--sql-surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+}
+.sql-storage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  margin: 0 0 0 auto;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.sql-storage label {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  cursor: pointer;
+}
+.sql-storage input { accent-color: var(--purple); margin: 0; width: 1rem; height: 1rem; }
+.sql-storage label:has(:checked) { color: var(--purple); font-weight: 700; }
+#sql-storage-note { margin: .35rem 0 .9rem; font-size: .8125rem; }
+
+.sql-layout {
+  display: grid;
+  grid-template-columns: clamp(15.5rem, 24%, 19rem) minmax(0, 1fr);
+  border-top: 1px solid var(--border);
+}
+.sql-schema, .sql-main { min-width: 0; padding-block: .875rem 1.25rem; }
+.sql-schema { padding-right: 1rem; border-right: 1px solid var(--border); }
+.sql-main { padding-left: var(--sql-gap); }
+.sql-heading, .sql-schema h2 {
+  min-height: var(--sql-control);
+  margin-bottom: .5rem;
+  justify-content: space-between;
+}
+.sql-schema h2 { display: flex; align-items: center; justify-content: start; gap: .5rem; }
+.sql-schema h2 span { color: var(--muted); font-size: .875rem; font-weight: 500; }
+.sql-schema .sql-schema-toggle[aria-expanded] { display: none; }
+.sql-schema summary { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
+.sql-schema summary svg { color: var(--purple); flex-shrink: 0; }
+.sql-schema summary::after { transform: rotate(-45deg); color: var(--muted); }
+.sql-schema details[open] > summary {
+  background: var(--sql-tint);
+  color: var(--purple);
+  font-weight: 700;
+}
+.sql-schema details[open] > summary::after { transform: rotate(45deg); }
+.sql-columns {
+  list-style: none;
+  margin: .5rem .5rem .25rem;
+  padding: 0;
+  font-size: .8125rem;
+  overflow-wrap: anywhere;
+}
+.sql-columns li { padding: .25rem 0; color: var(--muted); }
+.sql-columns li div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .5rem; }
+.sql-columns li > span { display: block; }
+.sql-columns strong { color: var(--ink); }
+.sql-schema details[open] { margin-bottom: .5rem; }
+
+.sql-editor {
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+  overflow: hidden;
+  font-size: 1rem;
+}
+.sql-editor:focus-within { outline: 2px solid var(--purple); outline-offset: 1px; }
+.sql-editor .cm-editor { color: var(--ink); outline: none; }
+.sql-editor .cm-content { min-height: 9.5rem; }
+.sql-editor .cm-scroller { max-height: 45vh; line-height: 1.6; }
+.sql-editor .cm-content { padding: .875rem 0; caret-color: var(--ink); }
+.sql-editor .cm-content .cm-line { padding-inline: .85rem; }
+.sql-editor .cm-editor .cm-gutters {
+  align-self: stretch;
+  height: auto;
+  border: none;
+  background: var(--sql-tint);
+  color: color-mix(in srgb, var(--muted) 85%, var(--ink));
+}
+.sql-editor .cm-lineNumbers .cm-gutterElement { min-width: 2.5rem; padding: 0 .75rem; }
+.sql-run-controls { margin: .75rem 0 1.125rem; }
+.sql-run-controls .primary-button { padding: .5rem 1rem; }
+.sql-run-controls small { font-size: .8125rem; color: var(--muted); }
+.sql-results { border-top: 1px solid var(--border); padding-top: .75rem; }
+.sql-results .sql-heading { margin-bottom: .25rem; }
+.sql-error { border-left: 3px solid var(--magenta); padding: .5rem .75rem; }
+.sql-history-list {
+  max-height: 12rem;
+  overflow-y: auto;
+  padding: .25rem;
+  background: var(--sql-tint);
+  border-radius: .5rem;
+}
+#sql-history .sql-history-item { width: 100%; justify-content: space-between; color: var(--ink); }
+.sql-history-item code, .sql-history-item span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 400;
+}
+.sql-history-item span { flex-shrink: 0; max-width: 42%; font-size: .8125rem; }
+#sql-history .sql-action { margin: .25rem 0 .5rem auto; }
+
+.sql-table-scroll {
+  overflow: auto;
+  max-height: 26rem;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+}
+.sql-table-scroll table { border-spacing: 0; min-width: 100%; width: max-content; }
+.sql-table-scroll th, .sql-table-scroll td {
+  border-bottom: 1px solid var(--border);
+  padding: .42rem .75rem;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.sql-table-scroll th {
+  position: sticky;
+  top: 0;
+  background: color-mix(in srgb, var(--purple) 6%, var(--sql-surface));
+  color: var(--purple);
+}
+.sql-table-scroll tr:hover td { background: var(--sql-tint); }
+.sql-table-scroll tr:last-child td { border-bottom: 0; }
+.sql-preview-dialog {
+  width: min(94vw, 68rem);
+  max-height: 92dvh;
+  border: 0;
+  border-radius: .85rem;
+  padding: var(--sql-gap);
+  color: var(--ink);
+  background: var(--sql-surface);
+  overflow-wrap: anywhere;
+}
+.sql-preview-dialog::backdrop { background: rgb(0 0 0 / 48%); }
+.sql-preview-dialog .sql-table-scroll { max-height: 60dvh; }
+.sql-pagination { justify-content: space-between; margin-top: 1rem; }
+.sql-pagination span { color: var(--muted); text-align: center; flex: 1; }
+.sql-reference { border-top: 1px solid var(--border); padding-block: .6rem; }
+.sql-reference summary { padding-inline: 0; }
+.sql-reference p { color: var(--ink); line-height: 1.6; }
+.sql-reference pre { padding: 1rem; background: var(--sql-tint); border-radius: .5rem; }
+.sql-reference a { color: var(--purple); }
+
+@media (max-width: 730px) {
+  .sql-layout { grid-template-columns: minmax(0, 1fr); }
+  .sql-schema { padding: .35rem 0; border: 0; border-bottom: 1px solid var(--border); }
+  .sql-schema h2, .sql-schema-toggle[aria-expanded="false"] + #sql-tables { display: none; }
+  .sql-schema .sql-schema-toggle[aria-expanded] { display: flex; width: 100%; padding-inline: 0; }
+  .sql-main { padding-left: 0; }
+  .sql-toolbar { display: grid; grid-template-columns: minmax(0, max-content) auto; padding-right: 0; gap: .25rem; }
+  .sql-scenario { min-width: 0; }
+  .sql-storage { grid-column: 1 / -1; margin: 0; }
+  .sql-toolbar .sql-action { justify-self: start; justify-content: center; min-width: 44px; margin-right: 4.5rem; }
+  .sql-heading { gap: .25rem; }
+  .sql-run-controls { gap: .5rem; }
+  .sql-run-controls small { font-size: .75rem; }
+  .sql-pagination { gap: .5rem; }
+  .sql-pagination .secondary-button { padding: .5rem; }
+}
+
+@media (max-width: 450px) {
+  .sql-toolbar .sql-action span { display: none; }
+  .sql-editor .cm-content { min-height: 7.5rem; }
+  .sql-editor .cm-content .cm-line { padding-inline: .5rem; }
+  .sql-editor .cm-lineNumbers .cm-gutterElement { min-width: 1.75rem; padding: 0 .4rem; }
+}
+@media (max-width: 355px) {
+  .sql-scenario select { padding-inline: .2rem; font-size: .8125rem; }
+  .sql-toolbar .sql-action { margin-right: 4rem; }
+}

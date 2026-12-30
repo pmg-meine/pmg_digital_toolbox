@@ -8,11 +8,13 @@ Automatisierte Tests verwenden PGlite im Speicher. IndexedDB, gleichzeitige Tabs
 
 Die Szenario-ID steht als `scenario`-Parameter vor der Hash-Route in der URL. Unbekannte IDs öffnen das erste registrierte Szenario. Die Tabellenvorschau lädt jeweils 100 Zeilen mit LIMIT und OFFSET; bei gleichzeitigen Änderungen an der Tabelle können sich Zeilen zwischen den Seiten verschieben. Ohne eigene Sortierung garantiert SQL keine feste Reihenfolge.
 
-Die Schuldatenbank (Version 2) beschreibt eine fiktive Schule im Schuljahr
+Die Schuldatenbank (Version 4) beschreibt eine fiktive Schule im Schuljahr
 2026/2027 mit dem festen Stichtag 07.12.2026. Namen und Datensätze sind
-synthetisch und werden deterministisch erzeugt. Bereits gespeicherte Datenbanken
-werden beim Öffnen nicht überschrieben; erst „Datenbank zurücksetzen“ übernimmt
-die neue Version und verwirft dabei ausdrücklich bestätigte lokale Änderungen.
+synthetisch und werden deterministisch erzeugt. Alle Personen haben verschiedene
+vollständige Namen. Die 70 Lehrkräfte haben außerdem unterschiedliche Nachnamen.
+Jede Klasse hat eine eigene Klassenleitung. Bereits gespeicherte Datenbanken
+werden beim Öffnen nicht überschrieben. Erst „Datenbank zurücksetzen“ übernimmt
+die neue Version und verwirft nach Bestätigung die lokalen Änderungen.
 
 Standardmäßig arbeitet der Explorer temporär im Arbeitsspeicher. Datenbank und
 Verlauf gehen beim Neuladen verloren. Erst nach ausdrücklicher Auswahl werden
