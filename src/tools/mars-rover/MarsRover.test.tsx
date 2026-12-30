@@ -53,9 +53,20 @@ function click(name: string | RegExp) {
   fireEvent.click(screen.getByRole("button", { name }));
 }
 
-function manual(name: string) {
-  click("Rover steuern");
+function menuItem(name: string) {
   fireEvent.click(screen.getByRole("menuitem", { name }));
+}
+
+function keyboardMenu() {
+  fireEvent.keyDown(screen.getByRole("button", { name: /Feld/ }), {
+    key: "F10",
+    shiftKey: true,
+  });
+}
+
+function manual(name: string, x = 3) {
+  board().context(x, 6);
+  menuItem(name);
 }
 
 function changeSource(source: string) {
@@ -75,7 +86,7 @@ it("paces movement and cancels pending steps on pause and reset", () => {
   advance(1000);
   expect(screen.getByRole("status").textContent).toContain("(4, 6)");
   fireEvent.change(screen.getByRole("slider"), { target: { value: "4" } });
-  manual("Geradeaus fahren");
+  manual("Geradeaus fahren", 4);
   advance(250);
   expect(screen.getByRole("status").textContent).toContain("(5, 6)");
   click("Zurücksetzen");
@@ -84,8 +95,7 @@ it("paces movement and cancels pending steps on pause and reset", () => {
 });
 
 it("keeps keyboard edits across reset and stops at a hill with a temporary message", () => {
-  click(/Feld 3, 6/);
-  click(/Drehen/);
+  manual("Rover drehen ↷");
   click("Hügel");
   fireEvent.keyDown(screen.getByRole("button", { name: /Feld/ }), {
     key: "ArrowDown",
@@ -100,11 +110,16 @@ it("keeps keyboard edits across reset and stops at a hill with a temporary messa
   expect(screen.getByRole("status").textContent).toContain(
     "90° · Hügel voraus",
   );
-  click("Entfernen");
   fireEvent.keyDown(screen.getByRole("button", { name: /Feld 3, 6/ }), {
     key: "ArrowDown",
   });
   click(/Feld 3, 7/);
+  fireEvent.keyDown(screen.getByRole("button", { name: /Feld/ }), {
+    key: "Delete",
+  });
+  fireEvent.keyDown(screen.getByRole("button", { name: /Feld/ }), {
+    key: "ArrowUp",
+  });
   manual("Schritt");
   expect(screen.getByRole("status").textContent).toContain("(3, 7)");
 });
@@ -199,6 +214,7 @@ it("buffers an outstanding frame during pause and cancels work on unmount", () =
 
 function board() {
   const view = screen.getByRole("img", { name: /Marslandschaft/ });
+  Object.assign(view.parentElement!, { setPointerCapture: vi.fn() });
   const rect = new DOMRect(10, 20, 400, 300);
   vi.spyOn(view.parentElement!, "getBoundingClientRect").mockReturnValue(rect);
   function point(x: number, y: number) {
@@ -207,24 +223,28 @@ function board() {
       clientY: rect.top + (y + 0.5) * 25,
     };
   }
+  function pointer(
+    type: string,
+    x: number,
+    y: number,
+    target: Element = view,
+    pointerType = "mouse",
+  ) {
+    const event = new MouseEvent(type, { bubbles: true, ...point(x, y) });
+    Object.assign(event, { isPrimary: true, pointerId: 1, pointerType });
+    fireEvent(target, event);
+  }
   return {
     view,
+    pointer,
     tap(x: number, y: number) {
+      pointer("pointerdown", x, y);
+      pointer("pointerup", x, y);
       fireEvent.click(view, point(x, y));
     },
+
     context(x: number, y: number) {
       fireEvent.contextMenu(view, point(x, y));
-    },
-    pointer(
-      type: string,
-      x: number,
-      y: number,
-      target: Element = view,
-      pointerType = "mouse",
-    ) {
-      const event = new MouseEvent(type, { bubbles: true, ...point(x, y) });
-      Object.assign(event, { isPrimary: true, pointerId: 1, pointerType });
-      fireEvent(target, event);
     },
   };
 }
@@ -245,21 +265,21 @@ it("renders SVG actors and the message at logical coordinates", () => {
 });
 
 it("selects, moves and deletes a covered actor independently of the rover", () => {
-  const { tap, view } = board();
-  tap(3, 6);
-  click("Verschieben");
+  const { tap, view, context } = board();
+  context(3, 6);
+  menuItem("Verschieben");
   tap(6, 6);
   expect(screen.getByRole("status").textContent).toContain("(6, 6)");
   tap(6, 6);
-  expect(
-    view.parentElement?.parentElement?.querySelector(".rover-selection strong")
-      ?.textContent,
-  ).toBe("Gestein (6, 6)");
+  expect(screen.getByText("Gestein (6, 6)", { selector: "span" })).toBeTruthy();
+  context(6, 6);
+  menuItem("Verschieben");
   tap(1, 1);
   expect(
     view.querySelector('[data-actor="rock"]')?.getAttribute("transform"),
   ).toBe("translate(50 50)");
-  click("Löschen");
+  context(1, 1);
+  menuItem("Löschen");
   expect(view.querySelectorAll('[data-actor="rock"]')).toHaveLength(1);
   expect(screen.getByRole("status").textContent).toContain("(6, 6)");
 });
@@ -268,11 +288,13 @@ it("supports keyboard selection and deletion, then requires a new rover before e
   vi.stubGlobal("Worker", TestWorker);
   const cursor = screen.getByRole("button", { name: /Feld 3, 6/ });
   fireEvent.click(cursor);
+  keyboardMenu();
+  menuItem("Verschieben");
   fireEvent.keyDown(cursor, { key: "ArrowDown" });
   fireEvent.click(cursor);
   expect(screen.getByRole("status").textContent).toContain("(3, 7)");
   fireEvent.keyDown(cursor, { key: "Delete" });
-  for (const name of ["Act", "Run", "Kompilieren", "Rover steuern"]) {
+  for (const name of ["Act", "Run", "Kompilieren"]) {
     expect(
       (screen.getByRole("button", { name }) as HTMLButtonElement).disabled,
     ).toBe(true);
@@ -298,7 +320,6 @@ it("supports keyboard selection and deletion, then requires a new rover before e
 
 it("previews snapped drags, cancels cleanly and keeps a committed drag across reset", () => {
   const { pointer, view } = board();
-  Object.assign(view.parentElement!, { setPointerCapture: vi.fn() });
   const marker = () =>
     view.querySelector('[data-actor="marker"]')?.getAttribute("transform");
   pointer("pointerdown", 11, 8);
@@ -334,11 +355,7 @@ it("places a palette item only on release inside the playable area", () => {
   pointer("pointerdown", -1, 3, hill);
   pointer("pointerup", 1, 3, hill);
   expect(hills()).toBe(4);
-  expect(
-    screen
-      .getByRole("button", { name: "Auswahl" })
-      .getAttribute("aria-pressed"),
-  ).toBe("true");
+  expect(hill.getAttribute("aria-pressed")).toBe("false");
 });
 
 it("duplicates a rock via the context menu and deletes only its copy", () => {
@@ -355,7 +372,6 @@ it("duplicates a rock via the context menu and deletes only its copy", () => {
 
 it("opens the rover commands by long press, then by keyboard", () => {
   const { view, pointer } = board();
-  Object.assign(view.parentElement!, { setPointerCapture: vi.fn() });
   pointer("pointerdown", 3, 6, view, "touch");
   advance(500);
   pointer("pointerup", 3, 6, view, "touch");
@@ -395,4 +411,106 @@ it("connects suggestions, diagnostics and the current instruction across pane ch
   expect(editor.update).toHaveBeenLastCalledWith(false, undefined);
   cleanup();
   expect(editor.dispose).toHaveBeenCalled();
+});
+
+it("clears selection on empty ground and offers only objects in the palette", () => {
+  const { tap, view } = board();
+  tap(3, 6);
+  expect(screen.getByText("Rover (3, 6)", { selector: "span" })).toBeTruthy();
+  for (const name of [
+    "Auswahl",
+    "Entfernen",
+    "Aktionen",
+    "Verschieben",
+    "Löschen",
+    "Rover steuern",
+  ]) {
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  }
+  tap(1, 2);
+  expect(screen.queryByText("Rover (3, 6)", { selector: "span" })).toBeNull();
+  fireEvent.keyDown(screen.getByRole("button", { name: /Feld/ }), {
+    key: "Delete",
+  });
+  expect(
+    view.querySelector('[data-actor="rover"]')?.getAttribute("transform"),
+  ).toBe("translate(150 300)");
+});
+
+it.each(["mouse", "touch", "pen"])(
+  "selects backwards with %s and moves the group from any member",
+  (device) => {
+    const { view, pointer, context } = board();
+    pointer("pointerdown", 10, 7, view, device);
+    advance(600);
+    pointer("pointermove", 8, 5, view, device);
+    expect(view.querySelector(".rover-marquee")).toBeTruthy();
+    expect(screen.getByText("3 Objekte ausgewählt")).toBeTruthy();
+    pointer("pointerup", 8, 5, view, device);
+    expect(view.querySelector(".rover-marquee")).toBeNull();
+
+    pointer("pointerdown", 9, 5, view, device);
+    pointer("pointermove", 2, 1, view, device);
+    pointer("pointerup", 2, 1, view, device);
+    expect(
+      Array.from(view.querySelectorAll('[data-actor="hill"]'), (piece) =>
+        piece.getAttribute("transform"),
+      ),
+    ).toEqual(["translate(50 100)", "translate(50 50)", "translate(100 50)"]);
+    if (device === "mouse") context(1, 2);
+    else {
+      pointer("pointerdown", 1, 2, view, device);
+      advance(500);
+      pointer("pointerup", 1, 2, view, device);
+    }
+    expect(screen.getByRole("menu", { name: "3 Objekte" })).toBeTruthy();
+    menuItem("Löschen");
+    expect(view.querySelectorAll('[data-actor="hill"]')).toHaveLength(0);
+    expect(view.querySelectorAll('[data-actor="rock"]')).toHaveLength(2);
+  },
+);
+
+it("copies and moves a selection from the menu, keeping the originals", () => {
+  const { pointer, view, context, tap } = board();
+  pointer("pointerdown", 7, 4);
+  pointer("pointermove", 9, 5);
+  pointer("pointerup", 9, 5);
+  context(9, 5);
+  menuItem("Duplizieren");
+  tap(0, 3);
+  expect(screen.getByText(/passt dort nicht/)).toBeTruthy();
+  tap(3, 3);
+  const hills = () =>
+    Array.from(view.querySelectorAll('[data-actor="hill"]'), (piece) =>
+      piece.getAttribute("transform"),
+    );
+  expect(hills().slice(3)).toEqual([
+    "translate(100 150)",
+    "translate(150 150)",
+  ]);
+  context(2, 3);
+  menuItem("Verschieben");
+  tap(0, 1);
+  expect(hills().slice(3)).toEqual(["translate(0 50)", "translate(50 50)"]);
+  context(8, 6);
+  menuItem("Löschen");
+  expect(hills()).toHaveLength(4);
+});
+
+it("selects stacked objects with the keyboard and cancels a replacement rectangle", () => {
+  const { pointer, view, tap } = board();
+  click("Marke");
+  tap(3, 6);
+  const cursor = screen.getByRole("button", { name: /Feld 3, 6/ });
+  fireEvent.keyDown(cursor, { key: "ArrowRight", shiftKey: true });
+  expect(screen.getByText("2 Objekte ausgewählt")).toBeTruthy();
+  pointer("pointerdown", 7, 2);
+  pointer("pointermove", 10, 7);
+  pointer("pointercancel", 10, 7);
+  keyboardMenu();
+  expect(screen.getByRole("menu", { name: "2 Objekte" })).toBeTruthy();
+  expect(screen.queryByRole("menuitem", { name: "Duplizieren" })).toBeNull();
+  menuItem("Löschen");
+  expect(view.querySelector('[data-actor="rover"]')).toBeNull();
+  expect(view.querySelectorAll('[data-actor="marker"]')).toHaveLength(1);
 });

@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import { Artwork } from "./Artwork";
-import type { Piece } from "./layout";
+import type { Piece, selectionRect } from "./layout";
 import { displayLeft, height, paintTextures, width } from "./renderer";
 import type { Textures } from "./textures";
 import { CELL_SIZE, WORLD_COLUMNS, WORLD_ROWS } from "./world";
@@ -65,11 +65,13 @@ export function WorldView({
   textures,
   message,
   selected,
+  rectangle,
 }: {
   pieces: Piece[];
   textures?: Textures;
   message: string;
-  selected?: Piece;
+  selected: Piece[];
+  rectangle?: ReturnType<typeof selectionRect>;
 }) {
   return (
     <>
@@ -111,10 +113,25 @@ export function WorldView({
         >
           {message}
         </text>
-        {selected && (
+        {rectangle && (
+          <rect
+            className="rover-marquee"
+            x={rectangle.x * CELL_SIZE + 2}
+            y={rectangle.y * CELL_SIZE + 2}
+            width={rectangle.width * CELL_SIZE - 4}
+            height={rectangle.height * CELL_SIZE - 4}
+            fill="#431273"
+            fillOpacity=".12"
+            stroke="#431273"
+            strokeWidth="3"
+            strokeDasharray="9 5"
+          />
+        )}
+        {selected.map((piece) => (
           <g
+            key={piece.id}
             pointerEvents="none"
-            transform={`translate(${selected.x * CELL_SIZE} ${selected.y * CELL_SIZE})`}
+            transform={`translate(${piece.x * CELL_SIZE} ${piece.y * CELL_SIZE})`}
             fill="none"
           >
             <rect
@@ -136,7 +153,7 @@ export function WorldView({
               strokeWidth="3.5"
             />
           </g>
-        )}
+        ))}
       </svg>
     </>
   );

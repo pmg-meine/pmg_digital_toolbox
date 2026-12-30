@@ -16,7 +16,7 @@ import {
 import { WORLD_COLUMNS, WORLD_ROWS } from "./world";
 
 type Point = { clientX: number; clientY: number };
-type Origin = { piece: Piece } | { kind: Piece["kind"] };
+type Origin = { piece: Piece } | { kind: Brush } | { corner: Cell };
 type Drag = { pointerId: number; start: Point; origin?: Origin };
 type Preview = { origin: Origin; cell: Cell };
 
@@ -24,6 +24,8 @@ export function useBoardPointer({
   board,
   enabled,
   pick,
+  selecting,
+  selectRect,
   apply,
   move,
   place,
@@ -33,6 +35,8 @@ export function useBoardPointer({
   board: RefObject<HTMLDivElement | null>;
   enabled: boolean;
   pick: (cell: Cell) => Piece | undefined;
+  selecting: boolean;
+  selectRect: (start: Cell, end: Cell) => void;
   apply: (cell: Cell) => void;
   move: (piece: Piece, cell: Cell) => void;
   place: (kind: Piece["kind"], cell: Cell) => void;
@@ -54,6 +58,7 @@ export function useBoardPointer({
 
   function cancel() {
     window.clearTimeout(hold.current);
+    hold.current = undefined;
     drag.current = null;
     setPreview(undefined);
   }
@@ -75,32 +80,41 @@ export function useBoardPointer({
     const pointerId = event.pointerId;
     if (!origin) {
       const cell = cellAt(start);
-      const piece = enabled ? pick(cell) : undefined;
-      if (event.pointerType === "touch") {
+      if (!editableCell(cell)) return;
+      const piece = pick(cell);
+      if (
+        piece &&
+        (event.pointerType === "touch" || event.pointerType === "pen")
+      ) {
         hold.current = window.setTimeout(() => {
           escape();
           context(cell, start);
         }, 500);
       }
-      if (!piece && event.pointerType !== "touch") return;
-      if (piece) origin = { piece };
-      if (event.pointerType === "mouse") event.preventDefault();
-      if (piece) focus();
+      if (selecting) {
+        origin = piece ? { piece } : { corner: cell };
+        if (event.pointerType === "mouse") event.preventDefault();
+        focus();
+      } else if (hold.current === undefined) return;
     }
     drag.current = { pointerId, start, origin };
     event.currentTarget.setPointerCapture(pointerId);
+  }
+
+  function isDrag(start: Point, point: Point) {
+    return (
+      Math.hypot(
+        point.clientX - start.clientX,
+        point.clientY - start.clientY,
+      ) >= 6
+    );
   }
 
   function onPointerMove(event: PointerEvent<HTMLElement>) {
     const gesture = drag.current;
     if (!gesture || gesture.pointerId !== event.pointerId) return;
     const { origin, start } = gesture;
-    if (
-      !suppressClick.current &&
-      Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) <
-        6
-    )
-      return;
+    if (!suppressClick.current && !isDrag(start, event)) return;
     window.clearTimeout(hold.current);
     if (!origin) return;
     suppressClick.current = true;
@@ -113,17 +127,19 @@ export function useBoardPointer({
   function onPointerUp(event: PointerEvent<HTMLElement>) {
     const gesture = drag.current;
     if (!gesture || gesture.pointerId !== event.pointerId) return;
-    const { origin } = gesture;
+    const { origin, start } = gesture;
     cancel();
     if (!enabled || !origin) return;
+    if (!suppressClick.current && !isDrag(start, event)) return;
+    suppressClick.current = true;
     const cell = cellAt(event);
-    if ("piece" in origin) {
+    if (!editableCell(cell)) return;
+    if ("corner" in origin) {
+      selectRect(origin.corner, cell);
+    } else if ("piece" in origin) {
       if (sameCell(origin.piece, cell)) return;
-      suppressClick.current = true;
       move(origin.piece, cell);
     } else {
-      if (!editableCell(cell)) return;
-      suppressClick.current = true;
       place(origin.kind, cell);
     }
     focus();
@@ -137,7 +153,6 @@ export function useBoardPointer({
   };
 
   function paletteEvents(brush: Brush, choose: () => void) {
-    if (brush === "select" || brush === "remove") return { onClick: choose };
     return {
       ...handlers,
       onPointerDown: (event: PointerEvent<HTMLButtonElement>) =>
@@ -164,8 +179,10 @@ export function useBoardPointer({
       },
       onContextMenu: (event: MouseEvent<HTMLDivElement>) => {
         event.preventDefault();
+        const cell = cellAt(event);
+        if (!pick(cell)) return;
         escape();
-        context(cellAt(event), event);
+        context(cell, event);
       },
       onClick: (event: MouseEvent<HTMLDivElement>) => {
         if (suppressClick.current) return;

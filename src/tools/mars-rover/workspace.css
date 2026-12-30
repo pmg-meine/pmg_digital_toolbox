@@ -195,6 +195,11 @@
   min-width: 0;
   min-height: 0;
   container: pane / size;
+}
+/* Let the board handle single-finger selection and keep pinch zoom available.
+   The divider has its own touch-action for resizing. */
+.rover-space [data-group],
+.rover-space .rover-pane {
   touch-action: auto !important;
 }
 .rover-divider {

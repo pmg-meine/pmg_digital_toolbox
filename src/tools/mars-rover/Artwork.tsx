@@ -127,22 +127,5 @@ export function Artwork({ kind, red = false }: { kind: Brush; red?: boolean }) {
       return <Rock red={red} />;
     case "marker":
       return <Marker />;
-    case "select":
-      return (
-        <path
-          d="M9 5L42 25L28 27L36 41L29 45L21 31L12 42Z"
-          fill="currentColor"
-        />
-      );
-    case "remove":
-      return (
-        <path
-          d="M6 30L29 6L45 22L24 43H19ZM16 20L32 36M22 43H45"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="4"
-          strokeLinejoin="round"
-        />
-      );
   }
 }

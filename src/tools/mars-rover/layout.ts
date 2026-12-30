@@ -28,12 +28,10 @@ export const sampleLayout: WorldSnapshot = {
 };
 
 export const palette = {
-  select: "Auswahl",
   rover: "Rover",
   hill: "Hügel",
   rock: "Gestein",
   marker: "Marke",
-  remove: "Entfernen",
 };
 export type Brush = keyof typeof palette;
 
@@ -64,31 +62,74 @@ export function editableCell({ x, y }: Cell) {
   );
 }
 
-export function removePiece(layout: Layout, id: PieceId): Layout {
-  if (id === "rover") return { ...layout, rover: null, message: "" };
+export function selectionRect(start: Cell, end: Cell) {
   return {
-    ...layout,
-    actors: layout.actors.filter((_, index) => index !== id),
+    x: Math.min(start.x, end.x),
+    y: Math.min(start.y, end.y),
+    width: Math.abs(start.x - end.x) + 1,
+    height: Math.abs(start.y - end.y) + 1,
   };
 }
 
-export function movePiece(layout: Layout, id: PieceId, cell: Cell): Layout {
-  if (!editableCell(cell)) return layout;
-  if (id === "rover") {
-    if (!layout.rover) return layout;
-    return { ...layout, rover: { ...layout.rover, x: cell.x, y: cell.y } };
+export function piecesInRect(pieces: Piece[], start: Cell, end: Cell) {
+  const { x, y, width, height } = selectionRect(start, end);
+  return pieces.filter(
+    (piece) =>
+      piece.x >= x &&
+      piece.x < x + width &&
+      piece.y >= y &&
+      piece.y < y + height,
+  );
+}
+
+export function removePieces(layout: Layout, ids: PieceId[]): Layout {
+  const selected = new Set(ids);
+  return {
+    ...layout,
+    ...(selected.has("rover") ? { rover: null, message: "" } : {}),
+    actors: layout.actors.filter((_, index) => !selected.has(index)),
+  };
+}
+
+// Validate the whole translation before committing it. A moving group can
+// occupy its own vacated cells, but a copy must also avoid the originals.
+export function translatePieces(
+  layout: Layout,
+  ids: PieceId[],
+  from: Cell,
+  to: Cell,
+  action: "move" | "copy",
+): Layout {
+  const selected = new Set(ids);
+  const copy = action === "copy";
+  if (selected.has("rover") && (copy || !layout.rover)) return layout;
+
+  function translate<T extends Cell>(piece: T) {
+    return { ...piece, x: piece.x + to.x - from.x, y: piece.y + to.y - from.y };
   }
-  const actor = layout.actors[id];
-  if (
-    !actor ||
-    layout.actors.some(
-      (other) => other.kind === actor.kind && sameCell(other, cell),
-    )
-  )
-    return layout;
+
+  let rover = layout.rover;
+  if (rover && selected.has("rover")) {
+    rover = translate(rover);
+    if (!editableCell(rover)) return layout;
+  }
   const actors = layout.actors.slice();
-  actors[id] = { ...actor, x: cell.x, y: cell.y };
-  return { ...layout, actors };
+  for (const id of selected) {
+    if (id === "rover") continue;
+    const original = layout.actors[id];
+    if (!original) return layout;
+    const target = translate(original);
+    const blocked = layout.actors.some(
+      (other, index) =>
+        (copy || !selected.has(index)) &&
+        other.kind === target.kind &&
+        sameCell(other, target),
+    );
+    if (!editableCell(target) || blocked) return layout;
+    if (copy) actors.push(target);
+    else actors[id] = target;
+  }
+  return { ...layout, rover, actors };
 }
 
 export function placePiece(
@@ -106,7 +147,7 @@ export function placePiece(
         rover: { x, y, rotation: 0 },
         message: "Ich bin bereit",
       };
-    if (!sameCell(rover, cell)) return movePiece(layout, "rover", cell);
+    if (!sameCell(rover, cell)) return { ...layout, rover: { ...rover, x, y } };
     return {
       ...layout,
       rover: { ...rover, rotation: (rover.rotation + 90) % 360 },
@@ -121,25 +162,4 @@ export function placePiece(
   if (kind === "rock") actors.push({ kind, x, y, color: "blau", water: 12 });
   if (kind === "marker") actors.push({ kind, x, y });
   return { ...layout, actors };
-}
-
-// Copy the original properties (including rock composition) without copying its editor id.
-export function duplicatePiece(
-  layout: Layout,
-  id: PieceId,
-  cell: Cell,
-): Layout {
-  if (id === "rover" || !editableCell(cell)) return layout;
-  const actor = layout.actors[id];
-  if (
-    !actor ||
-    layout.actors.some(
-      (other) => other.kind === actor.kind && sameCell(other, cell),
-    )
-  )
-    return layout;
-  return {
-    ...layout,
-    actors: [...layout.actors, { ...actor, x: cell.x, y: cell.y }],
-  };
 }

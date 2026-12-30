@@ -17,23 +17,27 @@ in `vendor/abstract-datatype-visualizer/upstream`.
 - Drag a rover, hill, rock or marker from the left palette onto the map.
   The preview snaps to the destination. Release outside the playable
   area to cancel. Tapping the tool and then a field is also supported.
-- Right-click an object, press and hold on touch, or use Shift+F10 on
-  the focused grid cell. **Aktionen** opens the same menu for the selected
-  object. **Duplizieren** copies a hill, rock or marker to the next cell
-  you choose, preserving its properties. The scenario has one programmed
-  rover. Dragging it from the palette again repositions it.
-- In **Auswahl**, drag an object to a playable cell or select it and tap an
-  empty cell. **Verschieben** also accepts occupied destinations. A cell can
-  hold one of each kind in the editor. Tap a stack repeatedly to cycle
-  through it, or select an item from **Objekte und Koordinaten**.
+- Tap an object to select it. Tap a stack repeatedly to cycle through
+  the objects or choose one from **Objekte und Koordinaten**. Tap an
+  empty cell to clear the selection. Drag from an empty cell with a
+  mouse, pen or finger to select all objects in a rectangle, including
+  stacked objects. Scroll outside the map while editing.
+- Drag any selected object to move the selection together. Right-click
+  or press and hold a selected object for **Verschieben**, **Duplizieren**
+  and **Löschen**. For a move or copy, choose the new cell for the object
+  whose menu you opened. Relative positions and properties are preserved.
+  All objects must fit in the playable area with at most one of each kind
+  per cell. Selections containing the single programmed rover cannot be
+  copied. The rover menu also offers **Rover drehen** and manual commands.
 - Use the arrow keys and Enter on the board for selection and placement.
-  Escape cancels a drag or clears the selection. **Feld über Koordinaten
-  wählen** offers larger targets when the grid scales below 44 CSS pixels.
-- **Löschen** or the Delete key removes the selected object. **Entfernen**
-  erases the top object in the tapped cell. Deleting the rover leaves the
-  other objects and source intact. Place one with **Rover** to re-enable
-  compilation, execution and manual controls. Placing it on itself or
-  choosing **Drehen** turns it clockwise.
+  Shift+arrows extends a rectangle. Shift+F10 opens the context menu.
+  Escape cancels a drag or clears the selection. Delete removes the
+  selection. **Feld über Koordinaten wählen** offers larger targets
+  when the grid scales below 44 CSS pixels.
+- Deleting the rover leaves the source intact. Place one with **Rover**
+  to re-enable compilation, execution and manual controls. Dragging it
+  from the palette again repositions it. Placing it on itself turns it
+  clockwise.
 - Paste one class extending `Rover`. Suggestions appear while typing or
   with **Vorschläge** and Ctrl+Space. Select with the arrow keys and Enter,
   or tap an entry. Online-IDE underlines compiler problems.
@@ -48,7 +52,7 @@ in `vendor/abstract-datatype-visualizer/upstream`.
   the suspended call. Reset terminates the worker, clears the console and
   restores the edited starting layout. Editing source or recompiling starts
   fresh. Reset also switches between manual and programmed operation.
-- Open the rover menu or **Rover steuern** for manual controls. They show the outcome
+- Open the rover menu for manual controls. They show the outcome
   of individual commands and clear messages after 2.5 seconds. The Java
   mode exposes intermediate frames, including rock analysis.
 

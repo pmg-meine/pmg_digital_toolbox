@@ -7,6 +7,7 @@ export type MenuTarget = { piece: Piece; clientX: number; clientY: number };
 
 interface MenuProps {
   target: MenuTarget;
+  selection: Piece[];
   edit?: {
     move: () => void;
     duplicate: () => void;
@@ -17,19 +18,29 @@ interface MenuProps {
   close: () => void;
 }
 
-export function ActorMenu({ target, edit, control, close }: MenuProps) {
+export function ActorMenu({
+  target,
+  selection,
+  edit,
+  control,
+  close,
+}: MenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<Element | null>(null);
   const { piece, clientX, clientY } = target;
-  const rover = piece.kind === "rover";
-  const label = palette[piece.kind] + " (" + piece.x + ", " + piece.y + ")";
+  const rover =
+    piece.kind === "rover" || selection.some((item) => item.kind === "rover");
+  const label =
+    selection.length > 1
+      ? selection.length + " Objekte"
+      : palette[piece.kind] + " (" + piece.x + ", " + piece.y + ")";
   const actions: { label: string; run: () => void; firstCommand?: boolean }[] =
     [];
   if (edit) {
     actions.push(
       { label: "Verschieben", run: edit.move },
       rover
-        ? { label: "Drehen ↷", run: edit.rotate }
+        ? { label: "Rover drehen ↷", run: edit.rotate }
         : { label: "Duplizieren", run: edit.duplicate },
       { label: "Löschen", run: edit.remove },
     );

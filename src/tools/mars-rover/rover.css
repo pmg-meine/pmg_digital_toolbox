@@ -31,6 +31,7 @@
 }
 .rover-board.editable {
   cursor: crosshair;
+  touch-action: pinch-zoom;
 }
 .rover-hit {
   position: absolute;
@@ -48,7 +49,10 @@
   border: none;
   pointer-events: none;
 }
-.rover-cursor:focus-visible {
+.rover-cursor[data-pointer-focus="true"]:focus {
+  outline: none;
+}
+.rover-cursor:focus {
   outline: 3px solid #431273;
   outline-offset: -3px;
 }
@@ -118,50 +122,42 @@
   margin-bottom: 16px;
   align-items: center;
 }
-.rover-board:has(.rover-cursor:focus-visible) {
+.rover-board:has(.rover-cursor[data-pointer-focus="false"]:focus) {
   outline: 2px solid var(--purple);
 }
 
-.rover-palette button[data-placement="true"] {
-  touch-action: pinch-zoom;
-  user-select: none;
-  -webkit-user-select: none;
+.rover-board,
+.rover-palette button {
   -webkit-touch-callout: none;
-  cursor: grab;
-}
-.rover-board {
-  -webkit-touch-callout: none;
-}
-.rover-palette button[data-placement="true"]:active {
-  cursor: grabbing;
-}
-.rover-palette button[data-placement="true"]:disabled {
-  cursor: not-allowed;
 }
 .rover-palette {
   display: grid;
-  grid-auto-rows: 1fr;
-  gap: 6px;
-  width: 74px;
+  align-self: start;
+  gap: 4px;
+  width: 44px;
 }
 .rover-palette button {
-  flex-direction: column;
-  gap: 2px;
-  padding: 1px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: var(--rover-tint);
+  touch-action: pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
 }
-.rover-selection {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-  font-size: 14px;
+.rover-palette button:enabled:is(:hover, [aria-pressed="true"]) {
+  box-shadow: inset 0 0 0 2px var(--purple);
 }
-.rover-selection strong {
-  margin-right: auto;
+.rover-palette button:active {
+  cursor: grabbing;
 }
-.rover-selection button {
-  padding-inline: 12px;
+.rover-palette button:disabled {
+  cursor: not-allowed;
 }
 .rover .rover-objects {
   display: flex;
@@ -174,27 +170,12 @@
 .rover-objects button[aria-pressed="true"] {
   outline: 2px solid var(--purple);
 }
-@container (max-width: 455px) {
+@container (max-width: 305px) {
   .rover-palette {
-    width: 44px;
-    /* Leave room for status when the palette is taller than the map. */
     grid-row: span 2;
-    align-self: start;
-  }
-  .rover-palette span {
-    display: none;
   }
   .rover-world p[role="status"] {
     grid-column: 2;
-  }
-}
-@container (max-width: 430px) {
-  .rover-selection strong {
-    width: 100%;
-  }
-  .rover-selection button {
-    flex: auto;
-    padding-inline: 6px;
   }
 }
 
