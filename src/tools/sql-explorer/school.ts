@@ -11,7 +11,20 @@ CREATE TABLE bestellungen (id integer PRIMARY KEY, schueler_id integer NOT NULL 
 CREATE TABLE arbeitsgemeinschaften (id integer PRIMARY KEY, bezeichnung varchar(100) NOT NULL UNIQUE, lehrkraft_id integer NOT NULL REFERENCES lehrkraefte(id), wochentag varchar(15) NOT NULL);
 CREATE TABLE teilnahmen (schueler_id integer NOT NULL REFERENCES schueler(id), ag_id integer NOT NULL REFERENCES arbeitsgemeinschaften(id), PRIMARY KEY (schueler_id, ag_id));
 
-INSERT INTO lehrkraefte SELECT i, (ARRAY['Anna','Ben','Clara','David','Eva','Fatima','Jonas','Sophie','Mert','Nora'])[1+(i-1)%10], (ARRAY['Meyer','Schulz','Weber','Fischer','Wagner','Yilmaz','Özdemir'])[1+((i-1)/10)%7], 'L'||i FROM generate_series(1,70) i;
+INSERT INTO lehrkraefte (id, vorname, nachname, kuerzel)
+SELECT id,
+  (ARRAY['Anna','Ben','Clara','David','Eva','Fatima','Jonas','Sophie','Mert','Nora'])[1 + (id - 1) % 10],
+  nachname, 'L' || id
+FROM unnest(ARRAY[
+  'Meyer', 'Bergmann', 'Kowalski', 'Roth', 'Demir', 'Kruse', 'Hartmann', 'Seidel', 'Jansen', 'Vogt',
+  'Yıldız', 'Schulz', 'Krause', 'Pohl', 'Neumann', 'Lehmann', 'Okafor', 'Franke', 'Busch', 'Reimann',
+  'Winkler', 'Schuster', 'Berger', 'Keller', 'Weber', 'Reuter', 'Böhm', 'Aydin', 'Petersen', 'Tran',
+  'Fischer', 'Lindner', 'Schmitt', 'García', 'Mertens', 'Lorenz', 'Köhler', 'Braun', 'Schubert', 'Singh',
+  'Wagner', 'Scholz', 'Zimmermann', 'Nasser', 'Bach', 'Fuchs', 'Winter', 'Sommer', 'Hahn', 'Jung',
+  'Yilmaz', 'Krämer', 'Kleinert', 'Vogel', 'Santos', 'Brandes', 'Paulsen', 'Riedel', 'Otto', 'Herrmann',
+  'Özdemir', 'Wolff', 'Lenz', 'Liu', 'Schwarz', 'Pfeiffer', 'Behrens', 'Möller', 'Jonas', 'Dietrich'
+]) WITH ORDINALITY AS teachers(nachname, id);
+
 -- Reserve the class leads for 10a–c and give every other class its own teacher.
 INSERT INTO klassen
 SELECT jahrgang::text || chr(97+klasse), jahrgang,

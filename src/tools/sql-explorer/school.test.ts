@@ -23,6 +23,10 @@ describe('fictional school scenario', () => {
     expect(sizes[35]).toBe(29); expect(sizes[34]).toBeLessThan(29);
     expect(await count('SELECT count(*)::int n FROM schueler WHERE id BETWEEN 101 AND 950')).toBe(850);
   });
+  it('gives each of the 70 teachers a distinct surname', async () => {
+    expect(await count('SELECT count(*)::int n FROM lehrkraefte')).toBe(70);
+    expect(await count('SELECT count(DISTINCT nachname)::int n FROM lehrkraefte')).toBe(70);
+  });
   it('distinguishes pupils, class leads and club rosters in the seed', async () => {
     expect(await count(`
       SELECT count(DISTINCT (vorname, nachname))::int n FROM (
