@@ -3,7 +3,14 @@ import type { RobotAPI } from '../simulation';
 import { bindRobotOperations, finiteNumber } from './robotAdapter';
 
 export type ProgramStatus = 'idle' | 'running' | 'paused' | 'finished' | 'stopped' | 'error';
-export type ProgramFeedback = { status: ProgramStatus; message: string; block: string | null; output?: readonly string[] };
+export type ProgramFeedback = {
+  status: ProgramStatus;
+  message: string;
+  block: string | null;
+  output?: readonly string[];
+  // Keep repeated prints distinguishable even after the bounded log rolls over.
+  outputCount?: number;
+};
 export const instructionBudget = 500;
 const outputLimit = 100;
 const lineLimit = 512;
@@ -14,6 +21,7 @@ export class RobotProgram {
   private api: RobotAPI | null = null;
   private deadline = 0;
   private output: readonly string[] = [];
+  private outputCount = 0;
   private block: string | null = null;
   status: ProgramStatus = 'idle';
 
@@ -23,6 +31,7 @@ export class RobotProgram {
     this.deadline = 0;
     this.block = null;
     this.output = [];
+    this.outputCount = 0;
     try {
       this.interpreter = new Interpreter(code, (interpreter, global) => {
         const expose = (name: string, operation: (...args: unknown[]) => unknown) =>
@@ -38,6 +47,7 @@ export class RobotProgram {
           }
           const text = String(value);
           const line = text.length > lineLimit ? text.slice(0, lineLimit - 1) + '…' : text;
+          this.outputCount++;
           this.output = [...this.output.slice(1 - outputLimit), line];
         });
         expose('waitSeconds', seconds => {
@@ -90,6 +100,6 @@ export class RobotProgram {
 
   private publish(status: ProgramStatus, message: string) {
     this.status = status;
-    this.report({ status, message, block: this.block, output: this.output });
+    this.report({ status, message, block: this.block, output: this.output, outputCount: this.outputCount });
   }
 }

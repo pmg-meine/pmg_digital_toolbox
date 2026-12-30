@@ -1,5 +1,5 @@
-import { useContext, useEffect, useRef, useState } from 'react';
-import { WindowFullscreen } from './OutputWindow';
+import { memo, useContext, useEffect, useRef, useState } from 'react';
+import { WindowMode } from './OutputWindow';
 import { Icon, ToolDialog } from './Controls';
 import type { ProgramFeedback } from './blockly/program';
 import { formatHeading } from './viewTypes';
@@ -70,7 +70,7 @@ export function Readings({ snapshot, programming, feedback }: ReadingsProps) {
   const error = feedback.status === 'error';
   const [expanded, setExpanded] = useState(true);
   const [consoleSelected, setConsoleSelected] = useState(false);
-  const fullscreen = useContext(WindowFullscreen);
+  const fullscreen = useContext(WindowMode) === 'fullscreen';
   const showConsole = programming && consoleSelected;
 
   function select(consoleTab: boolean) {
@@ -92,4 +92,24 @@ export function Readings({ snapshot, programming, feedback }: ReadingsProps) {
       ? <ProgramOutput {...feedback} />
       : <div className="mbot-data"><Telemetry snapshot={snapshot} /></div>)}
   </section>;
+}
+
+// Expiry belongs to the display. Pausing a program must not freeze its messages.
+const PrintLine = memo(function PrintLine({ text, visible }: { text: string; visible: boolean }) {
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setExpired(true), 3000);
+    return () => window.clearTimeout(timeout);
+  }, []);
+  return visible && !expired ? <span>{text}</span> : null;
+});
+
+export function FloatingOutput({ feedback }: { feedback: ProgramFeedback }) {
+  const floating = useContext(WindowMode) !== 'docked';
+  const lines = feedback.output?.slice(-10) ?? [];
+  const first = (feedback.outputCount ?? lines.length) - lines.length;
+
+  return <div className="mbot-floating-output" aria-hidden="true">
+    {lines.map((text, index) => <PrintLine key={first + index} text={text} visible={floating} />)}
+  </div>;
 }

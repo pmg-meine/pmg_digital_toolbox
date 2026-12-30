@@ -1,7 +1,7 @@
 import { createContext, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { Icon } from './Controls';
 
-export const WindowFullscreen = createContext(false);
+export const WindowMode = createContext<'docked' | 'floating' | 'fullscreen'>('docked');
 
 interface WindowProps {
   floating: boolean;
@@ -25,8 +25,8 @@ function resize(rect: DOMRect, corner: Corner, dx: number, dy: number) {
   const maxWidth = fromStart ? rect.right : document.documentElement.clientWidth - rect.left;
   const maxHeight = fromStart ? rect.bottom : document.documentElement.clientHeight - rect.top;
   // A small viewport can already be narrower or shorter than the usual minimum.
-  const minWidth = Math.min(352, rect.width);
-  const minHeight = Math.min(328, rect.height);
+  const minWidth = Math.min(176, rect.width);
+  const minHeight = Math.min(164, rect.height);
   const width = Math.min(maxWidth, Math.max(minWidth, rect.width + (fromStart ? -dx : dx)));
   const height = Math.min(maxHeight, Math.max(minHeight, rect.height + (fromStart ? -dy : dy)));
   const x = fromStart ? rect.right - width : rect.left;
@@ -120,6 +120,7 @@ export function OutputWindow({ floating, onClose, children }: WindowProps) {
     '--window-height': size ? `min(100%, ${size.height}px)` : undefined,
   } : undefined;
 
+  const mode = !floating ? 'docked' : fullscreen ? 'fullscreen' : 'floating';
   const fullscreenLabel = fullscreen ? 'Vollbild im Simulationsfenster verlassen' : 'Vollbild im Simulationsfenster';
   return <div ref={panel} className={floating ? 'mbot-pane mbot-floating' : 'mbot-pane'}
     role={floating ? 'dialog' : undefined} aria-label={floating ? 'Simulationsfenster' : undefined}
@@ -132,11 +133,11 @@ export function OutputWindow({ floating, onClose, children }: WindowProps) {
       }
     }}>
     {floating && <div className="mbot-window-header" data-fullscreen={fullscreen}>
-      {!fullscreen && grip('topLeft')}
-      {!fullscreen && <div ref={handle} className="mbot-window-handle" {...interaction('move')}
+      {grip('topLeft')}
+      <div ref={handle} className="mbot-window-handle" {...interaction('move')}
         aria-label="Simulationsfenster verschieben" title="Ziehen oder mit den Pfeiltasten verschieben">
-        <Icon name="move" /> Simulation
-      </div>}
+        <Icon name="move" /> <span>Simulation</span>
+      </div>
       <button ref={fullscreenButton} aria-label={fullscreenLabel} title={fullscreenLabel} onClick={toggleFullscreen}>
         <Icon name={fullscreen ? 'restore' : 'expand'} />
       </button>
@@ -144,7 +145,7 @@ export function OutputWindow({ floating, onClose, children }: WindowProps) {
         <Icon name="close" />
       </button>}
     </div>}
-    <WindowFullscreen.Provider value={floating && fullscreen}>{children}</WindowFullscreen.Provider>
+    <WindowMode.Provider value={mode}>{children}</WindowMode.Provider>
     {floating && !fullscreen && grip('bottomRight')}
   </div>;
 }

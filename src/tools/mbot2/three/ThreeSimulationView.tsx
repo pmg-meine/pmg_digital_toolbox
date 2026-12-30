@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Icon, SettingsDropdown } from '../Controls';
+import { Icon } from '../Controls';
+import { ViewControls, type ViewSettings } from '../ViewControls';
 import type { VisualizationProps } from '../viewTypes';
 import { createSimulationScene, type CameraPreset } from './scene';
 
-interface ThreeViewProps extends VisualizationProps {
+type ThreeViewProps = VisualizationProps & ViewSettings & {
   visible: boolean;
-  cameraSlot: HTMLElement | null;
+  fullscreen: boolean;
   onFallback: () => void;
-}
+};
 
 const presets = [
   ['overview', 'Übersicht'],
@@ -71,24 +71,23 @@ export default function ThreeSimulationView(props: ThreeViewProps) {
 
   if (failed) return <div className="mbot-3d-error" role="alert">
     <p>Die 3D-Ansicht konnte nicht gestartet werden. WebGL ist möglicherweise nicht verfügbar.</p>
-    {props.cameraSlot && <button className="secondary-button" onClick={props.onFallback}>Zur 2D-Ansicht</button>}
+    {!props.fullscreen && <button className="secondary-button" onClick={props.onFallback}>Zur 2D-Ansicht</button>}
   </div>;
 
   return <>
     <div ref={container} className="mbot-three-map" />
-    {/* Keep the menu in the output toolbar, outside the possibly small 3D viewport. */}
-    {props.visible && props.cameraSlot && createPortal(
-      <SettingsDropdown title="Kamera" icon="camera">
-        {close => <>
-          {presets.map(([value, name]) => <button key={value} aria-pressed={preset === value}
-            onClick={() => { selectCamera(value); close(); }}>
-            {name}
-            {preset === value && <span aria-hidden="true">✓</span>}
-          </button>)}
-          <button onClick={() => { selectCamera(preset); close(); }}>
-            <Icon name="reset" /> Kamera zurücksetzen
-          </button>
-        </>}
-      </SettingsDropdown>, props.cameraSlot)}
+    {props.visible && !props.fullscreen && <ViewControls view="3D" overlays={props.overlays}
+      onOverlays={props.onOverlays} frameRate={props.frameRate}
+      zoomIn={() => scene.current?.zoom(.8)} zoomOut={() => scene.current?.zoom(1.25)}
+      camera={close => <>
+        {presets.map(([value, name]) => <button key={value} aria-pressed={preset === value}
+          onClick={() => { selectCamera(value); close(); }}>
+          {name}
+          {preset === value && <span aria-hidden="true">✓</span>}
+        </button>)}
+        <button onClick={() => { selectCamera(preset); close(); }}>
+          <Icon name="reset" /> Kamera zurücksetzen
+        </button>
+      </>} />}
   </>;
 }

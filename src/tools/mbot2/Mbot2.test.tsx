@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
+import { togglePanes, toggleViews } from './visibilityTestHelpers';
+import { FloatingOutput } from './Readings';
+import { WindowMode } from './OutputWindow';
 import Mbot2 from './Mbot2';
 import type { VisualizationProps } from './viewTypes';
 import { stubResizeObserver } from './resizeObserverStub';
@@ -36,7 +39,7 @@ it('optionally displays the animation frame rate and clears it when paused', asy
   vi.stubGlobal('cancelAnimationFrame', cancelFrame);
 
   await renderSimulator();
-  click('Einblendungen');
+  click('Einblendungen 2D');
   const checkbox = screen.getByLabelText('Bildrate (FPS)');
   expect(screen.queryByTitle('Bildrate der laufenden Simulation')).toBeNull();
 
@@ -58,7 +61,8 @@ it('optionally displays the animation frame rate and clears it when paused', asy
 });
 
 vi.mock('./three/ThreeSimulationView', () => ({
-  default: ({ snapshot, path }: VisualizationProps) => <div data-testid="three-view"
+  default: ({ snapshot, path, overlays }: VisualizationProps) => <div data-testid="three-view"
+    data-zones={overlays.zones}
     data-position={`translate(${snapshot.x} ${snapshot.y})`}
     data-path={path.map(point => `${point.x},${point.y}`).join(' ')}>
     {snapshot.time}
@@ -81,14 +85,13 @@ it('switches visualization modes during execution without resetting telemetry or
     nextFrame(200);
   });
   expect(screen.getByText('0.2 s')).toBeTruthy();
-  click('Einblendungen');
+  click('Einblendungen 2D');
   fireEvent.click(screen.getByLabelText('Missionszonen'));
-  click('Einblendungen');
-  await act(async () => {
-    click('3D');
-  });
-  expect(screen.getByTestId('three-view')).toBeTruthy();
-  expect((screen.getByLabelText('Missionszonen') as HTMLInputElement).checked).toBe(false);
+  click('Einblendungen 2D');
+  toggleViews('3D', '2D');
+  await act(async () => { await vi.dynamicImportSettled(); });
+  expect(screen.getByTestId('three-view').dataset.zones).toBe('true');
+  expect(screen.queryByRole('img', { name: /Draufsicht/ })).toBeNull();
   expect(screen.getByText('0.2 s')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
   act(() => {
@@ -98,7 +101,9 @@ it('switches visualization modes during execution without resetting telemetry or
   fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
   const time = screen.getByText(/^[0-9]+\.[0-9] s$/).textContent;
   expect(Number.parseFloat(time!)).toBeGreaterThan(.2);
-  click('2D');
+  toggleViews('2D', '3D');
+  click('Einblendungen 2D');
+  expect(screen.getByRole('checkbox', { name: 'Missionszonen', checked: false })).toBeTruthy();
   expect(screen.getByText(time!)).toBeTruthy();
   expect(screen.getByRole('img', { name: /Draufsicht/ })).toBeTruthy();
 });
@@ -144,19 +149,20 @@ it('keeps Blockly execution and workspace intact while switching views', async (
   expect(screen.queryByText('Manuell')).toBeNull();
   expect(screen.getByLabelText('Szenario').closest('#output')).toBeTruthy();
   const workspace = screen.getByTestId('blockly-workspace');
-  click('Einblendungen');
+  click('Einblendungen 2D');
   fireEvent.click(screen.getByLabelText('Fahrspur'));
-  click('Einblendungen');
+  click('Einblendungen 2D');
   fireEvent.click(screen.getByRole('button', { name: 'Start' }));
   act(() => {
     vi.advanceTimersByTime(200);
     nextFrame(200);
   });
   expect(screen.getByText('50 / 50 U/min')).toBeTruthy();
-  await act(async () => { click('Beide'); });
+  toggleViews('3D');
+  await act(async () => { await vi.dynamicImportSettled(); });
   expect(screen.getByRole('img', { name: /Draufsicht/ })).toBeTruthy();
   expect(Number(screen.getByTestId('three-view').textContent)).toBeCloseTo(.2, 1);
-  click('Programm');
+  togglePanes('Simulation');
   expect(screen.queryByRole('img', { name: /Draufsicht/ })).toBeNull();
   expect(document.querySelector('#output')?.hasAttribute('inert')).toBe(true);
   const originalScene = screen.getByTestId('three-view');
@@ -177,16 +183,16 @@ it('keeps Blockly execution and workspace intact while switching views', async (
   expect(Number(originalScene.textContent)).toBeCloseTo(.3, 1);
   fireEvent.keyDown(originalMap, { key: 'Escape' });
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Vollbild im Simulationsfenster' }));
-  expect(within(overlay).getByRole('button', { name: 'Beide', pressed: true })).toBeTruthy();
+  expect(within(overlay).getByText('2D + 3D')).toBeTruthy();
   click('Simulationsfenster schließen');
   expect(screen.queryByRole('img', { name: /Draufsicht/ })).toBeNull();
   expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
-  click('Simulation');
+  togglePanes('Simulation', 'Programm');
   expect(screen.getByTestId('three-view')).toBe(originalScene);
   expect(document.querySelector('#editor')?.hasAttribute('inert')).toBe(true);
   expect(Number(screen.getByTestId('three-view').textContent)).toBeCloseTo(.3, 1);
-  click('Geteilt');
-  expect(screen.getByRole('button', { name: 'Beide', pressed: true })).toBeTruthy();
+  togglePanes('Programm');
+  expect(screen.getByText('2D + 3D')).toBeTruthy();
   const map = screen.getByRole('img', { name: /Draufsicht/ });
   const scene = screen.getByTestId('three-view');
   expect(map.querySelector('g[transform]')?.getAttribute('transform')).toContain(scene.dataset.position);
@@ -198,12 +204,12 @@ it('keeps Blockly execution and workspace intact while switching views', async (
   click('Programmausgabe');
   expect(screen.getByText('Programm pausiert.')).toBeTruthy();
   click('Panel einklappen');
-  click('Programm');
-  click('Geteilt');
+  togglePanes('Simulation');
+  togglePanes('Simulation');
   expect(screen.getByRole('button', { name: 'Programmausgabe', pressed: true })).toBeTruthy();
   expect(screen.queryByText('Programm pausiert.')).toBeNull();
   click('Panel ausklappen');
-  click('2D');
+  toggleViews('3D');
   fireEvent.click(screen.getByRole('button', { name: 'Fortsetzen' }));
   act(() => { vi.advanceTimersByTime(500); });
   expect(screen.getByText('Programm beendet.')).toBeTruthy();
@@ -217,10 +223,10 @@ it('keeps Blockly execution and workspace intact while switching views', async (
 
 it('keeps layers open for multiple changes and dismisses them before the window', async () => {
   await renderSimulator();
-  click('Programm');
+  togglePanes('Simulation');
   click('Simulationsfenster öffnen');
-  const trigger = screen.getByRole('button', { name: 'Einblendungen' });
-  const layers = () => screen.queryByRole('group', { name: 'Einblendungen' });
+  const trigger = screen.getByRole('button', { name: 'Einblendungen 2D' });
+  const layers = () => screen.queryByRole('group', { name: 'Einblendungen 2D' });
   expect(layers()).toBeNull();
   fireEvent.click(trigger);
   expect(trigger.getAttribute('aria-expanded')).toBe('true');
@@ -237,23 +243,26 @@ it('keeps layers open for multiple changes and dismisses them before the window'
   expect(screen.getByRole('dialog', { name: 'Simulationsfenster' })).toBeTruthy();
 });
 
-it('restores feedback and placement after exiting window fullscreen and clears it on layout changes', async () => {
+it('allows placement in window fullscreen, restores feedback on exit and leaves fullscreen on layout changes', async () => {
   await renderSimulator();
-  click('Programm');
+  togglePanes('Simulation');
   click('Simulationsfenster öffnen');
   click('Programmausgabe');
   click('Panel einklappen');
   click('Vollbild im Simulationsfenster');
-  expect(screen.queryByRole('button', { name: 'Roboter positionieren' })).toBeNull();
-  expect(screen.queryByLabelText(/Fenstergröße ändern/)).toBeNull();
+  const robot = screen.getByRole('button', { name: 'Roboter positionieren' });
+  fireEvent.keyDown(robot, { key: 'ArrowDown' });
+  expect(screen.getByLabelText('Fenstergröße ändern (oben links)')).toBeTruthy();
   click('Vollbild im Simulationsfenster verlassen');
   expect(screen.getByRole('button', { name: 'Roboter positionieren' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Programmausgabe', pressed: true })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Panel ausklappen' })).toBeTruthy();
+  click('Messwerte');
+  expect(screen.getByText('30.0 / 76.0 cm')).toBeTruthy();
   click('Vollbild im Simulationsfenster');
-  click('Geteilt');
-  expect(screen.getByRole('button', { name: 'Einblendungen' })).toBeTruthy();
-  click('Programm');
+  togglePanes('Simulation');
+  expect(screen.getByRole('button', { name: 'Einblendungen 2D' })).toBeTruthy();
+  togglePanes('Simulation');
   click('Simulationsfenster öffnen');
   expect(screen.getByRole('button', { name: 'Vollbild im Simulationsfenster' })).toBeTruthy();
 });
@@ -267,7 +276,8 @@ it('allows placement only between runs and restarts from the stopped pose', asyn
   expect(screen.getByText('30.0 / 76.0 cm')).toBeTruthy();
   expect(screen.getAllByText('345°')).toHaveLength(2);
   expect(screen.getByText('-15°')).toBeTruthy();
-  await act(async () => { click('Beide'); });
+  toggleViews('3D');
+  await act(async () => { await vi.dynamicImportSettled(); });
   expect(screen.getByTestId('three-view').dataset.position).toBe('translate(30 76)');
 
   click('Start');
@@ -286,4 +296,56 @@ it('allows placement only between runs and restarts from the stopped pose', asyn
   expect(screen.queryByText(stopped!)).toBeNull();
   click('Zurücksetzen');
   expect(screen.getByText('30.0 / 75.0 cm')).toBeTruthy();
+});
+
+it('zooms out past the whole map, clamps the scale and resets pan and zoom through the camera menu', async () => {
+  await renderSimulator();
+  const map = screen.getByLabelText('2D-Karte verschieben');
+  const initial = map.getAttribute('viewBox');
+  click('2D verkleinern');
+  click('2D verkleinern');
+  expect(map.getAttribute('viewBox')).toBe('-100 -75 400 300');
+  expect(screen.getByRole('button', { name: '2D verkleinern' }).hasAttribute('disabled')).toBe(true);
+  fireEvent.keyDown(map, { key: 'ArrowDown' });
+  click('Kamera 2D');
+  click('Kamera zurücksetzen');
+  expect(map.getAttribute('viewBox')).toBe(initial);
+});
+
+it('expires floating prints across fullscreen and reopening while keeping the console history', async () => {
+  vi.useFakeTimers();
+  await renderSimulator();
+  togglePanes('Simulation');
+  click('Simulationsfenster öffnen');
+  click('Start');
+  act(() => { vi.advanceTimersByTime(100); });
+  click('Pause');
+  const line = screen.getByText('Startwert');
+  click('Vollbild im Simulationsfenster');
+  expect(screen.getByText('Startwert')).toBe(line);
+  click('Vollbild im Simulationsfenster verlassen');
+  click('Simulationsfenster schließen');
+  act(() => { vi.advanceTimersByTime(3000); });
+  click('Simulationsfenster öffnen');
+  expect(screen.queryByText('Startwert')).toBeNull();
+  click('Programmausgabe');
+  expect(screen.getByText('Startwert')).toBeTruthy();
+});
+
+it('expires floating lines independently after three seconds even when paused or the log rolls over', () => {
+  vi.useFakeTimers();
+  const print = (outputCount: number, output: string[]) =>
+    <WindowMode.Provider value="floating">
+      <FloatingOutput feedback={{ status: 'paused', message: '', block: null, outputCount, output }} />
+    </WindowMode.Provider>;
+  const { rerender } = render(print(100, ['Wert']));
+  act(() => { vi.advanceTimersByTime(1800); });
+  rerender(print(102, ['Wert', 'Wert', 'Ende']));
+  expect(screen.getAllByText('Wert')).toHaveLength(2);
+  act(() => { vi.advanceTimersByTime(1200); });
+  expect(screen.getAllByText('Wert')).toHaveLength(1);
+  expect(screen.getByText('Ende')).toBeTruthy();
+  act(() => { vi.advanceTimersByTime(1800); });
+  expect(screen.queryByText('Ende')).toBeNull();
+  expect(screen.queryByText('Wert')).toBeNull();
 });

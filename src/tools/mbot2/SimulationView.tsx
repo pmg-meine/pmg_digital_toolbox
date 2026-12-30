@@ -5,6 +5,9 @@ import { robotModel, transform, type Pose } from './simulation';
 import type { Point } from './environment';
 import { formatHeading, type VisualizationProps } from './viewTypes';
 
+export const minZoom = .5;
+export const maxZoom = 4;
+
 export function RobotGraphic() {
   const { length, width, wheelDiameter, trackWidth } = robotModel;
   const wheelWidth = width - trackWidth;
@@ -70,7 +73,7 @@ export function SimulationView({ environment, snapshot, path, overlays, zoom, on
     if (other) {
       const oldDistance = Math.hypot(previous.x - other.x, previous.y - other.y);
       const newDistance = Math.hypot(current.x - other.x, current.y - other.y);
-      if (oldDistance > 0) onZoom(value => Math.max(1, Math.min(4, value * newDistance / oldDistance)));
+      if (oldDistance > 0) onZoom(value => Math.max(minZoom, Math.min(maxZoom, value * newDistance / oldDistance)));
     } else {
       onPan(value => ({
         x: value.x - (current.x - previous.x) / screenMatrix.a,
@@ -88,7 +91,7 @@ export function SimulationView({ environment, snapshot, path, overlays, zoom, on
     onPlace?.({ x: snapshot.x, y: snapshot.y, heading: snapshot.heading + degrees * Math.PI / 180 });
   }
 
-  return <div className="mbot-top-view">
+  return <>
     <svg className={dragging ? 'mbot-map dragging' : 'mbot-map'}
       viewBox={`${pan.x + (width - viewWidth) / 2} ${pan.y + (height - viewHeight) / 2} ${viewWidth} ${viewHeight}`}
       style={{ aspectRatio: `${width} / ${height}` }}
@@ -151,5 +154,5 @@ export function SimulationView({ environment, snapshot, path, overlays, zoom, on
       <button aria-label="15° nach rechts drehen" onClick={() => turn(15)}><Icon name="turnRight" /></button>
       <button aria-label="Auswahl aufheben" onClick={() => setSelected(false)}><Icon name="close" /></button>
     </div>}
-  </div>;
+  </>;
 }

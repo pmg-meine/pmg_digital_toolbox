@@ -163,7 +163,7 @@ Audio feedback is disabled. See `public/mbot2-third-party-licenses.txt` for noti
 
 ## Placing the robot
 
-Select **Szenario** in the simulation pane to load a map. In **2D** or **Beide**,
+Select **Szenario** in the simulation pane to load a map. In the **2D** view,
 drag the robot with a mouse or finger and drag the round arrow to aim it.
 The two rotation buttons turn it in 15° steps. With keyboard focus on the robot,
 arrow keys move it by 1 cm, Shift + Left/Right turn it by 5° and Escape deselects.
@@ -194,35 +194,44 @@ The simulator imports the MIT-licensed `Group`, `Panel` and `Separator`
 from react-resizable-panels 4.28.1. Drag the divider or focus it and use
 arrow keys. A ResizeObserver selects a split from the available dimensions.
 Only pointer and keyboard layout changes update the two in-memory percentages.
-The 50/50 button resets the current orientation. Layout changes do not use
-storage or make any network requests.
+Layout changes do not use storage or make any network requests.
 
-Focused panes stay mounted with the other pane inert and hidden. Blockly
-resizes on reveal. The output owns the 2D pan and zoom and keeps the Three.js
-scene after first use, suspending its animation frames when hidden. **Beide**
-passes the same snapshot, path and overlays to both views. **Messwerte**
-shows the four probes in physical order. **RGB** opens detailed live readings.
+Choose **Programm** and **Simulation** under **Arbeitsbereich**. At least
+one stays visible. When space is tight, checking one switches directly to
+that pane. The hidden pane stays mounted and inert. Blockly resizes on
+reveal, and the previous split returns when space permits.
 
-In **Programm**, the **Simulation** button at the bottom right opens the same
-output pane in a non-modal window. Drag the title bar to move it. Drag the
-upper-left or lower-right grip to resize it while keeping the opposite corner
-fixed. Both gestures work with a mouse or finger. Keyboard users can focus
-the title bar or either grip and use the arrow keys (Shift for larger steps).
+The dropdown next to **Szenario** controls **2D** and **3D** independently
+of the workspace layout. Both views share the snapshot and trajectory.
+Each view has its own **Kamera** and **Einblendungen** menus at the top
+right. Press Escape to return to the trigger or tap outside to dismiss.
+The plus and minus buttons zoom the 2D map from 50% to 400% or adjust the
+3D distance to the orbit target. In small views they move into **Kamera**,
+which also resets the view. Pan, zoom, presets and layer choices survive
+view switches. The Three.js scene loads on first use and stops drawing
+when hidden. **Messwerte** shows the four probes in physical order.
+**RGB** opens detailed live readings.
 
-The window fits within the tab when the viewport changes. Close it with the
-× button or press Escape inside the window. Closing returns focus to the
-launcher and leaves execution running. Switching layouts closes the window.
-Its position and size stay in memory until the simulator unmounts.
+With only **Programm** checked, the **Simulation** button at the bottom
+right opens the same output in a non-modal window. Drag the arrows at the
+top left to move it or the diagonal grip to resize it down to 176 × 164 CSS
+pixels. Both work with mouse, touch or the arrow keys after focusing the
+handle (Shift for larger steps). Compact windows hide the readings panel
+and lower-right grip to leave space for the map.
 
-**Vollbild im Simulationsfenster** fills the current window with the selected
-view or both views. The window stays in place and the program keeps running.
-Use the upper-right button or press Escape inside the window to restore its
-controls. The Toolbox's own fullscreen setting remains independent.
+**Vollbild im Simulationsfenster** fills the floating window with the
+selected views. The top-left handles and 2D robot placement remain usable.
+The upper-right button or Escape restores the controls. This setting is
+independent of Toolbox fullscreen. Close the window with × or Escape.
+Closing returns focus to the launcher and leaves execution running.
+Switching layouts closes the window. Its size and position stay in memory
+until the simulator unmounts and are constrained to the current viewport.
 
-The simulation toolbar has two dropdowns. **Einblendungen** stays open while
-you toggle layers. **Kamera** appears when 3D is available and lets you select
-or reset a perspective. Press Escape to return to the dropdown button or tap
-outside to dismiss the list.
+In either floating mode, **gib aus** lines stack upwards from the bottom
+of the window. Up to ten recent lines appear as space permits. Each fades
+away after three seconds of display time, even while the program is paused.
+Reduced motion skips the animation. The full **Programmausgabe** panel
+retains the last 100 lines independently of the overlay.
 
 Screenshots from the static preview in Chromium show the
 [desktop split at 1440 × 900](screenshots/desktop.png),

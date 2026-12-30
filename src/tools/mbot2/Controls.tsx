@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 const paths = {
   window: 'M2 4H22V20H2ZM11 11H19V17H11Z',
@@ -15,7 +15,7 @@ const paths = {
   program: 'M8 6l-6 6 6 6M16 6l6 6-6 6M14 3l-4 18',
   split: 'M2 4H22V20H2ZM11 4V20',
   simulation: 'M2 4H22V20H2ZM10 8l6 4-6 4Z',
-  equal: 'M12 3V21M2 12h7M6 9l3 3-3 3M22 12h-7M18 9l-3 3 3 3',
+  views: 'M2 3H18V16H2ZM6 20H22V7',
   undo: 'M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2',
   redo: 'M15 5l6 6-6 6M21 11H10a6 6 0 0 0-6 6v2',
   folder: 'M3 6V4h7l3 3h8v13H3ZM3 10h18',
@@ -62,24 +62,49 @@ export function ToolDialog({ title, trigger, children, className }: DialogProps)
 
 interface DropdownProps {
   title: string;
-  icon: 'layers' | 'camera';
+  icon: keyof typeof paths;
+  caption?: string;
   children: ReactNode | ((close: () => void) => ReactNode);
 }
 
-export function SettingsDropdown({ title, icon, children }: DropdownProps) {
+export function SettingsDropdown({ title, icon, caption, children }: DropdownProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const id = useId();
+
+  // A dual view can be smaller than its menu. Use the browser's top layer
+  // so the pane boundaries never clip settings or their touch targets.
+  useLayoutEffect(() => {
+    const panel = menu.current;
+    if (!open || !panel?.showPopover) return;
+    panel.showPopover();
+    const anchor = trigger.current!.getBoundingClientRect();
+    const below = window.innerHeight - anchor.bottom;
+    const upwards = below < panel.offsetHeight + 12 && anchor.top > below;
+    const space = upwards ? anchor.top : below;
+    const left = Math.max(8, Math.min(anchor.right - panel.offsetWidth, window.innerWidth - panel.offsetWidth - 8));
+    panel.style.left = `${left}px`;
+    panel.style.maxHeight = `${space - 12}px`;
+    panel.style.top = `${upwards ? anchor.top - panel.offsetHeight - 4 : anchor.bottom + 4}px`;
+    return () => {
+      panel.hidePopover();
+      panel.removeAttribute('style');
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
     function dismissOutside(event: Event) {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     }
+    const dismiss = () => setOpen(false);
+    window.addEventListener('resize', dismiss);
     document.addEventListener('pointerdown', dismissOutside, true);
     document.addEventListener('focusin', dismissOutside, true);
     return () => {
+      window.removeEventListener('resize', dismiss);
       document.removeEventListener('pointerdown', dismissOutside, true);
       document.removeEventListener('focusin', dismissOutside, true);
     };
@@ -101,9 +126,9 @@ export function SettingsDropdown({ title, icon, children }: DropdownProps) {
         event.currentTarget.focus({ preventScroll: true });
         setOpen(!open);
       }}>
-      <Icon name={icon} /><span>{title}</span>
+      <Icon name={icon} />{caption && <><span>{caption}</span><Icon name="down" /></>}
     </button>
-    <div id={id} role="group" tabIndex={-1} aria-label={title} hidden={!open} className="mbot-settings">
+    <div id={id} ref={menu} popover="manual" role="group" tabIndex={-1} aria-label={title} hidden={!open} className="mbot-settings">
       {typeof children === 'function' ? children(close) : children}
     </div>
   </div>;
@@ -114,21 +139,23 @@ export function Help() {
     <p>Wähle ein Szenario und eine Steuerung. Mit Blockly verbindest du deine Blöcke mit dem Startblock.
       Stoppe das Programm vor dem Bearbeiten. Zurücksetzen stellt den Roboter an den Start.</p>
     <p>Mit „gib aus“ unter Ausgabe schreibst du Texte und Messwerte in die Programmausgabe.</p>
-    <p>Ziehe die Trennlinie oder wähle sie mit Tab und nutze die Pfeiltasten.
-      Programm und Simulation vergrößern jeweils eine Seite. Geteilt stellt die Aufteilung wieder her.</p>
-    <p>Im Bereich „Programm“ öffnest du unten rechts das Simulationsfenster.
-      Ziehe das Fenster an der Titelleiste oder wähle die Leiste per Tab und nutze die Pfeiltasten.
-      Ziehe oben links oder unten rechts an der Ecke, um die Größe zu ändern.
-      Auch die Ecken kannst du mit Tab auswählen und mit den Pfeiltasten verschieben.
-      Mit „Vollbild im Simulationsfenster“ füllt die Ansicht das Fenster aus.
-      Mit der Taste oben rechts oder Esc blendest du die Bedienelemente wieder ein.
+    <p>Unter „Arbeitsbereich“ wählst du Programm, Simulation oder beides.
+      Ziehe die Trennlinie oder wähle sie mit Tab und nutze die Pfeiltasten.
+      Im Ansichtsmenü neben dem Szenario kannst du 2D und 3D einzeln einblenden.</p>
+    <p>Wenn nur „Programm“ sichtbar ist, öffnest du unten rechts das Simulationsfenster.
+      Ziehe oben links am Pfeilkreuz zum Verschieben oder an den schrägen Linien zum Vergrößern
+      und Verkleinern. Das geht auch im Fenstervollbild und mit Tab und den Pfeiltasten.
+      Die Ausgabe erscheint unten für drei Sekunden. Der Verlauf bleibt in der Programmausgabe.</p>
+    <p>Mit der Taste oben rechts oder Esc verlässt du das Fenstervollbild.
       Schließe das Fenster mit dem Kreuz oder mit Esc. Das Programm läuft dabei weiter.</p>
     <p>Nach Stopp kannst du den Roboter in 2D ziehen. Drehe ihn mit dem runden Griff oder den
       Drehtasten. Mit der Tastatur wählst du den Roboter per Tab und verschiebst ihn mit den Pfeiltasten.
       Umschalt und Pfeil links oder rechts drehen ihn. Start beginnt das Programm an der neuen Position.</p>
     <p>In 2D verschiebst du die Karte mit Maus, Finger oder Pfeiltasten. Der gelbe Pfeil zeigt die Fahrtrichtung.
       In 3D drehst du die Kamera durch Ziehen und verschiebst sie mit der rechten Maustaste oder zwei Fingern.
-      Zum Zoomen nutze zwei Finger oder in 3D das Mausrad.</p>
+      Zum Zoomen nutze Plus und Minus, zwei Finger oder in 3D das Mausrad.
+      Oben rechts hat jede Ansicht eigene Einblendungen und ein Kameramenü.
+      Dort kannst du die Kamera zurücksetzen und in kleinen Ansichten zoomen.</p>
     <p>Die Messwerte sind idealisiert und noch nicht am echten Roboter überprüft.
       L2, L1, R1 und R2 liegen in Fahrtrichtung von links nach rechts.</p>
     <p><strong>Arbeitsauftrag</strong> Wähle das Szenario „Hindernis“ und das Beispiel „Abstand ausgeben“.
@@ -136,18 +163,33 @@ export function Help() {
   </ToolDialog>;
 }
 
-export function Switcher<T extends string>({ label, options, value, onChange, disabled, icons }: {
-  label: string;
-  options: readonly T[];
-  value: T;
-  onChange: (choice: T) => void;
-  disabled?: T;
-  icons?: Record<T, keyof typeof paths>;
-}) {
-  return <div role="group" aria-label={label} className="mbot-switch">
-    {options.map(choice => <button key={choice} aria-label={choice} title={choice} aria-pressed={choice === value} disabled={choice === disabled}
-      onClick={() => onChange(choice)}>
-      {icons && <Icon name={icons[choice]} />}<span>{choice}</span>
-    </button>)}
-  </div>;
+export type Selection<T extends string> = T | 'both';
+
+interface VisibilityMenuProps<T extends string> {
+  title: string;
+  caption: string;
+  icon: keyof typeof paths;
+  options: readonly [T, T];
+  value: Selection<T>;
+  onChange: (selection: Selection<T>) => void;
+  allowBoth?: boolean;
+}
+
+export function VisibilityMenu<T extends string>({ title, caption, icon, options, value,
+  onChange, allowBoth = true }: VisibilityMenuProps<T>) {
+  return <SettingsDropdown title={title} caption={caption} icon={icon}>
+    {close => options.map((option, index) => <label key={option}>
+      <input type="checkbox" checked={value === 'both' || value === option}
+        disabled={value === option}
+        onChange={() => {
+          if (allowBoth) {
+            onChange(value === 'both' ? options[1 - index] : 'both');
+          } else {
+            onChange(option);
+            close();
+          }
+        }} />
+      {option}
+    </label>)}
+  </SettingsDropdown>;
 }

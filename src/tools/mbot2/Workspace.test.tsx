@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { togglePanes } from './visibilityTestHelpers';
 import { Workspace } from './Workspace';
 import { stubResizeObserver } from './resizeObserverStub';
 
@@ -40,11 +41,11 @@ it('restores user splits separately after focus changes, rotation and compact la
   const landscape = percentage();
   expect(landscape).toBeGreaterThan(50);
   const draft = screen.getByLabelText('Entwurf');
-  choose('Programm');
+  togglePanes('Simulation');
   expect(screen.getByText('Ausgeblendet')).toBeTruthy();
-  choose('Simulation');
+  togglePanes('Simulation', 'Programm');
   expect(draft.closest('[inert]')).toBeTruthy();
-  choose('Geteilt');
+  togglePanes('Programm');
   expect(screen.getByLabelText('Entwurf')).toBe(draft);
   expect(percentage()).toBe(landscape);
 
@@ -56,13 +57,28 @@ it('restores user splits separately after focus changes, rotation and compact la
   expect(portrait).toBeLessThan(50);
   resize(450, 480);
   expect(screen.queryByRole('separator')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Programm', pressed: true })).toBeTruthy();
+  choose('Arbeitsbereich');
+  expect(screen.getByRole('checkbox', { name: 'Programm', checked: true }).hasAttribute('disabled')).toBe(true);
+  choose('Arbeitsbereich');
   resize(1200, 680);
   expect(percentage()).toBe(landscape);
-  choose('Gleichmäßig aufteilen');
-  expect(percentage()).toBe(50);
+  expect(screen.queryByText('50/50')).toBeNull();
   resize(730, 900);
   expect(percentage()).toBe(portrait);
+});
+
+it('switches directly between panes when the split cannot fit and returns focus to the dropdown', () => {
+  const resize = mountWorkspace();
+  resize(390, 600);
+  choose('Arbeitsbereich');
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Simulation' }));
+  expect(screen.getByText('Sichtbar')).toBeTruthy();
+  expect(screen.getByLabelText('Entwurf').closest('[inert]')).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Arbeitsbereich', expanded: false }));
+  choose('Arbeitsbereich');
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Programm' }));
+  expect(screen.getByText('Ausgeblendet')).toBeTruthy();
+  expect(screen.getByLabelText('Entwurf').closest('[inert]')).toBeNull();
 });
 
 it('offers a closed simulation window only in program focus and returns focus on dismissal', () => {
@@ -72,7 +88,7 @@ it('offers a closed simulation window only in program focus and returns focus on
   const overlay = () => screen.queryByRole('dialog', { name: 'Simulationsfenster' });
   expect(launcher()).toBeNull();
 
-  choose('Programm');
+  togglePanes('Simulation');
   expect(overlay()).toBeNull();
   const draft = screen.getByLabelText('Entwurf');
   const output = screen.getByText('Ausgeblendet');
@@ -95,11 +111,11 @@ it('offers a closed simulation window only in program focus and returns focus on
   choose('Simulationsfenster schließen');
   expect(document.activeElement).toBe(launcher());
   choose('Simulationsfenster öffnen');
-  choose('Simulation');
+  togglePanes('Simulation', 'Programm');
   expect(overlay()).toBeNull();
   expect(launcher()).toBeNull();
   expect(screen.getByText('Sichtbar')).toBe(output);
-  choose('Programm');
+  togglePanes('Programm', 'Simulation');
   expect(overlay()).toBeNull();
   expect(screen.getByLabelText('Entwurf')).toBe(draft);
 });
@@ -131,7 +147,7 @@ function pointerOn(handle: HTMLElement) {
 
 it('drags the window from its title bar and stops when pointer capture ends', () => {
   mountWorkspace();
-  choose('Programm');
+  togglePanes('Simulation');
   choose('Simulationsfenster öffnen');
   const handle = screen.getByLabelText('Simulationsfenster verschieben');
   const overlay = screen.getByRole('dialog', { name: 'Simulationsfenster' });
@@ -149,7 +165,7 @@ it('drags the window from its title bar and stops when pointer capture ends', ()
 
 it('resizes from the upper left without moving the lower right or replacing the output', () => {
   mountWorkspace();
-  choose('Programm');
+  togglePanes('Simulation');
   choose('Simulationsfenster öffnen');
   const overlay = screen.getByRole('dialog', { name: 'Simulationsfenster' });
   const output = screen.getByText('Sichtbar');
@@ -170,14 +186,14 @@ it('resizes from the upper left without moving the lower right or replacing the 
   choose('Simulationsfenster öffnen');
   expect(overlay.style.getPropertyValue('--window-width')).toContain('580px');
   expect(overlay.style.getPropertyValue('--window-height')).toContain('700px');
-  choose('Geteilt');
+  togglePanes('Simulation');
   expect(overlay.style.getPropertyValue('--window-width')).toBe('');
   expect(screen.queryByLabelText(/Fenstergröße ändern/)).toBeNull();
 });
 
 it('limits lower-right resizing to the viewport and keeps the controls usable', () => {
   mountWorkspace();
-  choose('Programm');
+  togglePanes('Simulation');
   choose('Simulationsfenster öffnen');
   const overlay = screen.getByRole('dialog', { name: 'Simulationsfenster' });
   vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024);
@@ -193,8 +209,26 @@ it('limits lower-right resizing to the viewport and keeps the controls usable', 
   expect(overlay.style.getPropertyValue('--window-width')).toContain('924px');
   expect(overlay.style.getPropertyValue('--window-height')).toContain('568px');
   pointer('pointermove', 110, 210);
-  expect(overlay.style.getPropertyValue('--window-width')).toContain('352px');
-  expect(overlay.style.getPropertyValue('--window-height')).toContain('328px');
+  expect(overlay.style.getPropertyValue('--window-width')).toContain('176px');
+  expect(overlay.style.getPropertyValue('--window-height')).toContain('164px');
   expect(overlay.style.left).toContain('100px');
   expect(overlay.style.top).toContain('200px');
+});
+
+it('keeps the move and resize handles active in floating fullscreen', () => {
+  mountWorkspace();
+  togglePanes('Simulation');
+  choose('Simulationsfenster öffnen');
+  choose('Vollbild im Simulationsfenster');
+  const overlay = screen.getByRole('dialog', { name: 'Simulationsfenster' });
+  vi.spyOn(overlay, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 200, 480, 500));
+  fireEvent.keyDown(screen.getByLabelText('Simulationsfenster verschieben'), { key: 'ArrowRight' });
+  expect(overlay.style.left).toContain('110px');
+  const pointer = pointerOn(screen.getByLabelText('Fenstergröße ändern (oben links)'));
+  pointer('pointerdown', 120, 220);
+  pointer('pointermove', 360, 470);
+  expect(overlay.style.getPropertyValue('--window-width')).toContain('240px');
+  expect(overlay.style.getPropertyValue('--window-height')).toContain('250px');
+  choose('Vollbild im Simulationsfenster verlassen');
+  expect(overlay.style.getPropertyValue('--window-height')).toContain('250px');
 });

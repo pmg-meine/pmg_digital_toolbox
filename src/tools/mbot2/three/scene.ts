@@ -104,6 +104,13 @@ export function createSimulationScene(container: HTMLElement, initial: Visualiza
 
   return {
     setCamera,
+    zoom(factor: number) {
+      // Scale the distance to the current orbit target, including in follow mode.
+      customized = true;
+      camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target);
+      controls.update();
+      needsRender = true;
+    },
     render(props: VisualizationProps) {
       if (document.hidden) return;
       if (previous?.snapshot !== props.snapshot || previous.overlays !== props.overlays || previous.path !== props.path) {

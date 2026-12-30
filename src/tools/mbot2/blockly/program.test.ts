@@ -218,6 +218,7 @@ it('bounds output from a printing loop and retains it across pause and stop unti
   run.advance(1);
   const output = run.feedback().output!;
   expect(output).toHaveLength(100);
+  expect(run.feedback().outputCount).toBe(Number(output[99]) + 1);
   expect(Number(output[99]) - Number(output[0])).toBe(99);
   run.program.pause();
   expect(run.feedback().output).toEqual(output);
@@ -226,4 +227,5 @@ it('bounds output from a printing loop and retains it across pause and stop unti
   run.program.start('printValue(false); printValue("' + 'x'.repeat(600) + '");');
   run.advance(1);
   expect(run.feedback().output).toEqual(['false', 'x'.repeat(511) + '…']);
+  expect(run.feedback().outputCount).toBe(2);
 });

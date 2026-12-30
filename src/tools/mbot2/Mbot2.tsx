@@ -4,6 +4,7 @@ import { environments } from './environments';
 import { Icon, ToolDialog } from './Controls';
 import { Workspace } from './Workspace';
 import { Output } from './Output';
+import { defaultLayers } from './ViewControls';
 import { SimulationRuntime, simulationStep } from './runtime';
 import type { ProgrammingHandle } from './blockly/BlocklyWorkspace';
 import type { ProgramFeedback } from './blockly/program';
@@ -36,8 +37,9 @@ export default function Mbot2() {
   const isBlockly = controller === 'blockly';
   const programLocked = feedback.status === 'running' || feedback.status === 'paused';
   const [overlays, setOverlays] = useState({
-    grid: true, zones: true, rays: false, trajectory: false, footprint: false, sensors: true, frameRate: false,
+    '2D': defaultLayers, '3D': defaultLayers,
   });
+  const measureFrameRate = overlays['2D'].frameRate || overlays['3D'].frameRate;
   const [frameRate, setFrameRate] = useState<number | null>(null);
   const [runtime, setRuntime] = useState(() => new SimulationRuntime(new Simulation(environments[0])));
   const [snapshot, setSnapshot] = useState(() => runtime.simulation.snapshot());
@@ -91,7 +93,7 @@ export default function Mbot2() {
     let frameCount = 0;
     function renderFrame(timestamp: number) {
       setSnapshot(runtime.simulation.snapshot());
-      if (overlays.frameRate) {
+      if (measureFrameRate) {
         if (sampleStart === undefined) {
           sampleStart = timestamp;
         } else {
@@ -108,7 +110,7 @@ export default function Mbot2() {
     }
     let frame = requestAnimationFrame(renderFrame);
     return () => cancelAnimationFrame(frame);
-  }, [running, runtime, overlays.frameRate]);
+  }, [running, runtime, measureFrameRate]);
 
   useEffect(() => {
     function pauseWhenHidden() {

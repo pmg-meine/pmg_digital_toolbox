@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { environments } from '../environments';
+import { defaultLayers } from '../ViewControls';
 import { Simulation } from '../simulation';
 import { createSimulationScene } from './scene';
 import ThreeSimulationView from './ThreeSimulationView';
@@ -14,36 +15,36 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-it('selects and resets the camera from the toolbar without rebuilding the scene', () => {
-  const scene = { render: vi.fn(), setCamera: vi.fn(), dispose: vi.fn() };
+it('zooms, selects and resets the camera in the 3D view without rebuilding the scene', () => {
+  const scene = { render: vi.fn(), setCamera: vi.fn(), zoom: vi.fn(), dispose: vi.fn() };
   vi.mocked(createSimulationScene).mockReturnValue(scene);
   const environment = environments[0];
   const snapshot = new Simulation(environment).snapshot();
-  const slot = render(<div />).container;
-  const toolbar = within(slot);
-  const view = (cameraSlot: HTMLElement | null) =>
-    <ThreeSimulationView visible environment={environment} snapshot={snapshot}
-      path={[]} cameraSlot={cameraSlot} onFallback={vi.fn()}
-      overlays={{ grid: true, trajectory: false, zones: true, footprint: false, sensors: true, rays: false }} />;
-  const { rerender } = render(view(slot));
-  const open = () => fireEvent.click(toolbar.getByRole('button', { name: 'Kamera' }));
+  const view = (fullscreen: boolean) =>
+    <ThreeSimulationView visible fullscreen={fullscreen} environment={environment} snapshot={snapshot}
+      path={[]} onFallback={vi.fn()} overlays={defaultLayers} onOverlays={vi.fn()} frameRate={null} />;
+  const { rerender } = render(view(false));
+  fireEvent.click(screen.getByRole('button', { name: '3D vergrößern' }));
+  fireEvent.click(screen.getByRole('button', { name: '3D verkleinern' }));
+  expect(scene.zoom.mock.calls).toEqual([[.8], [1.25]]);
+  const open = () => fireEvent.click(screen.getByRole('button', { name: 'Kamera 3D' }));
   open();
-  fireEvent.click(toolbar.getByRole('button', { name: 'Draufsicht' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Draufsicht' }));
   expect(scene.setCamera).toHaveBeenCalledWith('top', snapshot);
-  expect(toolbar.queryByRole('group')).toBeNull();
-  rerender(view(null));
-  expect(toolbar.queryByRole('button')).toBeNull();
-  rerender(view(slot));
+  expect(screen.queryByRole('group')).toBeNull();
+  rerender(view(true));
+  expect(screen.queryByRole('button')).toBeNull();
+  rerender(view(false));
   open();
-  expect(toolbar.getByRole('button', { name: 'Draufsicht', pressed: true })).toBeTruthy();
-  fireEvent.click(toolbar.getByRole('button', { name: 'Kamera zurücksetzen' }));
+  expect(screen.getByRole('button', { name: 'Draufsicht', pressed: true })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Kamera zurücksetzen' }));
   expect(scene.setCamera).toHaveBeenLastCalledWith('top', snapshot);
   expect(scene.setCamera).toHaveBeenCalledTimes(2);
   expect(createSimulationScene).toHaveBeenCalledTimes(1);
 });
 
 it('suspends drawing when hidden and reuses the camera and a single frame loop on reveal', () => {
-  const scene = { render: vi.fn(), setCamera: vi.fn(), dispose: vi.fn() };
+  const scene = { render: vi.fn(), setCamera: vi.fn(), zoom: vi.fn(), dispose: vi.fn() };
   vi.mocked(createSimulationScene).mockReturnValue(scene);
   let id = 0;
   const frames = new Map<number, FrameRequestCallback>();
@@ -56,8 +57,8 @@ it('suspends drawing when hidden and reuses the camera and a single frame loop o
   const environment = environments[0];
   const simulation = new Simulation(environment);
   const props = {
-    environment, path: [], cameraSlot: null, onFallback: vi.fn(),
-    overlays: { grid: true, trajectory: false, zones: true, footprint: false, sensors: true, rays: false },
+    environment, path: [], fullscreen: false, onFallback: vi.fn(),
+    overlays: defaultLayers, onOverlays: vi.fn(), frameRate: null,
   };
   const view = (visible: boolean) =>
     <ThreeSimulationView {...props} visible={visible} snapshot={simulation.snapshot()} />;

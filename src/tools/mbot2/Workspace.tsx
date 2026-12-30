@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Group, Panel, Separator, useGroupRef } from 'react-resizable-panels';
 import { OutputWindow } from './OutputWindow';
-import { Help, Icon, Switcher } from './Controls';
+import { Help, Icon, VisibilityMenu, type Selection } from './Controls';
 
-type Focus = 'Programm' | 'Geteilt' | 'Simulation';
+type Focus = Selection<'Programm' | 'Simulation'>;
 type Direction = 'horizontal' | 'vertical';
 
 const minimum = { horizontal: 340, vertical: 300 };
@@ -28,11 +28,11 @@ export function Workspace({ toolbar, programming, editor, output }: WorkspacePro
   const group = useGroupRef();
   const preferences = useRef({ horizontal: 50, vertical: 50 });
   const [direction, setDirection] = useState<Direction | null>('horizontal');
-  const [preferred, setPreferred] = useState<Focus>('Geteilt');
+  const [preferred, setPreferred] = useState<Focus>('both');
   const orientation = direction ?? 'horizontal';
-  const availableFocus = direction || preferred !== 'Geteilt' ? preferred : 'Programm';
+  const availableFocus = direction || preferred !== 'both' ? preferred : 'Programm';
   const focus = programming ? availableFocus : 'Simulation';
-  const split = focus === 'Geteilt';
+  const split = focus === 'both';
   const programOnly = focus === 'Programm';
   const [windowOpen, setWindowOpen] = useState(false);
   const launcher = useRef<HTMLButtonElement>(null);
@@ -62,25 +62,17 @@ export function Workspace({ toolbar, programming, editor, output }: WorkspacePro
   }
 
   useLayoutEffect(() => {
-    if (focus === 'Geteilt') applySplit(preferences.current[orientation]);
+    if (focus === 'both') applySplit(preferences.current[orientation]);
     else applySplit(focus === 'Programm' ? 100 : 0);
   }, [orientation, focus]);
-
-  function equalize() {
-    preferences.current[orientation] = 50;
-    setPreferred('Geteilt');
-    if (split) applySplit(50);
-  }
 
   return <>
     <div className="mbot-toolbar">
       {toolbar}
       {programming && <div className="mbot-layout-options">
-        <Switcher label="Arbeitsbereich" options={['Programm', 'Geteilt', 'Simulation']} value={focus}
-          icons={{ Programm: 'program', Geteilt: 'split', Simulation: 'simulation' }}
-          disabled={direction ? undefined : 'Geteilt'} onChange={setPreferred} />
-        <button title="Gleichmäßig aufteilen" aria-label="Gleichmäßig aufteilen" disabled={!direction}
-          onClick={equalize}><Icon name="equal" /><span>50/50</span></button>
+        <VisibilityMenu title="Arbeitsbereich" caption="Arbeitsbereich"
+          icon={split ? 'split' : programOnly ? 'program' : 'simulation'}
+          options={['Programm', 'Simulation']} value={focus} allowBoth={!!direction} onChange={setPreferred} />
       </div>}
       <Help />
     </div>
