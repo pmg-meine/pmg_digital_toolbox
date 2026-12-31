@@ -1,0 +1,68 @@
+{
+  "numeric id": {"jsonrpc": "2.0", "id": 42, "method": "robot.scan.start", "params": {}},
+  "newline in id": {"jsonrpc": "2.0", "id": "x\n", "method": "robot.scan.start", "params": {}},
+  "rpc version": {"jsonrpc": "1.0", "id": "r1", "method": "robot.scan.start", "params": {}},
+  "missing params": {"jsonrpc": "2.0", "id": "r1", "method": "robot.scan.start"},
+  "malformed version": {
+    "jsonrpc": "2.0",
+    "id": "r1",
+    "method": "bridge.hello",
+    "params": {
+      "versions": ["0.1.0\n"],
+      "limits": {"maxMessageBytes": 262144},
+      "component": {"name": "Toolbox", "version": "2.1", "platform": "web"}
+    }
+  },
+  "uncorrelated application error": {"jsonrpc": "2.0", "id": null, "error": {"code": -32003, "message": "Bluetooth unavailable"}},
+  "null id": {"jsonrpc": "2.0", "id": null, "method": "robot.scan.start", "params": {}},
+  "positional params": {"jsonrpc": "2.0", "id": "r1", "method": "robot.scan.start", "params": []},
+  "notification used as request": {"jsonrpc": "2.0", "id": "r1", "method": "bridge.bluetoothChanged", "params": {"bluetooth": "ready"}},
+  "unexpected member": {"jsonrpc": "2.0", "id": "r1", "method": "robot.scan.start", "params": {}, "sessionId": "other"},
+  "unknown parameter": {"jsonrpc": "2.0", "id": "r1", "method": "robot.scan.start", "params": {"extra": true}},
+  "unknown method": {"jsonrpc": "2.0", "id": "r1", "method": "robot.erase", "params": {}},
+  "batch": [{"jsonrpc": "2.0", "id": "r1", "method": "robot.scan.start", "params": {}}],
+  "both responses": {"jsonrpc": "2.0", "id": "r1", "result": {}, "error": {"code": -32600, "message": "Invalid request"}},
+  "missing result": {"jsonrpc": "2.0", "id": "r1"},
+  "invalid success id": {"jsonrpc": "2.0", "id": null, "result": {}},
+  "unknown error": {"jsonrpc": "2.0", "id": "r1", "error": {"code": 999, "message": "unknown"}},
+  "invalid result": {"jsonrpc": "2.0", "id": "r1", "result": {"scanId": 3}},
+  "bad notification": {
+    "jsonrpc": "2.0",
+    "method": "console.output",
+    "params": {"subscriptionId": "console-1", "text": "x", "droppedBytes": -1}
+  },
+  "invalid state": {
+    "jsonrpc": "2.0",
+    "method": "program.upload.status",
+    "params": {"robotId": "robot-123", "uploadId": "upload-1", "state": "done"}
+  },
+  "missing failure": {
+    "jsonrpc": "2.0",
+    "method": "program.upload.status",
+    "params": {"robotId": "robot-123", "uploadId": "upload-1", "state": "failed"}
+  },
+  "unsupported selection": {
+    "jsonrpc": "2.0",
+    "id": "r1",
+    "result": {
+      "version": "1.0.0",
+      "limits": {"maxMessageBytes": 262144},
+      "component": {"name": "Bridge", "version": "1.0", "platform": "iPadOS"},
+      "capabilities": {
+        "features": ["robot", "program.upload", "console", "robot.reconnect"],
+        "languages": ["micropython"],
+        "maxProgramBytes": 65536
+      }
+    }
+  },
+  "wrong error": {
+    "jsonrpc": "2.0",
+    "method": "program.upload.status",
+    "params": {
+      "robotId": "robot-123",
+      "uploadId": "upload-1",
+      "state": "rejected",
+      "error": {"code": -32011, "message": "Cancelled"}
+    }
+  }
+}

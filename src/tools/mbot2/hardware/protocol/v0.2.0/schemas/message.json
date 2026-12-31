@@ -1,0 +1,307 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pmg-meine.github.io/mbot2_protocol/0.2.0/schemas/message.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "jsonrpc": {"const": "2.0"},
+        "id": {"$ref": "common/types.json#/$defs/id"},
+        "method": {},
+        "params": {}
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "oneOf": [
+        {
+          "properties": {
+            "method": {"const": "bridge.hello"},
+            "params": {"$ref": "bridge/api.json#/$defs/bridge.hello.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "bridge.getCapabilities"},
+            "params": {"$ref": "bridge/api.json#/$defs/bridge.getCapabilities.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "bridge.getStatus"},
+            "params": {"$ref": "bridge/api.json#/$defs/bridge.getStatus.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "bridge.ping"},
+            "params": {"$ref": "bridge/api.json#/$defs/bridge.ping.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "robot.scan.start"},
+            "params": {"$ref": "robot/api.json#/$defs/robot.scan.start.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "robot.scan.stop"},
+            "params": {"$ref": "robot/api.json#/$defs/robot.scan.stop.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "robot.connect"},
+            "params": {"$ref": "robot/api.json#/$defs/robot.connect.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "robot.disconnect"},
+            "params": {"$ref": "robot/api.json#/$defs/robot.disconnect.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "robot.getStatus"},
+            "params": {"$ref": "robot/api.json#/$defs/robot.getStatus.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "program.upload"},
+            "params": {"$ref": "program/api.json#/$defs/program.upload.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "program.upload.cancel"},
+            "params": {"$ref": "program/api.json#/$defs/program.upload.cancel.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "program.upload.getStatus"},
+            "params": {"$ref": "program/api.json#/$defs/program.upload.getStatus.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "console.subscribe"},
+            "params": {"$ref": "console/api.json#/$defs/console.subscribe.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "console.unsubscribe"},
+            "params": {"$ref": "console/api.json#/$defs/console.unsubscribe.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "session.create"},
+            "params": {"$ref": "broker/api.json#/$defs/session.create.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "session.pairing.renew"},
+            "params": {"$ref": "broker/api.json#/$defs/session.pairing.renew.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "session.join"},
+            "params": {"$ref": "broker/api.json#/$defs/session.join.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "session.resume"},
+            "params": {"$ref": "broker/api.json#/$defs/session.resume.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "session.leave"},
+            "params": {"$ref": "broker/api.json#/$defs/session.leave.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "session.close"},
+            "params": {"$ref": "broker/api.json#/$defs/session.close.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "session.getStatus"},
+            "params": {"$ref": "broker/api.json#/$defs/session.getStatus.params"}
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"jsonrpc": {"const": "2.0"}, "method": {}, "params": {}},
+      "required": ["jsonrpc", "method", "params"],
+      "oneOf": [
+        {
+          "properties": {
+            "method": {"const": "bridge.availabilityChanged"},
+            "params": {"$ref": "bridge/api.json#/$defs/bridge.availabilityChanged.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "bridge.permissionChanged"},
+            "params": {"$ref": "bridge/api.json#/$defs/bridge.permissionChanged.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "bridge.capabilitiesChanged"},
+            "params": {"$ref": "bridge/api.json#/$defs/bridge.capabilitiesChanged.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "bridge.bluetoothChanged"},
+            "params": {"$ref": "bridge/api.json#/$defs/bridge.bluetoothChanged.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "robot.discovered"},
+            "params": {"$ref": "robot/api.json#/$defs/robot.discovered.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "robot.discoveryUpdated"},
+            "params": {"$ref": "robot/api.json#/$defs/robot.discoveryUpdated.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "robot.scan.completed"},
+            "params": {"$ref": "robot/api.json#/$defs/robot.scan.completed.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "robot.connecting"},
+            "params": {"$ref": "robot/api.json#/$defs/robot.connecting.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "robot.connected"},
+            "params": {"$ref": "robot/api.json#/$defs/robot.connected.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "robot.connectionFailed"},
+            "params": {"$ref": "robot/api.json#/$defs/robot.connectionFailed.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "robot.disconnected"},
+            "params": {"$ref": "robot/api.json#/$defs/robot.disconnected.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "robot.reconnecting"},
+            "params": {"$ref": "robot/api.json#/$defs/robot.reconnecting.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "robot.reconnected"},
+            "params": {"$ref": "robot/api.json#/$defs/robot.reconnected.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "program.upload.status"},
+            "params": {"$ref": "program/api.json#/$defs/program.upload.status.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "program.upload.progress"},
+            "params": {"$ref": "program/api.json#/$defs/program.upload.progress.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "console.output"},
+            "params": {"$ref": "console/api.json#/$defs/console.output.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "session.participantChanged"},
+            "params": {"$ref": "broker/api.json#/$defs/session.participantChanged.params"}
+          }
+        },
+        {
+          "properties": {
+            "method": {"const": "session.closed"},
+            "params": {"$ref": "broker/api.json#/$defs/session.closed.params"}
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "jsonrpc": {"const": "2.0"},
+        "id": {"$ref": "common/types.json#/$defs/id"},
+        "result": {
+          "anyOf": [
+            {"$ref": "bridge/api.json#/$defs/bridge.hello.result"},
+            {"$ref": "bridge/api.json#/$defs/bridge.getCapabilities.result"},
+            {"$ref": "bridge/api.json#/$defs/bridge.getStatus.result"},
+            {"$ref": "bridge/api.json#/$defs/bridge.ping.result"},
+            {"$ref": "robot/api.json#/$defs/robot.scan.start.result"},
+            {"$ref": "robot/api.json#/$defs/robot.scan.stop.result"},
+            {"$ref": "robot/api.json#/$defs/robot.connect.result"},
+            {"$ref": "robot/api.json#/$defs/robot.disconnect.result"},
+            {"$ref": "robot/api.json#/$defs/robot.getStatus.result"},
+            {"$ref": "program/api.json#/$defs/program.upload.result"},
+            {"$ref": "program/api.json#/$defs/program.upload.cancel.result"},
+            {"$ref": "program/api.json#/$defs/program.upload.getStatus.result"},
+            {"$ref": "console/api.json#/$defs/console.subscribe.result"},
+            {"$ref": "console/api.json#/$defs/console.unsubscribe.result"},
+            {"$ref": "broker/api.json#/$defs/session.create.result"},
+            {"$ref": "broker/api.json#/$defs/session.pairing.renew.result"},
+            {"$ref": "broker/api.json#/$defs/session.join.result"},
+            {"$ref": "broker/api.json#/$defs/session.resume.result"},
+            {"$ref": "broker/api.json#/$defs/session.leave.result"},
+            {"$ref": "broker/api.json#/$defs/session.close.result"},
+            {"$ref": "broker/api.json#/$defs/session.getStatus.result"}
+          ]
+        }
+      },
+      "required": ["jsonrpc", "id", "result"]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "jsonrpc": {"const": "2.0"},
+        "id": {"oneOf": [{"$ref": "common/types.json#/$defs/id"}, {"type": "null"}]},
+        "error": {"$ref": "common/error.json"}
+      },
+      "required": ["jsonrpc", "id", "error"],
+      "if": {"properties": {"id": {"type": "null"}}},
+      "then": {"properties": {"error": {"type": "object", "properties": {"code": {"enum": [-32700, -32600]}}}}}
+    }
+  ]
+}

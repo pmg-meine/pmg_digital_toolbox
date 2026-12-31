@@ -2,7 +2,7 @@ import { MbotClient } from './MbotClient';
 import type { Transport } from './transports';
 import type { Binding, BridgeStatus, Capabilities, Connection, Notification, Robot, UploadStatus } from './protocol/api';
 import { canAdvance } from './protocol/api';
-import { maxBytes, validPairing, version, type Pairing } from './protocol/wire';
+import { maxBytes, validPairing, type Pairing } from './protocol/wire';
 import { HardwareError } from './protocol/errors';
 import { ConsoleBuffer } from './ConsoleBuffer';
 import { inProgress, stages, updateTransfer, type Snapshot, type Transfer } from './upload';
@@ -12,6 +12,8 @@ interface State {
   mode?: Transport['kind'];
   busy: boolean;
   error?: string;
+  browserEndpoint?: string;
+  bridgeEndpoint?: string;
   pairing?: Pairing;
   deadline?: number;
   capabilities?: Capabilities;
@@ -24,7 +26,6 @@ interface State {
 }
 
 const initial: State = { phase: 'idle', robots: [], busy: false };
-const versions = [version];
 const reason = (error: unknown) => error instanceof HardwareError ? error.message : 'Verbindung fehlgeschlagen.';
 
 export function unavailable(state: State) {
@@ -48,6 +49,8 @@ export class HardwareSession {
   private client?: MbotClient;
   private transport?: Transport;
   private binding?: Binding;
+  // A join can win a race against renewal or expiry. Keep only the endpoint for that event.
+  private advertisedEndpoint?: string;
   private generation = 0;
   private resumeMonitor?: string;
   private expiry?: ReturnType<typeof setTimeout>;
@@ -85,7 +88,7 @@ export class HardwareSession {
   connect(transport: Transport) {
     if (this.state.phase !== 'idle') return;
     this.transport = transport;
-    this.patch({ mode: transport.kind });
+    this.patch({ mode: transport.kind, browserEndpoint: transport.endpoint });
     return this.open(transport);
   }
 
@@ -96,7 +99,7 @@ export class HardwareSession {
   private open(transport: Transport, previous?: Binding) {
     this.patch({ phase: 'connecting' });
     const generation = ++this.generation;
-    this.client = new MbotClient(transport, event => this.event(event), () => this.lost());
+    this.client = new MbotClient(transport, event => this.event(event), () => this.lost(), previous?.version);
     return this.perform(async client => {
       try {
         await client.connect();
@@ -113,13 +116,13 @@ export class HardwareSession {
       if (generation !== this.generation) return;
       if (transport.kind === 'native') return this.negotiate(client);
       if (!previous) {
-        const { pairing, ...binding } = await client.call('session.create', { versions });
+        const { pairing, ...binding } = await client.call('session.create');
         this.bind(binding);
         this.showPairing(pairing);
         return;
       }
       const { sessionId, resumeToken } = previous;
-      const next = await client.call('session.resume', { sessionId, resumeToken, role: 'client', versions });
+      const next = await client.call('session.resume', { sessionId, resumeToken, role: 'client' });
       if (next.sessionId !== sessionId || next.resumeToken === resumeToken) throw new HardwareError(-32014);
       this.bind(next);
       const status = await client.call('session.getStatus', { sessionId });
@@ -139,16 +142,17 @@ export class HardwareSession {
   private showPairing(pairing: Pairing) {
     if (!validPairing(pairing) || pairing.sessionId !== this.binding?.sessionId ||
         pairing.pairingToken === this.binding.resumeToken) throw new HardwareError(-32600);
+    this.advertisedEndpoint = pairing.endpoint;
     const duration = pairing.expiresIn * 1000;
-    this.patch({ phase: 'pairing', pairing, deadline: performance.now() + duration });
-    this.pairingTimer = setTimeout(() => this.patch({ pairing: undefined }), duration);
+    this.patch({ phase: 'pairing', pairing, bridgeEndpoint: pairing.endpoint, deadline: performance.now() + duration });
+    this.pairingTimer = setTimeout(() => this.patch({ pairing: undefined, bridgeEndpoint: undefined }), duration);
   }
 
   renew() {
     if (!this.binding || this.state.phase !== 'pairing' || this.state.busy) return;
     const sessionId = this.binding.sessionId;
     clearTimeout(this.pairingTimer);
-    this.patch({ pairing: undefined });
+    this.patch({ pairing: undefined, bridgeEndpoint: undefined });
     return this.perform(async client => {
       const { pairing } = await client.call('session.pairing.renew', { sessionId });
       this.showPairing(pairing);
@@ -157,11 +161,11 @@ export class HardwareSession {
 
   private async negotiate(client: MbotClient) {
     const hello = await client.call('bridge.hello', {
-      versions, component: { name: 'PMG Digital Toolbox', version: '0.1.0', platform: 'web' },
+      component: { name: 'PMG Digital Toolbox', version: '0.1.0', platform: 'web' },
       limits: { maxMessageBytes: maxBytes },
     });
     client.limit = Math.min(hello.limits.maxMessageBytes, this.binding?.maxMessageBytes ?? maxBytes);
-    this.patch({ capabilities: hello.capabilities });
+    this.patch({ capabilities: hello.capabilities, bridgeEndpoint: this.advertisedEndpoint });
     const status = await client.call('bridge.getStatus');
     this.patch({ status });
     if (this.state.capabilities?.features.includes('robot')) this.patch(await client.call('robot.getStatus'));
@@ -179,13 +183,14 @@ export class HardwareSession {
     clearTimeout(this.pairingTimer);
     this.client?.resetPeer();
     if (this.state.subscriptionId) this.resumeMonitor = this.state.connection?.robotId;
-    if (released) this.resumeMonitor = undefined;
+    if (released) this.advertisedEndpoint = this.resumeMonitor = undefined;
     this.output.resetStream();
     this.output.log(released ? 'iPad getrennt.' : 'Verbindung unterbrochen. Ausgaben können fehlen.');
     this.patch({
       phase: released ? 'pairing' : 'offline', pairing: undefined, busy: false, status: undefined,
       capabilities: undefined, scanId: null, connection: null, robots: [], subscriptionId: undefined,
       upload: released ? undefined : this.state.upload,
+      bridgeEndpoint: released ? undefined : this.state.bridgeEndpoint,
     });
   }
 
@@ -225,6 +230,7 @@ export class HardwareSession {
     if (this.state.phase !== 'idle') this.output.log('Verbindung beendet.');
     this.output.resetStream();
     this.binding = this.client = this.transport = this.resumeMonitor = undefined;
+    this.advertisedEndpoint = undefined;
     this.state = initial;
     this.patch({ error });
   }

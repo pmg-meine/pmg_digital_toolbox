@@ -4,7 +4,7 @@ import { MockTransport } from './MockTransport';
 import { snapshot } from './upload';
 import { bytes } from './protocol/wire';
 import { canAdvance, type Stage } from './protocol/api';
-import invalidEdges from './protocol/v0.1.0/examples/invalid/transitions.json';
+import invalidEdges from './protocol/v0.2.0/examples/invalid/transitions.json';
 import { MbotClient } from './MbotClient';
 import { WebSocketTransport } from './transports';
 
@@ -19,7 +19,7 @@ async function paired(scenario?: Scenario) {
   const sent = vi.spyOn(transport, 'send');
   const requests = () => sent.mock.calls.map(([text]) => JSON.parse(text));
   await hardware.connect(transport);
-  expect(hardware.read().pairing?.endpoint).toBe('wss://test.schule.example:8766');
+  expect(hardware.read().pairing?.endpoint).toBe('ws://192.168.1.23:8766');
   await advance(3600);
   expect(hardware.read().pairing).toBeUndefined();
   return { hardware, transport, requests };
@@ -224,7 +224,7 @@ it('never initiates network access for invalid endpoints or while idle', async (
   const socket = vi.fn();
   vi.stubGlobal('WebSocket', socket);
   const hardware = new HardwareSession();
-  for (const url of ['ws://localhost:8765', 'wss://example.org:8765', 'wss://localhost:8765/?key=x']) {
+  for (const url of ['ws://localhost:08765', 'wss://example.org:8765', 'wss://localhost:8765/?key=x']) {
     await hardware.connect(new WebSocketTransport(url));
     expect(hardware.read().error).toMatch(/lokale Adresse/);
   }
@@ -258,7 +258,7 @@ it('explains blocked local network access without disabling the simulator', asyn
   });
   const hardware = new HardwareSession();
   await hardware.connect(new WebSocketTransport());
-  expect(hardware.read().error).toMatch(/Browserfreigabe/);
+  expect(hardware.read().error).toMatch(/Browserfreigabe.*Origin.*gemischten Inhalt/);
   expect(hardware.read().phase).toBe('idle');
 });
 

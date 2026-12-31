@@ -1,9 +1,9 @@
-import type { Pairing } from './wire';
-import transitions from './v0.1.0/upload-transitions.json';
+import type { Pairing, ProtocolVersion } from './wire';
+import transitions from './v0.2.0/spec/upload-transitions.json';
 
 export interface Binding {
   sessionId: string;
-  version: string;
+  version: ProtocolVersion;
   resumeToken: string;
   graceSeconds: number;
   expiresIn: number;
@@ -57,7 +57,7 @@ export interface Responses {
   'session.close': object;
   'session.pairing.renew': { pairing: Pairing };
   'session.getStatus': { sessionId: string; client: string; bridge: 'absent' | 'online' | 'offline' };
-  'bridge.hello': { version: string; limits: { maxMessageBytes: number }; capabilities: Capabilities };
+  'bridge.hello': { version: ProtocolVersion; limits: { maxMessageBytes: number }; capabilities: Capabilities };
   'bridge.getStatus': BridgeStatus;
   'robot.scan.start': { scanId: string };
   'robot.scan.stop': object;

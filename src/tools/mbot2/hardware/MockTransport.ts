@@ -59,7 +59,7 @@ export class MockTransport implements Transport {
       this.paired = true;
       this.emit('session.participantChanged', { sessionId: this.sessionId, role: 'bridge', state: 'joined' });
     });
-    return { version: 1, type: 'mbot2-pairing', endpoint: 'wss://test.schule.example:8766',
+    return { version: 1, type: 'mbot2-pairing', endpoint: 'ws://192.168.1.23:8766',
       sessionId: this.sessionId, pairingToken, expiresIn };
   }
 

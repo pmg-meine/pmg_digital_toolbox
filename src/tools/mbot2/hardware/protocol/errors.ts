@@ -1,5 +1,5 @@
 const errors: Record<number, string> = {
-  [-32001]: 'Inkompatible Protokollversion. Benötigt wird 0.1.0.',
+  [-32001]: 'Inkompatible Protokollversion. Prüfe, ob Broker und iPad-App Version 0.2.0 unterstützen.',
   [-32002]: 'Diese Funktion wird nicht unterstützt.',
   [-32003]: 'Bluetooth ist nicht verfügbar.',
   [-32004]: 'Bitte erlaube Bluetooth auf dem iPad.',

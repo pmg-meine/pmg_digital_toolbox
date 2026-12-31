@@ -12,7 +12,8 @@
   height: 8px;
   border-radius: 50%;
 }
-.mbot-hardware > button span {
+.mbot-hardware > button span span {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 154px;
@@ -32,6 +33,34 @@
   border-radius: 6px;
   min-height: 44px;
   padding-inline: 8px;
+}
+.mbot-plaintext { color: var(--danger); font-weight: 700; }
+.mbot-hardware > button small { display: block; font-size: 11px; }
+.mbot-hardware dialog .mbot-broker-input {
+  margin-top: 16px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.mbot-broker-input input { flex-basis: 100%; }
+.mbot-broker-links {
+  background: var(--soft);
+  border-radius: 6px;
+  padding: 10px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.mbot-broker-links div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
+.mbot-broker-links div + div { margin-top: 6px; }
+.mbot-broker-links b { min-width: 56px; }
+.mbot-broker-links code {
+  flex: 1 1 165px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  text-wrap: balance;
+}
+@media (max-width: 460px) {
+  .mbot-broker-links div { justify-content: space-between; }
+  .mbot-broker-links code { order: 1; flex-basis: 100%; }
 }
 .mbot-hardware ul { list-style: none; padding: 0; margin: 0; max-height: 34dvh; overflow: auto; }
 .mbot-hardware li { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; }
@@ -62,7 +91,19 @@
   .mbot-hardware > button:nth-child(2) span { display: none; }
 }
 @container workspace (max-width: 1180px) {
-  .mbot-hardware > button span { display: none; }
+  .mbot-hardware > button span span, .mbot-link-state:not(:has(small)) { display: none; }
+  .mbot-hardware > button:has(.mbot-plaintext) {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-items: center;
+    gap: 1px 4px;
+    align-content: center;
+    padding-inline: 4px;
+  }
+  .mbot-link-state { grid-column: 1 / -1; }
+  .mbot-hardware > button[data-connected="true"]::before { justify-self: end; }
+  .mbot-hardware > button[data-connected="true"] svg { justify-self: start; }
+  .mbot-hardware > button[data-connected="false"] svg { grid-column: 1 / -1; }
 }
 
 @container workspace (max-width: 730px) {
@@ -74,11 +115,18 @@
   .mbot-toolbar:has(.mbot-hardware) { grid-template-columns: minmax(0, 1fr) auto; }
   .mbot-toolbar .mbot-run, .mbot-toolbar .mbot-layout-options { grid-column: 1 / -1; }
   .mbot-toolbar .mbot-layout-options span { display: inline; }
+  .mbot-toolbar:has(.mbot-link-state small) .mbot-selectors { grid-column: 1 / -1; margin-right: 96px; }
+  .mbot-toolbar:has(.mbot-link-state small) .mbot-hardware { grid-area: 3 / 1; margin: 0; }
+  .mbot-toolbar:has(.mbot-link-state small) .mbot-layout-options { grid-area: 3 / 2; }
+}
+@container workspace (max-width: 360px) {
+  .mbot-toolbar:has(.mbot-link-state small) .mbot-layout-options span { display: none; }
 }
 @container workspace (min-width: 731px) and (max-width: 865px) {
   .mbot-toolbar .mbot-layout-options span { display: none; }
   .mbot-toolbar .mbot-hardware > button { padding: 0 4px; }
   .mbot-toolbar .mbot-selectors select { width: 124px; }
   .mbot-toolbar .mbot-run button { padding-inline: 4px; }
+  .mbot-toolbar:has(.mbot-link-state small) .mbot-run .primary-button { width: 84px; }
 }
 .mbot-output .mbot-readings:has(.mbot-channel) { min-height: min(155px, 55%); }

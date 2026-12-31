@@ -5,7 +5,7 @@ import { supports, unavailable, type HardwareSession } from './HardwareSession';
 import { hasNativeBridge, localBroker, WebKitTransport, WebSocketTransport } from './transports';
 import { MockTransport, scenarios } from './MockTransport';
 import { canAdvance, type Robot } from './protocol/api';
-import { pairingPayload, type Pairing } from './protocol/wire';
+import { pairingPayload, validBrowserEndpoint, type Pairing } from './protocol/wire';
 import { inProgress, snapshot, stages, type Snapshot, type Transfer } from './upload';
 import './hardware.css';
 
@@ -45,7 +45,7 @@ function PairingCode({ pairing, deadline }: { pairing: Pairing; deadline: number
     <strong>Noch {seconds} s gültig</strong>
     <button aria-expanded={manual} onClick={() => setManual(!manual)}>Manuell koppeln</button>
     {manual && <dl>
-      <dt>Adresse</dt><dd>{pairing.endpoint}</dd>
+      <dt>iPad-Adresse</dt><dd>{pairing.endpoint}</dd>
       <dt>Sitzung</dt><dd>{pairing.sessionId}</dd>
       <dt>Einmalcode</dt><dd>{pairing.pairingToken}</dd>
       <dt>Gültigkeit ab Erstellung</dt><dd>{pairing.expiresIn} s</dd>
@@ -53,22 +53,47 @@ function PairingCode({ pairing, deadline }: { pairing: Pairing; deadline: number
   </div>;
 }
 
-function Connect() {
+function Security({ endpoint }: { endpoint: string }) {
+  return endpoint.startsWith('ws:')
+    ? <strong className="mbot-plaintext">Unverschlüsselt</strong>
+    : <span>Verschlüsselt</span>;
+}
+
+function BrokerLinks({ state }: { state: State }) {
+  if (!state.browserEndpoint && !state.bridgeEndpoint) return null;
+  return <div className="mbot-broker-links">
+    {state.browserEndpoint && <div>
+      <b>Browser</b><code>{state.browserEndpoint}</code><Security endpoint={state.browserEndpoint} />
+    </div>}
+    {state.bridgeEndpoint && <div>
+      <b>iPad</b><code>{state.bridgeEndpoint}</code><Security endpoint={state.bridgeEndpoint} />
+    </div>}
+    {state.bridgeEndpoint?.startsWith('ws:') &&
+      <p>Nur in einem vertrauenswürdigen Netz koppeln. Andere können Daten mitlesen oder verändern.</p>}
+  </div>;
+}
+
+function Connect({ endpoint, setEndpoint }: { endpoint: string; setEndpoint: (value: string) => void }) {
   const { session } = useHardware();
-  const [endpoint, setEndpoint] = useState(localBroker);
   const [scenario, setScenario] = useState<keyof typeof scenarios>('success');
   if (hasNativeBridge()) return <>
     <p>Verbinde die Toolbox mit der mBot2-App auf diesem iPad.</p>
     <button className="primary-button" onClick={() => session.connect(new WebKitTransport())}>App verbinden</button>
   </>;
+  const valid = validBrowserEndpoint(endpoint);
   return <>
-    <p>Verbinde dein iPad über den lokalen Broker. Erlaube im Browser bei Bedarf den Zugriff auf das lokale Netzwerk.</p>
-    <details>
-      <summary>Lokaler Broker</summary>
-      <label>Adresse<input type="text" autoComplete="off" spellCheck={false} value={endpoint}
-        onChange={event => setEndpoint(event.target.value)} /></label>
-    </details>
-    <button className="primary-button" onClick={() => session.connect(new WebSocketTransport(endpoint))}>Kopplung starten</button>
+    <p>Starte die Kopplung am Computer. Erlaube dem Browser bei Bedarf den Zugriff auf das lokale Netzwerk.</p>
+    <label className="mbot-broker-input">
+      <b>Browser → lokaler Broker</b>
+      {valid && <Security endpoint={endpoint} />}
+      <input type="text" aria-label="Browser-Adresse" aria-invalid={!valid} autoComplete="off"
+        autoCapitalize="none" spellCheck={false} value={endpoint} onChange={event => setEndpoint(event.target.value)} />
+    </label>
+    {!valid && <p role="alert">Nutze ws:// oder wss:// mit 127.0.0.1, localhost oder [::1] und Port 1–65535 ohne Pfad.</p>}
+    {valid && endpoint.startsWith('ws:') &&
+      <p>Verwende WS nur in einem vertrauenswürdigen Netz. Andere können Daten mitlesen oder verändern.</p>}
+    <button className="primary-button" disabled={!valid}
+      onClick={() => session.connect(new WebSocketTransport(endpoint))}>Kopplung starten</button>
     {import.meta.env.DEV && <details>
       <summary>Testmodus ohne Hardware</summary>
       <label>Verlauf<select value={scenario} onChange={event => setScenario(event.target.value as keyof typeof scenarios)}>
@@ -127,7 +152,6 @@ function Robots() {
 
 function ConnectionPanel({ close }: { close: () => void }) {
   const { session, state } = useHardware();
-  if (state.phase === 'idle') return <Connect />;
   const cancel = state.phase === 'pairing' || state.phase === 'connecting';
   return <>
     <strong role="status">{label(state)}</strong>
@@ -190,6 +214,8 @@ export function HardwareControls({ language, getSource }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [panel, setPanel] = useState<'connection' | 'upload'>();
   const [program, setProgram] = useState<Snapshot>();
+  const [endpoint, setEndpoint] = useState(localBroker);
+  const plaintext = state.browserEndpoint?.startsWith('ws:') || state.bridgeEndpoint?.startsWith('ws:');
   const [error, setError] = useState('');
   const mock = state.mode === 'mock';
   const heading = label(state);
@@ -210,8 +236,12 @@ export function HardwareControls({ language, getSource }: Props) {
   const uploadLabel = active ? 'Übertragung anzeigen' : 'Auf Roboter übertragen';
   const close = () => dialog.current?.close();
   return <div className="mbot-hardware">
-    <button title={heading} aria-label={mock ? 'Test · ' + heading : heading} aria-haspopup="dialog" data-connected={state.phase === 'ready'}
-      onClick={() => open('connection')}><Icon name="tablet" />{mock && 'Test'}<span>{heading}</span></button>
+    <button title={heading} aria-label={mock ? 'Test · ' + heading : heading} aria-haspopup="dialog"
+      aria-description={plaintext ? 'Unverschlüsselt' : undefined} data-connected={state.phase === 'ready'}
+      onClick={() => open('connection')}>
+      <Icon name="tablet" />{mock && 'Test'}
+      <span className="mbot-link-state"><span>{heading}</span>{plaintext && <small className="mbot-plaintext">Unverschlüsselt</small>}</span>
+    </button>
     {(active || (language && supports(state, 'program.upload'))) &&
       <button aria-label={uploadLabel} title={uploadLabel} aria-haspopup="dialog" onClick={() => open('upload')}>
         <Icon name="upload" /><span>{active ? 'Übertragung …' : 'Übertragen'}</span>
@@ -223,7 +253,10 @@ export function HardwareControls({ language, getSource }: Props) {
         <button aria-label="Schließen" onClick={close}><Icon name="close" /></button>
       </div>
       {mock && <p><strong>Testmodus ohne Hardware</strong></p>}
-      {panel === 'connection' && <ConnectionPanel close={close} />}
+      <BrokerLinks state={state} />
+      {panel === 'connection' && (state.phase === 'idle'
+        ? <Connect endpoint={endpoint} setEndpoint={setEndpoint} />
+        : <ConnectionPanel close={close} />)}
       {panel === 'upload' && program && <UploadPanel program={program}
         transfer={state.upload?.program === program ? state.upload : undefined} />}
       {panel === 'upload' && state.phase !== 'ready' && <p role="status">{heading} · Prüfe die Verbindung.</p>}

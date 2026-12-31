@@ -1,31 +1,35 @@
 import { HardwareError } from './protocol/errors';
-import { maxBytes } from './protocol/wire';
+import { maxBytes, validBrowserEndpoint } from './protocol/wire';
 
 type Receive = (text: string) => void;
 export interface Transport {
   readonly kind: 'native' | 'broker' | 'mock';
+  readonly endpoint?: string;
   connect(receive: Receive, lost: () => void): Promise<void>;
   send(text: string): void;
   disconnect(): void;
 }
 
-export const localBroker = 'wss://localhost:8765';
+export const localBroker = 'ws://127.0.0.1:8765';
 
 export class WebSocketTransport implements Transport {
   readonly kind = 'broker';
   private socket?: WebSocket;
   private abort?: () => void;
 
-  constructor(private endpoint = localBroker) {}
+  constructor(readonly endpoint = localBroker) {}
 
   async connect(receive: Receive, lost: () => void) {
-    const match = /^wss:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):([1-9]\d{0,4})$/.exec(this.endpoint);
-    if (!match || Number(match[1]) > 65535) {
-      throw new HardwareError(-32602, 'Nutze eine lokale Adresse wie wss://localhost:8765.');
+    if (!validBrowserEndpoint(this.endpoint)) {
+      throw new HardwareError(-32602, 'Nutze eine lokale Adresse mit ws:// oder wss:// und Port 1–65535, z. B. ' + localBroker + '.');
     }
     return new Promise<void>((resolve, reject) => {
+      const hint = this.endpoint.startsWith('wss:')
+        ? 'Lass das Zertifikat und den Hostnamen prüfen.'
+        : 'Der Browser kann WS auf HTTPS-Seiten als gemischten Inhalt blockieren. Frage nach einer WSS-Adresse.';
       const failed = () => reject(new HardwareError(-32020,
-        'Lokaler Broker nicht erreichbar. Prüfe Adresse, Zertifikat und Browserfreigabe für das lokale Netzwerk.'));
+        'Verbindung zum lokalen Broker fehlgeschlagen. Prüfe, ob er am angegebenen Port läuft und ob die Browserfreigabe für das lokale Netzwerk erteilt ist. ' +
+        'Lass prüfen, ob der Broker diese Seite als Ursprung (Origin) zulässt. ' + hint));
       let socket: WebSocket;
       try {
         socket = this.socket = new WebSocket(this.endpoint);

@@ -1,37 +1,52 @@
 import { dereference, validate, type Schema } from '@cfworker/json-schema';
-import message from './v0.1.0/schemas/message.json';
-import bridge from './v0.1.0/schemas/bridge/api.json';
-import broker from './v0.1.0/schemas/broker/api.json';
-import pairing from './v0.1.0/schemas/broker/pairing-v1.json';
-import types from './v0.1.0/schemas/common/types.json';
-import error from './v0.1.0/schemas/common/error.json';
-import consoleApi from './v0.1.0/schemas/console/api.json';
-import program from './v0.1.0/schemas/program/api.json';
-import robot from './v0.1.0/schemas/robot/api.json';
 
-export const version = '0.1.0';
+export const version = '0.2.0';
+export const legacyVersion = '0.1.0';
+export type ProtocolVersion = typeof version | typeof legacyVersion;
 export const maxBytes = 1048576;
 export const bootstrapBytes = 4096;
 const encoder = new TextEncoder();
 export const bytes = (text: string) => encoder.encode(text).length;
 
 const lookup: Record<string, Schema | boolean> = {};
-const results = new Map<string, Schema>();
-for (const schema of [types, error, pairing, bridge, broker, consoleApi, program, robot, message]) {
-  dereference(schema as Schema, lookup);
-  if ('$defs' in schema) {
-    for (const key of Object.keys(schema.$defs)) {
+const schemas = import.meta.glob<Schema>(['./v0.2.0/schemas/**/*.json', './v0.1.0/schemas/**/*.json'],
+  { eager: true, import: 'default' });
+
+function loadBundle(selected: ProtocolVersion) {
+  const prefix = './v' + selected + '/schemas/';
+  const results = new Map<string, Schema>();
+  for (const [path, schema] of Object.entries(schemas)) {
+    if (!path.startsWith(prefix)) continue;
+    dereference(schema, lookup);
+    for (const key of Object.keys(schema.$defs ?? {})) {
       if (key.endsWith('.result')) results.set(key.slice(0, -7), { $ref: schema.$id + '#/$defs/' + key });
     }
   }
+
+  // Avoid walking every branch of message.oneOf for high-frequency console output.
+  const consoleEvent: Schema = {
+    type: 'object', additionalProperties: false, required: ['jsonrpc', 'method', 'params'],
+    properties: {
+      jsonrpc: { const: '2.0' }, method: { const: 'console.output' },
+      params: { $ref: schemas[prefix + 'console/api.json'].$id + '#/$defs/console.output.params' },
+    },
+  };
+  return {
+    message: schemas[prefix + 'message.json'],
+    pairing: schemas[prefix + 'broker/pairing-v1.json'],
+    types: schemas[prefix + 'common/types.json'],
+    consoleEvent, results,
+  };
 }
+
+const bundles = { [version]: loadBundle(version), [legacyVersion]: loadBundle(legacyVersion) };
 
 function matches(value: unknown, schema: Schema) {
   return validate(value, schema, '2020-12', lookup, true).valid;
 }
 
-export function validResult(method: string, value: unknown) {
-  const schema = results.get(method);
+export function validResult(method: string, value: unknown, selected: ProtocolVersion = version) {
+  const schema = bundles[selected].results.get(method);
   return !!schema && matches(value, schema);
 }
 
@@ -49,28 +64,44 @@ export function pairingPayload(value: Pairing) {
   return JSON.stringify(value);
 }
 
-function allowedIPv4(first: number, second: number) {
+export function validBrowserEndpoint(endpoint: string) {
+  return matches(endpoint, { $ref: bundles[version].types.$id + '#/$defs/browserEndpoint' });
+}
+
+function allowedIPv4(first: number, second: number, plaintext: boolean) {
+  if (plaintext) {
+    return first === 10 || (first === 172 && second >= 16 && second <= 31) ||
+      (first === 192 && second === 168);
+  }
   return first > 0 && first !== 127 && first < 224 && !(first === 169 && second === 254);
 }
 
-// Apply address rules after the schema's authority filter. URL canonicalizes IP aliases.
+function allowedIPv6(host: string, plaintext: boolean) {
+  // URL serializes mapped IPv4 addresses with two hexadecimal groups.
+  const mapped = /^\[::ffff:([\da-f]+):[\da-f]+\]$/.exec(host);
+  if (mapped) {
+    const high = parseInt(mapped[1], 16);
+    return allowedIPv4(high >> 8, high & 255, plaintext);
+  }
+  if (plaintext) return /^\[f[cd][\da-f]{2}:/.test(host);
+  // Exclude multicast, link-local and the entire ::/96 range.
+  return !/^\[(?:ff|fe[89ab]|::(?:[\da-f]+:)?[\da-f]*\])/.test(host);
+}
+
 export function validPairing(value: unknown): value is Pairing {
-  if (!matches(value, pairing as Schema)) return false;
+  // Validate the literal authority before URL can normalize whitespace, paths or ports.
+  if (!matches(value, bundles[version].pairing)) return false;
   const { endpoint } = value as Pairing;
   try {
-    const host = new URL(endpoint).hostname;
-    if (host.startsWith('[')) {
-      if (/^\[(?:ff|fe[89ab]|::1?\])/.test(host)) return false;
-      const mapped = /^\[::(?:ffff:)?([\da-f]+):[\da-f]+\]$/.exec(host);
-      if (!mapped) return !host.startsWith('[::');
-      const high = parseInt(mapped[1], 16);
-      return allowedIPv4(high >> 8, high & 255);
+    const { hostname, protocol } = new URL(endpoint);
+    const plaintext = protocol === 'ws:';
+    if (hostname.startsWith('[')) return allowedIPv6(hostname, plaintext);
+    if (/^[\d.]+$/.test(hostname)) {
+      const [first, second] = hostname.split('.').map(Number);
+      return endpoint.startsWith(protocol + '//' + hostname + ':') && allowedIPv4(first, second, plaintext);
     }
-    if (/^[\d.]+$/.test(host)) {
-      const [a, b] = host.split('.').map(Number);
-      return endpoint.startsWith('wss://' + host + ':') && allowedIPv4(a, b);
-    }
-    return /\.[a-z][^.]*$/.test(host) && !host.endsWith('.localhost');
+    // Only the broker and iPad resolve the advertised name.
+    return hostname.length <= 253 && /\.[a-z][^.]*$/.test(hostname) && !hostname.endsWith('.localhost');
   } catch {
     return false;
   }
@@ -111,16 +142,7 @@ export function parse(text: string): WireMessage {
   return value;
 }
 
-// Avoid walking every branch of message.oneOf for high-frequency console output.
-const consoleEvent = {
-  type: 'object', additionalProperties: false, required: ['jsonrpc', 'method', 'params'],
-  properties: {
-    jsonrpc: { const: '2.0' }, method: { const: 'console.output' },
-    params: { $ref: consoleApi.$id + '#/$defs/console.output.params' },
-  },
-} satisfies Schema;
-
-export function validMessage(value: WireMessage) {
-  if (value.method === 'console.output') return matches(value, consoleEvent);
-  return matches(value, message as unknown as Schema);
+export function validMessage(value: WireMessage, selected: ProtocolVersion = version) {
+  const bundle = bundles[selected];
+  return matches(value, value.method === 'console.output' ? bundle.consoleEvent : bundle.message);
 }

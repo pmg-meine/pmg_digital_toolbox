@@ -13,11 +13,11 @@ it('works without WebKit and reports a missing handler on explicit connection', 
   expect(session.read().error).toMatch(/iPad/);
 });
 
-it('negotiates only on request, restores native status, handles events and releases listeners', async () => {
+it.each(['0.1.0', '0.2.0'])('negotiates native %s only on request, restores status and releases listeners', async version => {
   const postMessage = vi.fn(({ id, method }) => {
     const result = {
       'bridge.hello': {
-        version: '0.1.0', component: { name: 'Test', version: '1', platform: 'iOS' },
+        version, component: { name: 'Test', version: '1', platform: 'iOS' },
         limits: { maxMessageBytes: 12000 },
         capabilities: { features: ['robot'], languages: [], maxProgramBytes: 0 },
       },

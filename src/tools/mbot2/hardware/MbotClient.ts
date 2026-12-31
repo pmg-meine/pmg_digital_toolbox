@@ -1,6 +1,6 @@
 import type { Transport } from './transports';
 import type { Notification, Responses } from './protocol/api';
-import { bootstrapBytes, bytes, parse, validMessage, validResult, version } from './protocol/wire';
+import { bootstrapBytes, bytes, parse, validMessage, validResult, version, legacyVersion, type ProtocolVersion } from './protocol/wire';
 import { HardwareError } from './protocol/errors';
 
 interface Pending {
@@ -13,10 +13,24 @@ interface Pending {
 export class MbotClient {
   private pending = new Map<string, Pending>();
   private active = true;
+  private selected?: ProtocolVersion;
   limit = bootstrapBytes;
 
   constructor(private transport: Transport, private notify: (event: Notification) => void,
-    private lost: () => void) {}
+    private lost: () => void, previous?: ProtocolVersion) {
+    this.selected = previous;
+  }
+
+  private versions(): ProtocolVersion[] {
+    if (this.selected) return [this.selected];
+    // The legacy protocol permits TLS or the native channel only.
+    const legacy = this.transport.kind === 'native' || this.transport.endpoint?.startsWith('wss://');
+    return legacy ? [version, legacyVersion] : [version];
+  }
+
+  private negotiates(method: string) {
+    return method === 'session.create' || method === 'session.resume' || method === 'bridge.hello';
+  }
 
   connect() {
     return this.transport.connect(text => {
@@ -30,10 +44,11 @@ export class MbotClient {
 
   async call<K extends keyof Responses>(method: K, params: object = {}): Promise<Responses[K]> {
     if (!this.active) throw new HardwareError(-32020);
+    if (this.negotiates(method)) params = { ...params, versions: this.versions() };
     const id = crypto.randomUUID();
     const text = JSON.stringify({ jsonrpc: '2.0', id, method, params });
     if (this.pending.size >= 32 || bytes(text) > this.ceiling(method)) throw new HardwareError(-32017);
-    if (!validMessage(parse(text))) throw new HardwareError(-32602);
+    if (!validMessage(parse(text), this.selected)) throw new HardwareError(-32602);
 
     return new Promise<Responses[K]>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -68,14 +83,18 @@ export class MbotClient {
       return;
     }
     if (!call) {
-      if (id === undefined && validMessage(message)) this.notify(message as unknown as Notification);
+      if (id === undefined && validMessage(message, this.selected)) this.notify(message as unknown as Notification);
       return;
     }
-    if (result && ['session.create', 'session.resume', 'bridge.hello'].includes(expected) &&
-        result.version !== version) return call.reject(new HardwareError(-32001));
-    if (!validMessage(message)) return call.reject(new HardwareError(-32600));
+    let selected = this.selected;
+    if (result && this.negotiates(expected)) {
+      selected = this.versions().find(candidate => candidate === result.version);
+      if (!selected) return call.reject(new HardwareError(-32001));
+    }
+    if (!validMessage(message, selected)) return call.reject(new HardwareError(-32600));
     if (error) return call.reject(new HardwareError(error.code));
-    if (!result || !validResult(expected, result)) return call.reject(new HardwareError(-32600));
+    if (!result || !validResult(expected, result, selected)) return call.reject(new HardwareError(-32600));
+    this.selected = selected;
     call.resolve(result);
   }
 

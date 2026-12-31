@@ -2,12 +2,33 @@
 
 Der Simulator funktioniert auch ohne iPad oder Broker. **Start, Pause und Stopp gelten nur für die Simulation.** Auf dem CyberPi läuft das übertragene Programm eigenständig. Es kann direkt nach dem Übertragen starten. Auch das Trennen der Verbindung und das Schließen des Browsers halten den echten Roboter nicht an. Benutze für den ersten Versuch ein Programm ohne Motorbefehle.
 
+## Zwei Verbindungen zum Broker
+
+Die Toolbox bleibt auf HTTPS. In der iPad-App funktioniert die direkte Verbindung über WebKit ohne Broker. Am Computer brauchst du einen lokalen Broker und eine iPad-App im selben Netz. Die beiden Adressen können unterschiedliche Protokolle haben.
+
+| Verbindung | Beispiel für ein vertrauenswürdiges Netz | Beispiel mit TLS |
+| --- | --- | --- |
+| Browser zum Broker auf dem Computer oder Terminalserver | `ws://127.0.0.1:8765` (Standard) | `wss://localhost:8765` |
+| iPad zum Broker im lokalen Netz | `ws://192.168.1.23:8766` | `wss://broker.schule.example:8766` |
+
+**Unverschlüsselt** bedeutet, dass auf diesem Weg jemand Kopplungsdaten, Sitzungsschlüssel, Programme, Befehle und Ausgaben mitlesen oder verändern kann. WS benötigt kein Zertifikat. Nutze es nur in ausdrücklich vertrauenswürdigen Netzen wie einem isolierten Unterrichtsnetz. Eine private IP-Adresse allein genügt dafür nicht. Verwende in gemeinsam genutzten oder unbekannten Netzen WSS für beide Verbindungen.
+
 ## Verbinden und beobachten
 
-1. Öffne das Tablet-Symbol in der oberen Leiste. In der iPad-App wählst du **App verbinden**. Am Computer wählst du **iPad verbinden** und **Kopplung starten**. Erlaube bei Bedarf den Zugriff auf das lokale Netzwerk. Scanne den Code mit der mBot2-App. Alternativ zeigt **Manuell koppeln** die Angaben für die Eingabe am iPad. Halte den Code geheim. Mit **Code erneuern** verliert der alte Code seine Gültigkeit.
+1. Öffne das Tablet-Symbol in der oberen Leiste. In der iPad-App wählst du **App verbinden**. Am Computer wählst du **iPad verbinden**, prüfst die Browser-Adresse und wählst **Kopplung starten**. Erlaube bei Bedarf den Zugriff auf das lokale Netzwerk. Prüfe die angezeigte iPad-Adresse und scanne den Code mit der mBot2-App. Alternativ zeigt **Manuell koppeln** die Angaben für die Eingabe am iPad. Halte den Code geheim. Mit **Code erneuern** verliert der alte Code seine Gültigkeit.
 2. Tippe auf **Roboter suchen**. Beende die Suche oder warte, bis sie endet. Vergleiche Name und Kennung mit deinem Roboter. Die Signalstärke allein reicht bei mehreren Robotern im Raum nicht aus. Wähle **Verbinden** in der passenden Zeile.
 3. Mit **Ausgabe starten** kannst du ein laufendes Programm beobachten. Schließe das Fenster mit dem Kreuz und öffne in der Simulation **Programmausgabe → Roboter**. Unter **Optionen** kannst du Zeitstempel einblenden, Text kopieren oder die Anzeige leeren. **System** zeigt den Verbindungs- und Übertragungsverlauf. Während einer Unterbrechung können Zeilen fehlen.
 4. Zum Beenden öffne das Tablet-Symbol erneut. **Roboter trennen** gibt den Roboter frei. **Verbindung beenden** beendet auch die Verbindung zur App. Bei einer kurzen Unterbrechung kannst du im gleichen Tab **Erneut verbinden** wählen. Nach Ablauf der Sitzung oder Neuladen der Seite musst du neu koppeln.
+
+## Wenn die Kopplung scheitert
+
+Der Browser meldet häufig nur, dass die Verbindung fehlgeschlagen ist.
+
+- Prüfe, ob der Broker auf dem Computer oder im richtigen Raum auf dem Terminalserver läuft. Vergleiche Protokoll und Port mit der Konfiguration.
+- Prüfe in den Website-Berechtigungen, ob der Browser auf das lokale Netzwerk bzw. den eigenen Rechner zugreifen darf. Starte die Kopplung danach erneut.
+- Sperrt der Browser WS auf einer HTTPS-Seite als gemischten Inhalt, frage nach einem WSS-Zugang. Schalte keine Schutzfunktionen ab. Bei WSS müssen Zertifikatskette und Hostname oder IP-Adresse zum jeweiligen Ziel passen.
+- Lass die Freigabe am Broker prüfen. Er muss beim Verbindungsaufbau den genauen Ursprung der Toolbox (Origin mit Schema, Host und effektivem Port) sowie die lokale Zieladresse samt Port (Host) prüfen. Die Freigabe gilt für den gesamten Ursprung.
+- Falls der Code erscheint, aber das iPad keine Verbindung bekommt, prüfe die LAN-Adresse, die Netzfreigabe der App und die Gültigkeit des Codes. Bei WS benötigen alle Beteiligten Version 0.2.0.
 
 ## Programm übertragen
 
@@ -17,14 +38,18 @@ Bestätige am iPad nur, wenn der richtige Roboter ausgewählt ist und das bisher
 
 ## Ansichten mit synthetischen Testdaten
 
+[Kopplung am Computer](../screenshots/hardware-broker.png) · [Browser und iPad über WS](../screenshots/hardware-ws.png) · [WSS im Browser und WS am iPad](../screenshots/hardware-endpoints.png)
+
 [Roboterauswahl](../screenshots/hardware-discovery.png) · [Übertragung](../screenshots/hardware-upload.png) · [Ausgabe auf dem Tablet](../screenshots/hardware-console.png) · [Schmale Ansicht](../screenshots/hardware-narrow.png)
 
 ## Schnittstellen und Datenschutz
 
-- Grundlage ist [mbot2_protocol 0.1.0, Stand b31f947](https://github.com/pmg-meine/mbot2_protocol/tree/b31f9470849d6ba2419c0f74a2c3c1d1d389ff62). Unter `protocol/v0.1.0` liegen die JSON-Schemas, die Übergangstabelle aus `spec` und ausgewählte Testdaten aus `examples` dieses Stands. Bei einem Versionswechsel die Dateien zusammen aktualisieren und die Tests erneut ausführen. Die Versionsaushandlung bietet ausschließlich 0.1.0 an.
+- Grundlage ist [mbot2_protocol 0.2.0 aus PR #4](https://github.com/pmg-meine/mbot2_protocol/tree/8738cdb45cce14477510eadcfdbdf77a1c240720). [protocol.lock.json](protocol/protocol.lock.json) hält die Commit-IDs fest. Unter `protocol/v0.2.0` liegen Spezifikation, Schemas und Testdaten. Aktualisiere sie zusammen und prüfe alle Szenarien und Adressfälle.
+- WS bietet ausschließlich 0.2.0 an. Für bestehende WSS- und WebKit-Installationen bleibt [0.1.0](https://github.com/pmg-meine/mbot2_protocol/tree/b31f9470849d6ba2419c0f74a2c3c1d1d389ff62) mit eigenen Schemas verfügbar. Bei einer Brokersitzung sind Wiederaufnahme und `bridge.hello` an die ausgehandelte Version gebunden. Die Wiederaufnahme nutzt dieselbe Browser-Adresse. Bei Fehlern gibt es keinen automatischen Wechsel von WSS auf WS.
 - `MbotClient` ordnet Antworten über eindeutige IDs zu, begrenzt offene Anfragen auf 32 und wartet höchstens zehn Sekunden. Die lokal gebündelte MIT-Bibliothek `@cfworker/json-schema` prüft die originalen Schemas (Draft 2020-12) einschließlich der methodenspezifischen Ergebnisse. So entfällt ein zweiter, handgeschriebener Satz von Prüfregeln. Die Schema-URLs dienen nur als Schlüssel. Es werden keine Schemas aus dem Netzwerk geladen. Die vorhandene Bibliothek `qrcode` erzeugt das Bild lokal.
 - `HardwareSession` verwaltet genau eine Verbindung pro Werkzeuginstanz. Sie trennt Verbindung, Roboterwahl, Ausgabe und Übertragung von der Simulationslaufzeit. Der Tab hält Sitzungsschlüssel ausschließlich im Arbeitsspeicher. Bei erfolgreicher Wiederaufnahme wechselt der Schlüssel. Eine erneute Aushandlung liest den Status von App, Roboter und offener Übertragung und abonniert die Ausgabe bei Bedarf neu. Es gibt keine automatische Suche nach lokalen Diensten.
-- Der Browser verbindet sich ausschließlich per WSS mit der Loopback-Adresse des Terminalservers. Standard ist `wss://localhost:8765`. Unter **Lokaler Broker** sind auch andere Ports sowie `127.0.0.1` und `[::1]` möglich. Der QR-Code enthält ausschließlich das vom Broker gelieferte Kopplungsobjekt v1 mit der separaten LAN-Adresse. Am Broker müssen beide Zertifikate vertrauenswürdig sein. Browser-Ursprung und Host müssen dort geprüft und die Berechtigungen jeder Sitzung getrennt verwaltet werden. Die App prüft die zulässigen Netzwerkziele. Der lokale Broker kann Programmtext und Ausgaben lesen. Keine Inhalte, Codes oder Schlüssel protokollieren.
+- Nur **Kopplung starten** öffnet die erste Browser-Verbindung. Erlaubt sind `ws://` und `wss://` mit `127.0.0.1`, `localhost` oder `[::1]` und einem dezimalen Port von 1 bis 65535 ohne führende Nullen. Zusätze wie Pfade, Anmeldedaten oder Abfrageparameter sind ausgeschlossen.
+- Für QR-Code und manuelle Eingabe gilt das [Kopplungsobjekt v1](protocol/v0.2.0/spec/pairing.md) mit der unveränderten Adresse des Brokers für das iPad. Der Browser prüft Schreibweise und IP-Adressen. Er löst diesen Namen nicht auf und öffnet keine Verbindung dorthin. Für WS sind nur private IPv4-Adressen (RFC 1918) und lokale IPv6-Adressen aus `fc00::/7` zulässig. Broker und iPad müssen auch alle DNS-Antworten prüfen. Die App muss vor dem Senden der Zugangsdaten die tatsächliche Gegenstelle und den Port prüfen. Keine Inhalte, Codes oder Schlüssel protokollieren.
 - Für WKWebView gilt als abzustimmende Adapterkonvention `window.webkit.messageHandlers.mbot2.postMessage(objekt)`. Antworten kommen als Rückgabe oder Promise oder über ein Fensterereignis `mbot2:message` mit der Nachricht in `CustomEvent.detail` (Objekt oder JSON-Text). Benachrichtigungen nutzen dasselbe Ereignis. Bei Kanalverlust sendet die App `mbot2:disconnect`. Die App muss nur das vertrauenswürdige Hauptdokument zulassen, den Kanal bei Navigation freigeben und die native Bestätigung erzwingen. Diese Namen gehören zum Adapter und sind im gemeinsamen Nachrichtenprotokoll nicht festgelegt. Beim erneuten Verbinden fragt der Client den aktuellen Status ab.
 - Die Konsole bündelt Aktualisierungen alle 100 ms. Maximal 65.536 ausstehende UTF-8-Bytes und 1.024 Fragmente, 200 Roboterzeilen und 100 Systemmeldungen bleiben im Arbeitsspeicher. Verlorene Bytes werden angezeigt. Inhalte werden als Text dargestellt. Nur **Kopieren** schreibt die gewählte Ausgabe in die Zwischenablage.
 
@@ -33,6 +58,6 @@ Bestätige am iPad nur, wenn der richtige Roboter ausgewählt ist und das bisher
 Mit `npm run dev` steht im Verbindungsfenster **Testmodus ohne Hardware** bereit. Er simuliert die Kopplung, mehrere Roboter, eine native Entscheidung und Konsolenausgaben ohne Netzwerk. Wähle auch Ablauf, Ablehnung, Abbruch, Verbindungsfehler, Unterbrechung und unbestätigten Start. Für den automatischen Durchlauf nutze `npm test -- src/tools/mbot2/hardware`. Die Screenshots zeigen Testdaten. Folgende Prüfungen mit echter Hardware stehen aus.
 
 1. **Direkt auf dem iPad** – Öffne die bereitgestellte Seite im WKWebView und verbinde die App. Prüfe, dass kein QR-Code und keine Brokeranfrage erscheinen. Verweigere Bluetooth, erlaube es anschließend und prüfe die Statusanzeige. Lade die Seite neu und verbinde erneut. Vergleiche die angezeigte Verbindung mit der App.
-2. **Über den Broker** – Verwende zwei Windows-Sitzungen am gleichen Terminalserver mit zwei iPads und zwei Robotern. Prüfe im Browser zuerst den reinen Simulationsbetrieb ohne lokale Anfragen. Starte beide Kopplungen. Prüfe unterschiedliche Codes, den LAN-Endpunkt, Ablauf, Erneuerung und manuelle Eingabe. Ein alter Code darf keinen Zugang mehr gewähren. Kopple jeweils nur das zugehörige iPad.
+2. **Über den Broker** – Verwende zwei Windows-Sitzungen am gleichen Terminalserver mit zwei iPads und zwei Robotern. Prüfe im Browser zuerst den reinen Simulationsbetrieb ohne lokale Anfragen. Prüfe die gehostete HTTPS-Seite in Chromium und Firefox mit erteilter und verweigerter lokaler Netzwerkfreigabe. Teste beide Adresspaare aus der Tabelle sowie eine gemischte Konfiguration. Prüfe die Warnung für jeden WS-Weg und einen WSS-Fehler ohne Wechsel zu WS. Starte beide Kopplungen. Prüfe unterschiedliche Codes, den LAN-Endpunkt, Ablauf, Erneuerung und manuelle Eingabe. Ein alter Code darf keinen Zugang mehr gewähren. Kopple jeweils nur das zugehörige iPad.
 3. **Auf beiden Wegen** – Suche und stoppe die Suche, wähle gezielt den zweiten Roboter und beobachte dessen bestehendes Programm. Prüfe die Zuordnung der Ausgabe auch bei gleichen Gerätenamen. Teste zunächst eine Ablehnung und einen Abbruch. Übertrage anschließend das Blockly-Beispiel und einen ungespeicherten MicroPython-Text mit Umlauten. Vergleiche Vorschau, exportierte Datei und empfangenen Text. Prüfe die Bestätigung am Gerät, Fortschritt, Ergebnis und Konsolenausgabe. Währenddessen dürfen Simulation und Editor unabhängig funktionieren.
 4. **Unterbrechungen** – Unterbrich Bluetooth und danach separat das Netz vor und nach der Dateibestätigung. Prüfe die Wiederaufnahme innerhalb der Frist, den Ablauf danach und die explizite Trennung. Achte auf doppelte Übertragungen, veraltete Anzeigen und Ausgaben aus der jeweils anderen Sitzung. Prüfe mit einem reinen Ausgabeprogramm, dass Simulationsstopp und Browserende den CyberPi nicht anhalten.

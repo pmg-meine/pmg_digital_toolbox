@@ -1,0 +1,153 @@
+[
+  {
+    "endpoint": "wss://localhost:8765",
+    "from": "client",
+    "to": "broker",
+    "message": {"jsonrpc": "2.0", "id": "r1", "method": "session.create", "params": {"versions": ["0.2.0"]}}
+  },
+  {
+    "from": "broker",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": "r1",
+      "result": {
+        "sessionId": "room-7",
+        "version": "0.2.0",
+        "graceSeconds": 60,
+        "expiresIn": 3600,
+        "maxMessageBytes": 262144,
+        "resumeToken": "ZXhhbXBsZS1jbGllbnQtcHJpdmF0ZS0x",
+        "pairing": {
+          "version": 1,
+          "type": "mbot2-pairing",
+          "endpoint": "wss://room1.school.example:8766",
+          "sessionId": "room-7",
+          "pairingToken": "ZXhhbXBsZS1wYWlyaW5nLXRva2VuLTE",
+          "expiresIn": 120
+        }
+      }
+    }
+  },
+  {
+    "from": "client",
+    "to": "broker",
+    "message": {"jsonrpc": "2.0", "id": "r3", "method": "session.pairing.renew", "params": {"sessionId": "room-7"}}
+  },
+  {
+    "from": "broker",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": "r3",
+      "result": {
+        "pairing": {
+          "version": 1,
+          "type": "mbot2-pairing",
+          "endpoint": "wss://room1.school.example:8766",
+          "sessionId": "room-7",
+          "pairingToken": "ZXhhbXBsZS1wYWlyaW5nLXRva2VuLTI",
+          "expiresIn": 120
+        }
+      }
+    }
+  },
+  {
+    "endpoint": "wss://room1.school.example:8766",
+    "from": "bridge",
+    "to": "broker",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": "r5",
+      "method": "session.join",
+      "params": {"sessionId": "room-7", "versions": ["0.2.0"], "pairingToken": "ZXhhbXBsZS1wYWlyaW5nLXRva2VuLTI"}
+    }
+  },
+  {
+    "from": "broker",
+    "to": "bridge",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": "r5",
+      "result": {
+        "sessionId": "room-7",
+        "version": "0.2.0",
+        "graceSeconds": 60,
+        "expiresIn": 3600,
+        "maxMessageBytes": 262144,
+        "resumeToken": "ZXhhbXBsZS1icmlkZ2UtcHJpdmF0ZS0x"
+      }
+    }
+  },
+  {
+    "from": "broker",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "session.participantChanged",
+      "params": {"sessionId": "room-7", "role": "bridge", "state": "joined"}
+    }
+  },
+  {
+    "from": "client",
+    "to": "bridge",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": "r8",
+      "method": "bridge.hello",
+      "params": {
+        "versions": ["0.2.0"],
+        "limits": {"maxMessageBytes": 262144},
+        "component": {"name": "Toolbox", "version": "2.1", "platform": "web"}
+      }
+    }
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": "r8",
+      "result": {
+        "version": "0.2.0",
+        "limits": {"maxMessageBytes": 262144},
+        "component": {"name": "Bridge", "version": "1.0", "platform": "iPadOS"},
+        "capabilities": {
+          "features": ["robot", "program.upload", "console", "robot.reconnect"],
+          "languages": ["micropython"],
+          "maxProgramBytes": 65536
+        }
+      }
+    }
+  },
+  {
+    "from": "bridge",
+    "to": "broker",
+    "message": {"jsonrpc": "2.0", "id": "r10", "method": "session.leave", "params": {"sessionId": "room-7"}}
+  },
+  {"from": "broker", "to": "bridge", "message": {"jsonrpc": "2.0", "id": "r10", "result": {}}},
+  {
+    "from": "broker",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "session.participantChanged",
+      "params": {"sessionId": "room-7", "role": "bridge", "state": "left"}
+    }
+  },
+  {
+    "from": "client",
+    "to": "broker",
+    "message": {"jsonrpc": "2.0", "id": "r13", "method": "session.close", "params": {"sessionId": "room-7"}}
+  },
+  {"from": "broker", "to": "client", "message": {"jsonrpc": "2.0", "id": "r13", "result": {}}},
+  {
+    "from": "broker",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "session.closed",
+      "params": {"sessionId": "room-7", "reason": "closed"}
+    }
+  }
+]

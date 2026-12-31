@@ -151,7 +151,9 @@ export function Help() {
       Probiere das Beispiel „CyberPi bedienen“ und öffne das CyberPi-Symbol neben dem Szenario.
       Drücke A, B oder die Mitte des Joysticks. Die Hardwarefunktionen sind nur teilweise nachgebildet.</p>
     <p>Für einen echten mBot2 öffnest du das Tablet-Symbol. Am Computer koppelst du zuerst ein
-      iPad per QR-Code. Suche deinen Roboter, prüfe die Kennung und wähle „Verbinden“.
+      iPad per QR-Code. Prüfe die Adressen für Browser und iPad. Nutze unverschlüsselte
+      Verbindungen nur in einem vertrauenswürdigen Netz.</p>
+    <p>Suche deinen Roboter, prüfe die Kennung und wähle „Verbinden“.
       Mit „Ausgabe starten“ kannst du unter „Programmausgabe“ die Quelle „Roboter“ mitlesen.</p>
     <p>Mit dem Pfeil nach oben öffnest du „Auf Roboter übertragen“. Prüfe den Quelltext
       und bestätige auf dem iPad. Das Programm kann sofort starten. Stopp in der Simulation,
