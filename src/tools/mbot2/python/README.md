@@ -78,9 +78,43 @@ C, M und S bezeichnen dokumentierte Schnittstellen, R eine Ableitung aus Beispie
 
 Die [WebAssembly-Portierung von MicroPython 1.26.1](https://github.com/micropython/micropython/tree/v1.26.1/ports/webassembly) enthält eine JavaScript-Brücke. Für die Schulumgebung verwenden wir denselben Interpreterkern mit einem reduzierten Port in [scripts/mbot2-micropython](../../../../scripts/mbot2-micropython). Der Build schließt JS-Proxys, native Codeerzeugung, externe Importe und Dateisystem aus. Der Worker lädt sein Wasm von derselben Website. Programme können über die vier Hostfunktionen ausschließlich Zahlen lesen und schreiben, Text ausgeben und einen Takt anfordern. Die Schnittstelle hat keinen Zugriff auf DOM, Speicher des Browsers, Netzwerk oder Hostdateien. Es gibt keine Übersetzung von Python nach JavaScript.
 
-Jeder Start erzeugt einen eigenen Modul-Worker mit 2 MiB Python-Heap. Die Firmware-Module werden vor dem Quelltext geladen. Der Interpreter meldet Fehler mit Zeile aus main.py, deutschem Hinweis und ursprünglicher Diagnose. Die Ausgabe hält höchstens 100 Zeilen mit je 512 Zeichen. Alle Daten bleiben flüchtig. CodeMirror und die Laufzeit laden bei Bedarf. Der Blockly-Start verwendet während der Umstellung weiterhin den bisherigen JavaScript-Interpreter mit Blockmarkierung. Vorschaukopien und handgeschriebene Programme verwenden denselben MicroPython-Pfad.
+Jeder Start erzeugt einen eigenen Modul-Worker mit 2 MiB Python-Heap. Die Firmware-Module werden vor dem Quelltext geladen. Der Interpreter meldet Fehler mit Zeile aus main.py, deutschem Hinweis und ursprünglicher Diagnose. Die Ausgabe hält höchstens 100 Zeilen mit je 512 Zeichen. Alle Daten bleiben flüchtig. CodeMirror und die Laufzeit laden bei Bedarf. Blockly erzeugt denselben Text für Start, Vorschau, Editor, Datei und beide Übertragungswege. Beide Oberflächen nutzen denselben Interpreter, dieselbe Firmware und dasselbe CyberPi-Bedienfeld.
 
 `bridge.ts` verbindet die Module über die öffentliche RobotAPI mit der Simulation. Nach einer expliziten Warteanforderung oder 1.000 Schleifen- bzw. Rückkehrprüfungen gibt der Interpreter mit Emscripten Asyncify an den Worker zurück. Je Antwort übernimmt der Simulator die Befehle, rechnet genau einen Schritt von 1/60 s und sendet neue Sensorwerte. Bei langsamem Gerät vergeht weniger simulierte Zeit. Pause hält die nächste Antwort zurück. Stopp, Kollision, Reset oder Verlassen des Werkzeugs beenden den Worker auch bei Endlosschleifen. Der Austausch per Nachrichten braucht weder SharedArrayBuffer noch Cross-Origin-Isolation oder JSPI. Benötigt werden WebAssembly und Modul-Worker. Ein realer Test auf iPadOS, macOS Safari und in WKWebView steht aus.
+
+### Wie die Markierung funktioniert
+
+Starte das Blockly-Beispiel **Geradeaus fahren** und drücke während der Fahrt auf **Pause**. Der [markierte Warteblock](../screenshots/blockly-pause.png) zeigt, wo das Programm weiterläuft. Bei einer [Division durch null](../screenshots/blockly-error.png) bleibt der Rechenblock markiert. Öffne **Fehler** oder **Programmausgabe**, um die Ursache zu lesen.
+
+Der Port umschließt mit `MICROPY_WRAP_MP_EXECUTE_BYTECODE` die Ausführung eines Bytecode-Rahmens. Bei aktivierter Markierung hält er den innersten Aufruf aus `main.py` fest. Nach dessen Rückkehr ist wieder der aufrufende Rahmen aktiv. Bei einer Wartezeit in der Firmware bleibt deshalb die Aufrufstelle im eigenen Programm sichtbar. Nur beim ohnehin fälligen Taktaustausch liest `current_line` die Zeilentabelle des Bytecodes nach dem Vorbild von `py/vm.c`. Der Texteditor verzichtet auf diese Abfrage. Bei Fehlern liefert der letzte Eintrag für `main.py` im Traceback die Zeile, auch wenn der Fehler in einem Firmware-Modul auftritt.
+
+Der Worker sendet die Zeile zusammen mit den übrigen Messwerten. Nur die Blockly-Oberfläche kennt die [Zuordnung zu den Blöcken](../README.md#one-program-for-simulation-and-hardware). Sehr kurze Anweisungen können zwischen zwei Takten liegen. Eine Pause hält die Markierung fest. Es gibt weder künstliche Wartezeiten noch ein wachsendes Ausführungsprotokoll. Die Zeilentabelle enthält keine Spalten. Bei mehreren möglichen Ausdrücken auf einer Zeile bleibt die zugehörige Anweisung markiert.
+
+### Unterschiede beim Umstieg
+
+- Für beide Räder bedeutet eine positive Zahl in Blockly Vorwärtsfahrt. Der Generator spiegelt EM2 bei Drehzahl und Encoder und kehrt die z-Achse für den Uhrzeigersinn der Karte um. Die Firmware liefert gerundete Encoderwinkel und mindestens 3 cm Ultraschallabstand. Die Helligkeit durchläuft die ganzzahlige Prozentskala der Firmware und wird wieder auf 0 bis 255 umgerechnet. Das kann Zwischenwerte verändern.
+- Es gelten die Rechenregeln von MicroPython. Beispielsweise ergibt `5 / 2` den Wert `2.5`, `round(2.5)` ergibt `2`, und Division durch null löst eine Ausnahme aus. Logische Werte erscheinen als `True` und `False`. Variablen beginnen mit `None`. Der Änderungsblock verwendet bei fehlendem Zahlenwert null und benötigt kein Desktop-Modul. Winkel für die trigonometrischen Blöcke stehen in Grad.
+- Eine Wartezeit von null gibt im Simulator einen Takt frei. Bei reinen Rechenschleifen entscheidet das VM-Budget, wann neue Sensorwerte eintreffen. Für ein bestimmtes Messintervall verwende eine explizite Wartezeit. Reale Laufzeiten, Schlupf und Sensortoleranzen können abweichen. Ein Simulationsstopp beendet kein Programm auf dem Roboter.
+
+### Messungen zur Umstellung
+
+Linux-VM, gemeldete CPU Intel Core i7-6700HQ, Node 22.22.1, Vitest 4.1.12. Vor dem Entfernen des bisherigen Interpreters wurden die Programme aus dem Stand `3ad654b` und die neuen Programme direkt gegen dieselbe Simulation ausgeführt. Pro Variante ein Aufwärmlauf und sieben Messläufe, Median in Millisekunden. Gemessen wurde mit `performance.now()` vom Start des Interpreters bis zum letzten Takt einschließlich Initialisierung und Sensorabfragen. Die Programme waren bereits erzeugt. Der Test benutzte die lokale Wasm-Datei ohne Worker-Transport, Darstellung oder Echtzeitbegrenzung.
+
+| Programm | Takte | Bisher | MicroPython ohne Markierung | MicroPython mit Markierung |
+|---|---:|---:|---:|---:|
+| Leer (Initialisierung und Ende) | 0 | 18,41 | 19,92 | 17,15 |
+| Geradeaus | 120 | 13,36 | 16,67 | 35,00 |
+| Abstand ausgeben | 0 | 11,05 | 16,78 | 12,48 |
+| Quadrat | 608 | 13,21 | 31,36 | 30,82 |
+| Hindernis | 270 | 14,62 | 18,78 | 18,48 |
+| Linie bis zum Ziel | 656 | 40,06 | 98,79 | 100,61 |
+| Zwei Schleifen, 20 × 30 Durchläufe | 600 | 23,08 | 53,89 | 50,74 |
+
+Die letzte Messung setzte beide Motoren auf null, gab pro Durchlauf den Ultraschallwert aus und wartete 16 ms. Beim Linienprogramm entsprechen 10,93 simulierte Sekunden rund 101 ms Rechenzeit mit Markierung. Das ist etwa 2,5-mal so lange wie zuvor. Der Aufwand für Firmware und Austausch pro Takt fällt besonders bei häufigen Sensorabfragen auf. Die zusätzliche Zeilenabfrage kostete dort rund 2 %. Kurze Messungen schwankten stärker. Beim Geradeausfahren entfielen mit Markierung bereits 21 ms auf den Start bis zur ersten Motorantwort, ohne Markierung 10 ms. Die Werte sind keine Garantie für Schulgeräte.
+
+Beim Linienprogramm meldete Node für den gesamten Testprozess bisher 49 ms CPU-Zeit, jetzt 104 ms mit Markierung. Die mediane Änderung des residenten Speichers pro Lauf betrug 0 bzw. 0,38 MiB. Diese Prozesswerte enthalten auch Speicherverwaltung und Testbetrieb. Sie messen keinen isolierten Spitzenverbrauch des Workers.
+
+Im lokalen Produktionsbuild unter dem Pages-Pfad betrug die Zeit vom Startklick bis zur sichtbaren Motordrehzahl bei fünf Starts mit Zurücksetzen im Median 62 ms zuvor und 67 ms mit Markierung (Chromium 161, Playwright, 1440 × 900). Firefox 162 und WebKit 27.2 erreichten mit Markierung bei 1024 × 768 jeweils 127 und 101 ms. Für zwei Sekunden Fahrt wurden in jedem Browser 120 Taktantworten und eine Abschlussmeldung empfangen, zuvor lief die Blockausführung ohne Worker. Die Markierung benötigt keine zusätzlichen Nachrichten. Im abschließenden Test des Produktionsbuilds erreichten Chromium, Firefox und WebKit das Ziel im Linienparcours nach 11,06 bis 11,17 Sekunden ab Startklick bei rund 11 Sekunden simulierter Zeit. Die sechs Beispiele stimmten bei Position, Orientierung, Drehzahlen, Encodern, Sensoren, Ausgabe, Zeit und Missionsstatus überein. Die Referenzwerte stehen in `interpreter.test.ts`.
 
 ## Interpreter neu bauen
 
@@ -92,6 +126,6 @@ cp .mp-check/build/micropython.mjs .mp-check/build/micropython.wasm src/tools/mb
 npm test -- src/tools/mbot2/python
 ```
 
-SHA-256 der ausgelieferten Wasm-Datei ist `103efe10503185370f954855c12aa8c512a633fc4bcf06c82aa02295ba89d5e9`.
+SHA-256 der ausgelieferten Wasm-Datei ist `50c7c50cd926c74381f9fab0eeb44e9b302552cfac2451b44a80aabbc133e9c2`.
 
 Lizenztexte und Urheberhinweise stehen in [mbot2-third-party-licenses.txt](../../../../public/mbot2-third-party-licenses.txt). Bei Updates auch die Wasm-Importe, die Ausschlüsse in `mpconfigport.h` und das Verhalten bei Endlosschleifen erneut prüfen.

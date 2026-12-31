@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { SettingsDropdown } from '../Controls';
 import { useHardware } from './context';
 import { MonitorButton } from './HardwareControls';
-import type { ProgramFeedback } from '../blockly/program';
+import type { ProgramFeedback } from '../program';
 
 export const ProgramOutput = memo(function ProgramOutput({ message, output = [], outputCount = output.length }: ProgramFeedback) {
   const { session, state } = useHardware();

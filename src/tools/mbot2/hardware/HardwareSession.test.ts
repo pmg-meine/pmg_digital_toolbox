@@ -284,13 +284,13 @@ it('uploads the Blockly preview unchanged and enforces the negotiated byte limit
     Blockly.serialization.workspaces.load(examples.distance.state, workspace);
     const { hardware, requests } = await connected();
     const connection = hardware.read().connection!;
-    const program = snapshot(connection, 'Blockly', () => generatePython(workspace));
+    const program = snapshot(connection, 'Blockly', () => generatePython(workspace).source);
     await hardware.upload(snapshot(connection, 'MicroPython', () => 'ü'.repeat(32769)));
     expect(hardware.read().error).toMatch(/Grenze|grenze/);
     await hardware.upload(program);
     const uploads = requests().filter(r => r.method === 'program.upload');
     expect(uploads).toHaveLength(1);
-    expect(uploads[0].params.source).toBe(generatePython(workspace));
+    expect(uploads[0].params.source).toBe(generatePython(workspace).source);
   } finally {
     workspace.dispose();
   }

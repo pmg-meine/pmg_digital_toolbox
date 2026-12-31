@@ -6,9 +6,32 @@ import { FloatingOutput } from './Readings';
 import { WindowMode } from './OutputWindow';
 import Mbot2 from './Mbot2';
 import type { VisualizationProps } from './viewTypes';
+import { emptyPanel, type Frame } from './python/bridge';
 import { stubResizeObserver } from './resizeObserverStub';
 
-beforeEach(() => { stubResizeObserver(); });
+class SimulationWorker {
+  static runs: SimulationWorker[] = [];
+  onmessage?: (event: { data: Frame }) => void;
+  terminate = vi.fn();
+  private steps = 0;
+
+  constructor() { SimulationWorker.runs.push(this); }
+
+  postMessage = vi.fn(() => {
+    const status = this.steps === 30 ? 'finished' : 'running';
+    this.onmessage?.({ data: {
+      status, message: status === 'finished' ? 'Programm beendet.' : '',
+      executionLocations: status === 'finished' ? [] : [{ filename: 'main.py', line: 4 }],
+      motors: [50, -50], resets: [], panel: emptyPanel, output: this.steps++ ? [] : ['Startwert'],
+    } });
+  });
+}
+
+beforeEach(() => {
+  stubResizeObserver();
+  SimulationWorker.runs = [];
+  vi.stubGlobal('Worker', SimulationWorker);
+});
 
 function click(name: string) {
   fireEvent.click(screen.getByRole('button', { name }));
@@ -109,28 +132,15 @@ it('switches visualization modes during execution without resetting telemetry or
 });
 
 vi.mock('./blockly/BlocklyWorkspace', async () => {
-  const { forwardRef, useEffect, useImperativeHandle, useRef } = await import('react');
-  const { RobotProgram } = await import('./blockly/program');
+  const { forwardRef, useEffect, useImperativeHandle } = await import('react');
   type Handle = import('./blockly/BlocklyWorkspace').ProgrammingHandle;
-  type Feedback = import('./blockly/program').ProgramFeedback;
+  const source = () => 'import time, mbot2\nprint("Startwert")\nmbot2.forward(50)\ntime.sleep(0.5)';
   return {
     default: forwardRef<Handle, {
       onReady: (ready: boolean) => void;
-      onFeedback: (feedback: Feedback) => void;
-    }>(function TestWorkspace({ onReady, onFeedback }, ref) {
-      const program = useRef(new RobotProgram(onFeedback));
+    }>(function TestWorkspace({ onReady }, ref) {
       useEffect(() => { onReady(true); }, [onReady]);
-      useImperativeHandle(ref, () => ({
-        getPython: () => 'print("Startwert")',
-        start() {
-          program.current.start('printValue("Startwert"); setMotors(50, 50); waitSeconds(0.5); stopMotors();');
-          return true;
-        },
-        tick: api => program.current.tick(api),
-        pause: () => program.current.pause(),
-        resume: () => program.current.resume(),
-        stop: api => program.current.stop(api),
-      }), []);
+      useImperativeHandle(ref, () => ({ getPython: source, prepareRun: source }), []);
       return <div data-testid="blockly-workspace" />;
     }),
   };
@@ -340,7 +350,7 @@ it('expires floating lines independently after three seconds even when paused or
   vi.useFakeTimers();
   const print = (outputCount: number, output: string[]) =>
     <WindowMode.Provider value="fullscreen">
-      <FloatingOutput feedback={{ status: 'paused', message: '', block: null, outputCount, output }} />
+      <FloatingOutput feedback={{ status: 'paused', message: '', executionLocations: [], outputCount, output }} />
     </WindowMode.Provider>;
   const { rerender } = render(print(100, ['Wert']));
   act(() => { vi.advanceTimersByTime(1800); });
@@ -352,4 +362,28 @@ it('expires floating lines independently after three seconds even when paused or
   act(() => { vi.advanceTimersByTime(1800); });
   expect(screen.queryByText('Ende')).toBeNull();
   expect(screen.queryByText('Wert')).toBeNull();
+});
+
+it('releases pending workers on reset, scenario and language changes and teardown', async () => {
+  vi.useFakeTimers();
+  await renderSimulator();
+  const runs = SimulationWorker.runs;
+  click('Simulation starten');
+  expect(runs[0].postMessage).toHaveBeenCalledWith(expect.objectContaining({ traceExecution: true }));
+  click('Zurücksetzen');
+  expect(runs[0].terminate).toHaveBeenCalledOnce();
+  click('Simulation starten');
+  fireEvent.change(screen.getByLabelText('Szenario'), { target: { value: '1' } });
+  expect(runs[1].terminate).toHaveBeenCalledOnce();
+  click('Simulation starten');
+  const controller = screen.getByLabelText('Steuerung');
+  fireEvent.change(controller, { target: { value: 'python' } });
+  expect(runs[2].terminate).toHaveBeenCalledOnce();
+  click('Simulation starten');
+  expect(runs[3].postMessage).toHaveBeenCalledWith(expect.objectContaining({ traceExecution: false }));
+  fireEvent.change(controller, { target: { value: 'blockly' } });
+  expect(runs[3].terminate).toHaveBeenCalledOnce();
+  click('Simulation starten');
+  cleanup();
+  expect(runs[4].terminate).toHaveBeenCalledOnce();
 });

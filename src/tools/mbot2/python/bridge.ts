@@ -1,3 +1,4 @@
+import type { ExecutionLocation } from '../program';
 import { simulationStep } from '../runtime';
 import { robotModel, type RobotAPI } from '../simulation';
 
@@ -7,12 +8,14 @@ export interface PanelState {
 }
 
 export interface Frame {
+  executionLocations: readonly ExecutionLocation[];
   motors: [number, number];
   resets: number[];
   panel: PanelState;
   output: string[];
   status: 'running' | 'finished' | 'error';
   message: string;
+  errorType?: string;
 }
 
 export const emptyPanel: PanelState = { display: '', leds: [0, 0, 0, 0, 0] };

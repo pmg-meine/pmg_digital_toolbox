@@ -32,3 +32,6 @@ typedef long mp_off_t;
 void poll_vm(void);
 #define MICROPY_VM_HOOK_LOOP poll_vm();
 #define MICROPY_VM_HOOK_RETURN poll_vm();
+
+// Keep the calling user frame accessible while firmware code yields.
+#define MICROPY_WRAP_MP_EXECUTE_BYTECODE(f) inner_execute_bytecode

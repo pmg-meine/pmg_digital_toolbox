@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
+import * as Blockly from 'blockly/core';
+import { examples } from '../blockly/examples';
+import { generatePython } from '../blockly/pythonGenerator';
+import { snapshot } from './upload';
+import { MockTransport } from './MockTransport';
 import { afterEach, expect, it, vi } from 'vitest';
 import { HardwareSession } from './HardwareSession';
-import { hasNativeBridge, WebKitTransport } from './transports';
+import { hasNativeBridge, WebKitTransport, WebSocketTransport } from './transports';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -42,4 +47,53 @@ it.each(['0.1.0', '0.2.0'])('negotiates native %s only on request, restores stat
   session.disconnect();
   window.dispatchEvent(new Event('mbot2:disconnect'));
   expect(session.read().error).toBeUndefined();
+});
+
+it.each(['native', 'broker'])('sends canonical Blockly source through the %s transport', async path => {
+  vi.useFakeTimers();
+  const peer = new MockTransport();
+  const send = vi.spyOn(peer, 'send');
+  const session = new HardwareSession();
+  const workspace = new Blockly.Workspace();
+  try {
+    if (path === 'native') {
+      await peer.connect(text => window.dispatchEvent(new CustomEvent('mbot2:message', { detail: text })), vi.fn());
+      vi.stubGlobal('webkit', { messageHandlers: { mbot2: {
+        postMessage(message: unknown) { peer.send(JSON.stringify(message)); },
+      } } });
+      await session.connect(new WebKitTransport());
+    } else {
+      vi.stubGlobal('WebSocket', class {
+        static OPEN = 1;
+        readyState = 1;
+        bufferedAmount = 0;
+        onopen?: () => void;
+        onmessage?: (event: { data: string }) => void;
+        constructor() {
+          void peer.connect(data => this.onmessage?.({ data }), vi.fn()).then(() => this.onopen?.());
+        }
+        send(text: string) { peer.send(text); }
+        close() { peer.disconnect(); }
+      });
+      await session.connect(new WebSocketTransport());
+      await vi.advanceTimersByTimeAsync(3600);
+    }
+    await session.scan();
+    await vi.advanceTimersByTimeAsync(2000);
+    await session.select('C914');
+    await vi.advanceTimersByTimeAsync(500);
+    Blockly.serialization.workspaces.load(examples.distance.state, workspace);
+    workspace.getBlocksByType('text', false)[0].setFieldValue('  Größe 💡  ', 'TEXT');
+    const { source } = generatePython(workspace);
+    const program = snapshot(session.read().connection!, 'Blockly', () => source);
+    workspace.clear();
+    await session.upload(program);
+    const requests = send.mock.calls.map(([text]) => JSON.parse(text));
+    expect(requests.find(request => request.method === 'program.upload')?.params.source).toBe(source);
+  } finally {
+    workspace.dispose();
+    session.disconnect();
+    peer.disconnect();
+    vi.useRealTimers();
+  }
 });

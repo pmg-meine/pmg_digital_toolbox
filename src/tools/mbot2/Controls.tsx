@@ -144,7 +144,9 @@ export function Help() {
     <p>Wähle ein Szenario und eine Steuerung. Mit Blockly verbindest du deine Blöcke mit dem Startblock.
       Stoppe das Programm vor dem Bearbeiten. Zurücksetzen stellt den Roboter an den Start.</p>
     <p>Mit „gib aus“ unter Ausgabe schreibst du Texte und Messwerte in die Programmausgabe.</p>
-    <p>Mit „MicroPython-Vorschau“ siehst du den Quelltext deiner Blöcke. Öffne eine Kopie im
+    <p>„MicroPython-Vorschau“ zeigt dir den Text, den die Simulation ausführt. Bei einer Wartezeit
+      bleibt der Warteblock markiert. Bei einem Fehler prüfe den markierten Block und die Programmausgabe.
+      Öffne eine Kopie im
       Editor oder wähle unter „Steuerung“ direkt MicroPython. Textänderungen ändern deine Blöcke nicht.
       Lade den Text über „Datei“ als main.py herunter, bevor du die Seite verlässt.</p>
     <p>Start, Pause und Stopp steuern nur die Simulation. Mit print() schreibst du in die Programmausgabe.

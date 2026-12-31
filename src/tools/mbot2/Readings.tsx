@@ -3,7 +3,7 @@ import { useHardware } from './hardware/context';
 import { memo, useContext, useEffect, useState } from 'react';
 import { WindowMode } from './OutputWindow';
 import { Icon, ToolDialog } from './Controls';
-import type { ProgramFeedback } from './blockly/program';
+import type { ProgramFeedback } from './program';
 import { formatHeading } from './viewTypes';
 import type { Snapshot } from './simulation';
 

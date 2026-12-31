@@ -1,18 +1,10 @@
-import { readFileSync } from 'node:fs';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import * as Blockly from 'blockly/core';
 import { examples } from '../blockly/examples';
-import { generatePython } from '../blockly/pythonGenerator';
-import { environments } from '../environments';
+import { executingBlocks, generatePython } from '../blockly/pythonGenerator';
 import { simulationStep } from '../runtime';
-import { Simulation } from '../simulation';
-import { applyFrame, readPins, type Frame } from './bridge';
-import { runMicroPython } from './interpreter';
+import { run } from './runTestProgram';
 import { pythonExamples } from './examples';
-
-const wasm = readFileSync(new URL('./runtime/micropython.wasm', import.meta.url));
-beforeAll(() => vi.stubGlobal('self', { location: { href: '' } }));
-afterAll(() => vi.unstubAllGlobals());
 
 function generate(example: keyof typeof examples) {
   const workspace = new Blockly.Workspace();
@@ -22,46 +14,48 @@ function generate(example: keyof typeof examples) {
   } finally { workspace.dispose(); }
 }
 
-async function run(source: string, environment = 'empty', limit = 1200, buttons = () => 0) {
-  const robot = new Simulation(environments.find(item => item.id === environment)!);
-  const output: string[] = [];
-  let steps = 0;
-  // Withhold the next clock tick to inspect an infinite program.
-  let suspend: (frame: Frame) => void;
-  const suspended = new Promise<Frame>(resolve => { suspend = resolve; });
-  const result = runMicroPython(source, readPins(robot), async frame => {
-    if (++steps >= limit || (environment === 'line' && robot.snapshot().mission === 'Mission erfüllt')) {
-      suspend(frame);
-      return new Promise<number[]>(() => {});
-    }
-    output.push(...frame.output);
-    applyFrame(robot, frame);
-    robot.step(simulationStep);
-    return readPins(robot, buttons());
-  }, wasm);
-  const frame = await Promise.race([result, suspended]);
-  output.push(...frame.output);
-  applyFrame(robot, frame);
-  return { ...frame, output, snapshot: robot.snapshot() };
-}
+// Reference snapshots from the original runner. Stop sampling the line
+// follower on the first successful step, before applying the next command.
+const reference = [
+  // example, environment, ticks, x, y, gyro, left/right encoder, distance
+  ['empty', 'empty', 0, 30, 75, 0, 0, 0, 161.25],
+  ['movement', 'empty', 120, 64.03392, 75, 0, 600, 600, 127.21608],
+  ['distance', 'obstacle', 0, 30, 75, 0, 0, 0, 91.25],
+  ['square', 'empty', 608, 30.52038, 74.49133, 361.73913, 3040, 1760, 160.73410],
+  ['obstacle', 'obstacle', 270, 106.57632, 75, 0, 1350, 1350, 14.67368],
+  ['line', 'line', 656, 150.16704, 95.32690, -1.13043, 2294, 2298, 41.08813],
+] as const;
 
-it('runs the Blockly examples in the actual MicroPython VM', async () => {
-  for (const name of ['empty', 'movement', 'distance', 'square', 'obstacle', 'line'] as const) {
-    const source = generate(name);
-    const result = await run(source, name === 'line' ? 'line' : 'obstacle');
-    expect(result.status, source + result.message).toBe(name === 'line' ? 'running' : 'finished');
-    if (name === 'movement') {
-      expect(source).toContain('mbot2.drive_speed(50, -50)');
-      expect(result.snapshot.time).toBeCloseTo(2);
-      expect(result.snapshot.leftEncoder).toBeCloseTo(600);
-      expect(result.snapshot.rightEncoder).toBeCloseTo(600);
-    }
-    if (name === 'distance') expect(result.output).toEqual(['Abstand in cm', '91.25']);
-    if (name === 'obstacle') expect(result.snapshot.distance).toBeLessThan(15);
-    if (name === 'line') {
-      expect(result.snapshot.collision).toBe(false);
-      expect(result.snapshot.mission).toBe('Mission erfüllt');
-    }
+it.each(reference)('reproduces the %s example with and without tracing', async (
+  name, environment, ticks, x, y, gyro, leftEncoder, rightEncoder, distance,
+) => {
+  const program = generate(name);
+  const lines: number[] = [];
+  const result = await run(program.source, environment, 1200, undefined, frame => {
+    lines.push(frame.executionLocations[0]?.line);
+  });
+  const plain = await run(program.source, environment);
+  expect(plain.executionLocations).toEqual([]);
+  expect(plain.snapshot).toEqual(result.snapshot);
+  expect(result.status, result.message).toBe(name === 'line' ? 'running' : 'finished');
+  expect(result.output).toEqual(name === 'distance' ? ['Abstand in cm', '91.25'] : []);
+  expect(result.snapshot).toMatchObject({
+    left: name === 'line' ? 25 : 0, right: name === 'line' ? 45 : 0, collision: false,
+    mission: name === 'line' || name === 'obstacle' ? 'Mission erfüllt' : 'Noch nicht erreicht',
+  });
+  expect(result.snapshot.sensors.map(sensor => sensor.color)).toEqual(Array(4).fill(name === 'obstacle' ? 'grün' : 'weiß'));
+  const expected = { x, y, gyro, heading: gyro * Math.PI / 180, leftEncoder, rightEncoder, distance, time: ticks * simulationStep };
+  for (const key of Object.keys(expected) as (keyof typeof expected)[]) {
+    expect(result.snapshot[key], key).toBeCloseTo(expected[key], 4);
+  }
+  expect(lines.every(line => program.sourceMap.has(line))).toBe(true);
+  if (name === 'movement') {
+    expect(program.source).toContain('mbot2.drive_speed(50, -50)');
+    expect(lines).toEqual(Array(120).fill(6));
+  }
+  if (name === 'square') {
+    const waits = [...program.sourceMap.keys()].filter(line => program.source.split('\n')[line - 1].includes('time.sleep'));
+    expect(lines).toEqual(Array(4).fill([...Array(120).fill(waits[0]), ...Array(32).fill(waits[1])]).flat());
   }
 });
 
@@ -187,7 +181,7 @@ it('uses MicroPython-compatible arithmetic, variables and German colour names', 
       previous.nextConnection!.connect(print.previousConnection!);
       previous = print;
     }
-    const source = generatePython(workspace);
+    const source = generatePython(workspace).source;
     const result = await run(source);
     expect(result.output, source + result.message).toEqual(['5', 'weiß', '255']);
   } finally { workspace.dispose(); }
@@ -211,4 +205,41 @@ it('runs the text editor examples against the same missions', async () => {
     if (name === 'movement') expect(result.snapshot.time).toBeCloseTo(2);
     else expect(result.snapshot.mission).toBe('Mission erfüllt');
   }
+});
+
+it('samples only user frames across nested calls and firmware waits', async () => {
+  const lines: number[] = [];
+  const result = await run('import time\ndef wait():\n    time.sleep_ms(50)\nwait()\ntime.sleep(0.02)',
+    'empty', 20, undefined, frame => lines.push(frame.executionLocations[0].line));
+  expect(lines).toEqual([3, 3, 3, 5, 5]);
+  expect(result.executionLocations).toEqual([]);
+});
+
+it('bounds tight nested loops and output while tracking the user line', async () => {
+  const result = await run('while True:\n    while True:\n        print("x" * 800)', 'empty', 3, undefined, () => {});
+  expect(result.status).toBe('running');
+  expect(result.executionLocations[0].line).toBeGreaterThanOrEqual(2);
+  expect(result.output).toHaveLength(300);
+  expect(result.output.every(line => line.length === 512)).toBe(true);
+});
+
+it('recovers in a clean VM after memory exhaustion', async () => {
+  const failed = await run('secret = "a"\nprint(secret * 4000000)');
+  expect(failed.message).toMatch(/Speicher.*MemoryError/);
+  expect(failed.executionLocations).toEqual([{ filename: 'main.py', line: 2 }]);
+  expect((await run('print(secret)')).message).toContain('NameError');
+});
+
+it('attributes a firmware error to the Blockly wait that called it', async () => {
+  const workspace = new Blockly.Workspace();
+  try {
+    Blockly.serialization.workspaces.load(examples.movement.state, workspace);
+    const wait = workspace.getBlocksByType('robot_wait', false)[0];
+    wait.getInputTargetBlock('SECONDS')!.setFieldValue(-1, 'NUM');
+    const program = generatePython(workspace);
+    const result = await run(program.source);
+    expect(result.message).toContain('Wartezeit');
+    expect(executingBlocks(program, result.executionLocations, result.errorType)).toEqual([wait.id]);
+    expect(result.snapshot.left).toBe(0);
+  } finally { workspace.dispose(); }
 });

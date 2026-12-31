@@ -82,5 +82,5 @@ export function programEntry(workspace: Blockly.Workspace) {
   for (const block of entries[0].getDescendants(false)) {
     if (!supportedTypes.has(block.type)) throw new Error('Nicht unterstützter Block: ' + block.type);
   }
-  return entries[0].getNextBlock();
+  return entries[0];
 }

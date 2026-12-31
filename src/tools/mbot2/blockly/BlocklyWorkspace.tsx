@@ -4,19 +4,13 @@ import { Icon, ToolDialog } from '../Controls';
 import { toolbox } from './blocks';
 import { examples } from './examples';
 import { exportPython } from '../python/file';
-import { generatePython } from './pythonGenerator';
-import { generateProgram } from './generator';
-import { RobotProgram, type ProgramFeedback } from './program';
+import { executingBlocks, generatePython, type GeneratedProgram } from './pythonGenerator';
+import { idleFeedback, type ProgramFeedback } from '../program';
 import { decodeProgram, encodeProgram, storageKey, type WorkspaceState } from './serialization';
-import type { RobotAPI } from '../simulation';
 
 export interface ProgrammingHandle {
   getPython(): string;
-  start(): boolean;
-  tick(api: RobotAPI): void;
-  pause(): void;
-  resume(): void;
-  stop(api: RobotAPI): void;
+  prepareRun(): string | undefined;
 }
 
 const darkTheme = Blockly.Theme.defineTheme('mbot-dark', {
@@ -37,13 +31,16 @@ function load(workspace: Blockly.WorkspaceSvg, state: WorkspaceState) {
 export default forwardRef<ProgrammingHandle, {
   onFeedback: (feedback: ProgramFeedback) => void;
   onReady: (ready: boolean) => void;
-  activeBlock: string | null;
+  feedback: ProgramFeedback;
   locked: boolean;
   onOpenPython: (source: string) => boolean;
-}>(function BlocklyWorkspace({ onFeedback, onReady, activeBlock, locked, onOpenPython }, ref) {
+}>(function BlocklyWorkspace({ onFeedback, onReady, feedback, locked, onOpenPython }, ref) {
   const host = useRef<HTMLDivElement>(null);
   const workspace = useRef<Blockly.WorkspaceSvg | null>(null);
-  const program = useRef<RobotProgram | null>(null);
+  const run = useRef<GeneratedProgram | null>(null);
+  const cached = useRef<{ key: string; program: GeneratedProgram } | null>(null);
+  const hasError = useRef(false);
+  hasError.current = feedback.status === 'error';
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const lockedRef = useRef(locked);
@@ -53,23 +50,24 @@ export default forwardRef<ProgrammingHandle, {
   const [previewError, setPreviewError] = useState('');
   const file = useRef<HTMLInputElement>(null);
 
+  function currentProgram() {
+    const editor = workspace.current!;
+    const key = encodeProgram(editor);
+    if (cached.current?.key !== key) cached.current = { key, program: generatePython(editor) };
+    return cached.current.program;
+  }
+
   useImperativeHandle(ref, () => ({
-    getPython: () => generatePython(workspace.current!),
-    start() {
-      if (!workspace.current) return false;
+    getPython: () => currentProgram().source,
+    prepareRun() {
       try {
-        program.current = new RobotProgram(onFeedback);
-        program.current.start(generateProgram(workspace.current));
-        return program.current.status === 'running';
+        run.current = currentProgram();
+        return run.current.source;
       } catch (error) {
-        onFeedback({ status: 'error', message: String(error), block: null });
-        return false;
+        run.current = null;
+        onFeedback({ ...idleFeedback, status: 'error', message: 'Programm konnte nicht erzeugt werden. ' + String(error) });
       }
     },
-    tick(api) { program.current?.tick(api); },
-    pause() { program.current?.pause(); },
-    resume() { program.current?.resume(); },
-    stop(api) { program.current?.stop(api); program.current = null; },
   }), [onFeedback]);
 
   useEffect(() => {
@@ -98,14 +96,16 @@ export default forwardRef<ProgrammingHandle, {
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     updateTheme();
     editor.addChangeListener(event => {
-      if (!event.isUiEvent && savingRef.current) {
+      if (event.isUiEvent) return;
+      if (hasError.current && !lockedRef.current) onFeedback(idleFeedback);
+      if (savingRef.current) {
         try { localStorage.setItem(storageKey, encodeProgram(editor)); }
         catch {
           savingRef.current = false;
           setSaving(false);
           const message = 'Lokales Speichern fehlgeschlagen.';
           setMessage(message);
-          if (!lockedRef.current) onFeedback({ status: 'error', message, block: null });
+          if (!lockedRef.current) onFeedback({ status: 'error', message, executionLocations: [] });
         }
       }
     });
@@ -119,14 +119,21 @@ export default forwardRef<ProgrammingHandle, {
     };
   }, [onReady, onFeedback]);
 
-  useEffect(() => { workspace.current?.highlightBlock(activeBlock); }, [activeBlock]);
+  useEffect(() => {
+    const editor = workspace.current;
+    editor?.highlightBlock(null);
+    if (!editor || !run.current) return;
+    for (const id of executingBlocks(run.current, feedback.executionLocations, feedback.errorType)) {
+      editor.highlightBlock(id, true);
+    }
+  }, [feedback.executionLocations, feedback.errorType]);
 
   function replace(state: WorkspaceState) {
     if (!workspace.current) return;
     load(workspace.current, state);
     workspace.current.scroll(0, 0);
     setMessage('');
-    onFeedback({ status: 'idle', message: '', block: null });
+    onFeedback(idleFeedback);
   }
 
   function enableSaving(enabled: boolean) {
@@ -167,7 +174,7 @@ export default forwardRef<ProgrammingHandle, {
       setMessage('Programm geladen.');
     } catch (error) {
       setMessage(String(error));
-      if (!lockedRef.current) onFeedback({ status: 'error', message: String(error), block: null });
+      if (!lockedRef.current) onFeedback({ status: 'error', message: String(error), executionLocations: [] });
     }
   }
 
@@ -201,7 +208,7 @@ export default forwardRef<ProgrammingHandle, {
       <ToolDialog title="MicroPython-Vorschau" trigger={<><Icon name="program" /><span>MicroPython</span></>}
         onOpen={() => {
           try {
-            setPreview(generatePython(workspace.current!));
+            setPreview(currentProgram().source);
             setPreviewError('');
           } catch (error) { setPreviewError(String(error)); }
         }}>

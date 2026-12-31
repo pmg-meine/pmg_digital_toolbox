@@ -1,164 +1,32 @@
 import { expect, it } from 'vitest';
 import * as Blockly from 'blockly/core';
 import { examples } from './examples';
-import { generateProgram } from './generator';
+import { executingBlocks, generatePython } from './pythonGenerator';
 import { decodeProgram, encodeProgram } from './serialization';
-import { RobotProgram, type ProgramFeedback } from './program';
-import { environments } from '../environments';
-import { Simulation } from '../simulation';
-import { SimulationRuntime, simulationStep } from '../runtime';
+import { run } from '../python/runTestProgram';
 
-function codeFor(example: keyof typeof examples) {
+it.each(Object.keys(examples) as (keyof typeof examples)[])('round trips %s without changing source or mappings', example => {
   const workspace = new Blockly.Workspace();
   try {
     Blockly.serialization.workspaces.load(examples[example].state, workspace);
-    const code = generateProgram(workspace);
-    const restored = decodeProgram(encodeProgram(workspace));
-    Blockly.serialization.workspaces.load(restored, workspace);
-    expect(generateProgram(workspace)).toBe(code);
-    return code;
+    const program = generatePython(workspace);
+    expect(generatePython(workspace)).toEqual(program);
+    Blockly.serialization.workspaces.load(decodeProgram(encodeProgram(workspace)), workspace);
+    expect(generatePython(workspace)).toEqual(program);
   } finally { workspace.dispose(); }
-}
-function setup(code: string, environment = 'empty') {
-  const simulation = new Simulation(environments.find(item => item.id === environment)!);
-  const runtime = new SimulationRuntime(simulation);
-  let feedback: ProgramFeedback;
-  const program = new RobotProgram(value => { feedback = value; });
-  program.start(code);
-  const advance = (seconds: number, interval = simulationStep) => {
-    for (let time = 0; time < seconds - 1e-9; time += interval) {
-      if (!runtime.advance(interval, program.tick, () => program.status === 'running')) break;
-    }
-  };
-  return { simulation, program, advance, feedback: () => feedback };
-}
-it('serializes every example and generates runnable ES5 code', () => {
-  for (const example of Object.keys(examples) as (keyof typeof examples)[]) {
-    expect(setup(codeFor(example)).program.status).toBe('running');
-  }
 });
-it('executes a movement example using simulated waiting and stops on completion', () => {
-  const run = setup(codeFor('movement'));
-  run.advance(1);
-  expect(run.simulation.snapshot().left).toBe(50);
-  expect(run.feedback().block).toBeTruthy();
-  run.program.pause();
-  const paused = run.simulation.snapshot();
-  run.advance(5);
-  expect(run.simulation.snapshot()).toEqual(paused);
-  run.program.resume();
-  run.advance(2);
-  expect(run.program.status).toBe('finished');
-  expect(run.simulation.snapshot().left).toBe(0);
-  expect(run.simulation.snapshot().time).toBeCloseTo(2);
-});
-it('runs the square example with deterministic scheduling', () => {
-  const a = setup(codeFor('square'));
-  const b = setup(codeFor('square'));
-  a.advance(15);
-  b.advance(15, 1 / 30);
-  expect(a.program.status).toBe('finished');
-  expect(a.simulation.snapshot()).toEqual(b.simulation.snapshot());
-  expect(a.simulation.snapshot().x).toBeCloseTo(30, -1);
-  expect(a.simulation.snapshot().y).toBeCloseTo(75, -1);
-});
-it('stops at the obstacle using sensor polling', () => {
-  const run = setup(codeFor('obstacle'), 'obstacle');
-  run.advance(12);
-  expect(run.program.status).toBe('finished');
-  expect(run.simulation.snapshot().collision).toBe(false);
-  expect(run.simulation.snapshot().distance).toBeLessThan(15);
-  expect(run.simulation.snapshot().mission).toBe('Mission erfüllt');
-});
-it('follows the curved line with only ground sensor readings', () => {
-  const run = setup(codeFor('line'), 'line');
-  for (let i = 0; i < 16 * 60; i++) {
-    run.advance(simulationStep);
-    if (run.simulation.snapshot().mission === 'Mission erfüllt') break;
-  }
-  expect(run.simulation.snapshot().mission).toBe('Mission erfüllt');
-  expect(run.simulation.snapshot().collision).toBe(false);
-});
-it('bounds infinite loops, validates arguments and cancels pending waits', () => {
-  const loop = setup('var i = 0; while (true) { i++; }');
-  loop.advance(1);
-  expect(loop.simulation.getTimeSeconds()).toBeCloseTo(1);
-  expect(loop.program.status).toBe('running');
-  const error = setup('setMotors(50, 50); setMotor("unknown", 40);');
-  error.advance(1);
-  expect(error.program.status).toBe('error');
-  expect(error.simulation.snapshot().left).toBe(0);
-  const wait = setup('setMotors(50, 50); waitSeconds(10);');
-  wait.advance(1);
-  wait.program.stop(wait.simulation);
-  wait.advance(1);
-  expect(wait.simulation.snapshot().left).toBe(0);
-  expect(wait.program.status).toBe('stopped');
-});
+
 it('rejects unsupported blocks and ignores disconnected blocks', () => {
   expect(() => decodeProgram(JSON.stringify({ version: 1, workspace: { blocks: { blocks: [{ type: 'unknown' }] } } }))).toThrow();
   const workspace = new Blockly.Workspace();
   try {
     Blockly.serialization.workspaces.load(examples.empty.state, workspace);
     workspace.newBlock('robot_forward');
-    expect(generateProgram(workspace)).not.toContain('forward(');
+    expect(generatePython(workspace).source).not.toContain('forward(');
   } finally { workspace.dispose(); }
 });
 
-it('executes variables, individual motors and sensor resets', () => {
-  const run = setup(`
-    var speed = 25;
-    repeatMovement: for (var index = 0; index < 2; index++) {
-      speed = numericAdd(speed, 5);
-      setMotor("left", speed);
-      setMotor("right", speed);
-      waitSeconds(0.5);
-    }
-    if (groundBrightness("0") === 255 && groundColor("0") === "weiß" &&
-        !groundLine("0") && encoder("left") > 0) {
-      resetEncoder("left");
-      resetGyro();
-    }
-  `);
-  run.advance(2);
-  expect(run.program.status).toBe('finished');
-  expect(run.simulation.snapshot().leftEncoder).toBe(0);
-  expect(run.simulation.snapshot().rightEncoder).toBeGreaterThan(0);
-});
-
-it('treats imported block IDs as data and rejects non-numeric addition', () => {
-  const workspace = new Blockly.Workspace();
-  try {
-    const start = workspace.newBlock('robot_start');
-    const stop = workspace.newBlock('robot_stop', "x'); setMotors(200, 200); //");
-    start.nextConnection!.connect(stop.previousConnection!);
-    const code = generateProgram(workspace);
-    const run = setup(code);
-    run.advance(1);
-    expect(run.program.status).toBe('finished');
-    expect(run.simulation.getTimeSeconds()).toBe(0);
-  } finally { workspace.dispose(); }
-  const invalid = setup('setMotors(20, 20); numericAdd("a", "b");');
-  invalid.advance(1);
-  expect(invalid.program.status).toBe('error');
-  expect(invalid.simulation.snapshot().left).toBe(0);
-});
-
-it('keeps browser and wall-clock APIs outside the supported runtime', () => {
-  const run = setup(`
-    if (typeof document !== 'undefined' || typeof window.document !== 'undefined' ||
-        typeof fetch !== 'undefined' || typeof Date !== 'undefined' ||
-        typeof setTimeout !== 'undefined') {
-      setMotors(100, 100);
-      waitSeconds(10);
-    }
-  `);
-  run.advance(1);
-  expect(run.program.status).toBe('finished');
-  expect(run.simulation.getTimeSeconds()).toBe(0);
-});
-
-it('generates standard variable assignment, change and comparison blocks', () => {
+it('generates standard variable assignment, change and comparison blocks', async () => {
   const workspace = new Blockly.Workspace();
   try {
     const number = (value: number) => ({ block: { type: 'math_number', fields: { NUM: value } } });
@@ -184,15 +52,18 @@ it('generates standard variable assignment, change and comparison blocks', () =>
         } },
       }] },
     }, workspace);
-    const code = generateProgram(workspace);
+    const { source, sourceMap } = generatePython(workspace);
     const restored = decodeProgram(encodeProgram(workspace));
     Blockly.serialization.workspaces.load(restored, workspace);
-    expect(generateProgram(workspace)).toBe(code);
-    const run = setup(code);
-    run.advance(0.5);
-    expect(run.simulation.snapshot().left).toBe(30);
-    run.advance(1);
-    expect(run.program.status).toBe('finished');
+    expect(generatePython(workspace).source).toBe(source);
+    expect(source).not.toContain('import numbers');
+    const mapped = source.split('\n').map((_, i) => workspace.getBlockById(sourceMap.get(i + 1)?.blockId ?? '')?.type);
+    expect(mapped.filter(Boolean)).toEqual([
+      'robot_start', 'robot_start', 'variables_set', 'math_change', 'controls_if', 'robot_forward', 'robot_wait',
+    ]);
+    const result = await run(source);
+    expect(result.status, result.message).toBe('finished');
+    expect(result.snapshot.leftEncoder).toBeCloseTo(180);
   } finally { workspace.dispose(); }
 });
 
@@ -203,29 +74,105 @@ it('rejects imported if mutators that could allocate an unbounded number of bloc
   expect(() => decodeProgram(JSON.stringify(file))).toThrow('Ungültige Blockerweiterung');
 });
 
-it('serializes print blocks and sends text and live readings only to the program output', () => {
-  const code = codeFor('distance');
-  expect(code).toContain('printValue(distance())');
-  expect(code).not.toContain('alert(');
-  const run = setup(code, 'obstacle');
-  run.advance(1);
-  expect(run.feedback().output).toEqual(['Abstand in cm', '91.25']);
-  expect(run.program.status).toBe('finished');
+type State = Blockly.serialization.blocks.State;
+const input = (type: string, fields = {}, inputs = {}) => ({ block: { type, fields, inputs } });
+const number = (NUM: number) => input('math_number', { NUM });
+const print = (TEXT: { block: State }) => input('text_print', {}, { TEXT }).block;
+
+function generate(...statements: State[]) {
+  const workspace = new Blockly.Workspace();
+  try {
+    const start = [{ type: 'robot_start', id: 'entry' }, ...statements].reduceRight<State>(
+      (next, current) => ({ ...current, next: { block: next } }), { type: 'robot_stop' });
+    Blockly.serialization.workspaces.load({ blocks: { blocks: [start] } }, workspace);
+    return generatePython(workspace);
+  } finally { workspace.dispose(); }
+}
+
+it('maps formatted nested branches and empty bodies without leaking imported IDs', async () => {
+  const id = "x');\n# Hallo 💡";
+  const program = generate({
+    type: 'controls_repeat_ext', id: 'outer', inputs: {
+      TIMES: number(2),
+      DO: { block: { type: 'controls_if', id: 'branch', extraState: { hasElse: true }, inputs: {
+        IF0: input('logic_boolean', { BOOL: 'FALSE' }),
+        ELSE: { block: { id, type: 'robot_wait', inputs: { SECONDS: number(0.02) } } },
+      } } },
+    },
+  }, print(input('robot_color')));
+  expect(program.source).not.toContain(id);
+  expect(program.source).not.toContain('\0');
+  const lines = program.source.split('\n');
+  const owner = (text: string) => program.sourceMap.get(lines.findIndex(line => line.includes(text)) + 1)?.blockId;
+  expect(owner('import event')).toBeUndefined();
+  expect(owner('farben =')).toBeUndefined();
+  expect(owner('@event')).toBe('entry');
+  expect(owner('def on_start')).toBe('entry');
+  expect(owner('for ')).toBe('outer');
+  expect(owner('if ')).toBe('branch');
+  expect(owner('pass')).toBe('branch');
+  expect(owner('else:')).toBe('branch');
+  expect(owner('time.sleep')).toBe(id);
+  const hits: string[] = [];
+  const result = await run(program.source, 'empty', 10, undefined, frame => {
+    hits.push(...executingBlocks(program, frame.executionLocations, frame.errorType));
+  });
+  expect(result.status, result.message).toBe('finished');
+  expect(hits).toEqual([id, id, id, id]);
+  expect(executingBlocks(program, [{ filename: 'event', line: 5 }, { filename: 'main.py', line: 1 }], '')).toEqual([]);
 });
 
-it('bounds output from a printing loop and retains it across pause and stop until a new run', () => {
-  const run = setup('var i = 0; while (true) { printValue(i++); }');
-  run.advance(1);
-  const output = run.feedback().output!;
-  expect(output).toHaveLength(100);
-  expect(run.feedback().outputCount).toBe(Number(output[99]) + 1);
-  expect(Number(output[99]) - Number(output[0])).toBe(99);
-  run.program.pause();
-  expect(run.feedback().output).toEqual(output);
-  run.program.stop(run.simulation);
-  expect(run.feedback().output).toEqual(output);
-  run.program.start('printValue(false); printValue("' + 'x'.repeat(600) + '");');
-  run.advance(1);
-  expect(run.feedback().output).toEqual(['false', 'x'.repeat(511) + '…']);
-  expect(run.feedback().outputCount).toBe(2);
+it('highlights a nested expression on division by zero', async () => {
+  const division = { block: { id: 'divide', type: 'math_arithmetic', fields: { OP: 'DIVIDE' },
+    inputs: { A: number(1), B: number(0) } } };
+  const program = generate({ type: 'robot_forever', inputs: { DO: { block: print(division) } } });
+  const result = await run(program.source);
+  expect(result.message).toMatch(/null.*ZeroDivisionError/);
+  expect(executingBlocks(program, result.executionLocations, result.errorType)).toEqual(['divide']);
+});
+
+it('keeps a tight nested Blockly loop interruptible and mapped', async () => {
+  const program = generate({ type: 'robot_forever', id: 'outer', inputs: {
+    DO: { block: { type: 'robot_forever', id: 'inner' } },
+  } });
+  const result = await run(program.source, 'empty', 4, undefined, () => {});
+  expect(result.status).toBe('running');
+  expect(result.snapshot.time).toBeCloseTo(3 / 60);
+  expect(executingBlocks(program, result.executionLocations, result.errorType)).toEqual(['inner']);
+});
+
+it('executes arithmetic, trigonometry and rounding with MicroPython semantics', async () => {
+  const program = generate(
+    print(input('math_arithmetic', { OP: 'DIVIDE' }, { A: number(5), B: number(2) })),
+    print(input('math_round', { OP: 'ROUND' }, { NUM: number(2.5) })),
+    print(input('math_trig', { OP: 'SIN' }, { NUM: number(90) })),
+    print(input('math_single', { OP: 'ROOT' }, { NUM: number(9) })),
+    print(input('text', { TEXT: '  Grüße "💡"  ' })),
+  );
+  expect(program.sourceMap.has(program.source.split('\n').findIndex(line => line.includes('import math')) + 1)).toBe(false);
+  const result = await run(program.source);
+  expect(result.output, result.message).toEqual(['2.5', '2', '1.0', '3.0', '  Grüße "💡"  ']);
+});
+
+it('uses forward-positive wheels, mirrored encoders, gyro reset and simulated seconds', async () => {
+  const program = generate(
+    input('robot_motor', { MOTOR: 'left' }, { SPEED: number(50) }).block,
+    input('robot_motor', { MOTOR: 'right' }, { SPEED: number(-50) }).block,
+    input('robot_wait', {}, { SECONDS: number(0.5) }).block,
+    print(input('robot_encoder', { MOTOR: 'left' })),
+    print(input('robot_encoder', { MOTOR: 'right' })),
+    print(input('robot_gyro')),
+    input('robot_reset_encoder', { MOTOR: 'right' }).block,
+    input('robot_reset_gyro').block,
+    print(input('robot_time')),
+    input('robot_backward', {}, { SPEED: number(50) }).block,
+    input('robot_wait', {}, { SECONDS: number(0.5) }).block,
+  );
+  const result = await run(program.source);
+  const [left, right, angle, time] = result.output.map(Number);
+  expect([left, right], result.message).toEqual([150, -150]);
+  expect(angle).toBeCloseTo(85, 0);
+  expect(time).toBeCloseTo(0.5);
+  expect(result.snapshot.gyro).toBeCloseTo(0);
+  expect(result.snapshot.rightEncoder).toBeCloseTo(-150);
 });

@@ -1,6 +1,39 @@
 import type { Block, Workspace } from 'blockly/core';
-import { pythonGenerator as generator, Order } from 'blockly/python';
+import { pythonGenerator, PythonGenerator, Order } from 'blockly/python';
 import { programEntry } from './blocks';
+import type { ExecutionLocation } from '../program';
+
+interface Statement {
+  readonly blockId: string;
+  readonly divisionId?: string;
+}
+
+export interface GeneratedProgram {
+  readonly source: string;
+  readonly sourceMap: ReadonlyMap<number, Statement>;
+}
+
+// Blockly formats nested statements before their parent, then appends siblings
+// in scrub_. Tag statement boundaries here so indentation, comments and imports
+// can still change. Only indices enter the formatter, never workspace IDs.
+class MappedGenerator extends PythonGenerator {
+  readonly statements: Statement[] = [];
+
+  override scrub_(block: Block, code: string, thisOnly?: boolean): string {
+    if (block.outputConnection) return super.scrub_(block, code, thisOnly);
+
+    const divisions = block.getChildren(false)
+      .filter(child => child.outputConnection)
+      .flatMap(child => child.getDescendants(false))
+      .filter(child => child.type === 'math_arithmetic' && child.getFieldValue('OP') === 'DIVIDE');
+    const index = this.statements.length;
+    this.statements.push({ blockId: block.id, divisionId: divisions.length === 1 ? divisions[0].id : undefined });
+    return super.scrub_(block, `\0${index}\n${code}\0\n`, thisOnly);
+  }
+}
+
+const generator = new MappedGenerator();
+Object.assign(generator.forBlock, pythonGenerator.forBlock);
 
 generator.addReservedWords('event,time,cyberpi,mbot2,mbuild,on_start,farben,math');
 generator.INDENT = '    ';
@@ -36,6 +69,9 @@ function reading(type: string, code: (block: Block) => string) {
   generator.forBlock[type] = block => [code(block), Order.FUNCTION_CALL];
 }
 
+// Keep embedded newlines and control characters inside one literal.
+generator.forBlock.text = block => [JSON.stringify(block.getFieldValue('TEXT')), Order.ATOMIC];
+
 statement('robot_motors', b => `mbot2.drive_speed(${value(b, 'LEFT')}, ${mirroredSpeed(b, 'RIGHT')})`);
 statement('robot_motor', b => {
   const speed = b.getFieldValue('MOTOR') === 'left' ? value(b, 'SPEED') : mirroredSpeed(b, 'SPEED');
@@ -64,17 +100,46 @@ reading('robot_encoder', b => b.getFieldValue('MOTOR') === 'left'
 reading('robot_gyro', () => '(-cyberpi.get_rotation("z"))');
 reading('robot_time', () => 'cyberpi.timer.get()');
 
-export function generatePython(workspace: Workspace): string {
-  const first = programEntry(workspace);
+export function generatePython(workspace: Workspace): GeneratedProgram {
+  const start = programEntry(workspace);
+  const first = start.getNextBlock();
+  generator.statements.length = 0;
   generator.init(workspace);
-  const body = generator.finish(first ? String(generator.blockToCode(first)) : 'pass').trim();
-  const colors = first?.getDescendants(false).some(block => block.type === 'robot_color')
-    ? 'farben = {"black": "schwarz", "white": "weiß", "red": "rot", "green": "grün", "blue": "blau"}\n\n'
-    : '';
-  return `import event, time, cyberpi, mbot2, mbuild
+  const body = generator.finish(first ? String(generator.blockToCode(first)) : '').trim();
+  const lines = ['import event, time, cyberpi, mbot2, mbuild', ''];
+  if (first?.getDescendants(false).some(block => block.type === 'robot_color')) {
+    lines.push('farben = {"black": "schwarz", "white": "weiß", "red": "rot", "green": "grün", "blue": "blau"}', '');
+  }
 
-${colors}@event.start
-def on_start():
-${generator.prefixLines(body || 'pass', generator.INDENT)}
-`;
+  const sourceMap = new Map<number, Statement>();
+  const entry = { blockId: start.id };
+  for (const line of ['@event.start', 'def on_start():']) {
+    lines.push(line);
+    sourceMap.set(lines.length, entry);
+  }
+
+  const stack: Statement[] = [];
+  for (const line of (body || 'pass').split('\n')) {
+    const marker = /^\s*\0(\d*)$/.exec(line);
+    if (marker) {
+      if (marker[1]) stack.push(generator.statements[Number(marker[1])]);
+      else stack.pop();
+      continue;
+    }
+    lines.push(line ? generator.INDENT + line : '');
+    const owner = stack.at(-1) ?? (line === 'pass' ? entry : undefined);
+    if (owner && line.trim() && !line.trimStart().startsWith('#')) sourceMap.set(lines.length, owner);
+  }
+  return { source: lines.join('\n') + '\n', sourceMap };
+}
+
+export function executingBlocks(program: GeneratedProgram, locations: readonly ExecutionLocation[], errorType?: string) {
+  const ids = new Set<string>();
+  for (const location of locations) {
+    if (location.filename !== 'main.py') continue;
+    const owner = program.sourceMap.get(location.line);
+    if (!owner) continue;
+    ids.add(owner.divisionId && errorType === 'ZeroDivisionError' ? owner.divisionId : owner.blockId);
+  }
+  return [...ids];
 }

@@ -108,33 +108,44 @@ are lazy-loaded. The workspace survives changes of scenario and visualization.
 Changing control mode or resetting the environment cancels execution.
 The editor is locked while running or paused.
 
-The integration follows the upstream [execution architecture](https://github.com/pedro-bonifacio/mbot2-sim/blob/main/docs/ARCHITECTURE.md):
-separate block definitions, ES5 generation, interpreter steps and an explicit
-robot API bridge. PMG uses its existing fixed simulation timestep to schedule
-interpreter instructions. The implementation is original and shares the same
-engine with the built-in controllers.
+### One program for simulation and hardware
 
-- `blockly/blocks.ts` registers German block definitions, categories and
-  standard Blockly blocks. Motor speeds are forward-positive RPM; distance
-  is cm; encoder and gyro angles are degrees; time is seconds.
-  L2, L1, R1, R2 denote the four physical probes from leftmost to rightmost.
-  These labels are simulator conventions pending hardware verification.
-- `blockly/generator.ts` maps block semantics to ES5 calls. Instrumentation
-  reports safely quoted block IDs before statements, including loop iterations.
-- `blockly/program.ts` creates a fresh JS-Interpreter and exposes explicitly
-  named operations using primitive arguments and the common RobotAPI only.
-  The mappings and argument checks live in `blockly/robotAdapter.ts`.
-  An individual motor command retains the other commanded speed. The numeric
-  input checks reject invalid arguments. At most 500 interpreter instructions
-  run per 1/60 s simulation tick, even during polling loops. Waiting records a
-  simulated-time deadline; interpreter steps resume when that deadline is
-  reached. Pause suspends both clocks; stop, reset, collision and completion
-  discard pending operations and stop motors. Errors stop motors and are
-  shown in the program console. Rendering has its own schedule.
-- **Ausgabe → gib aus** maps Blockly’s `text_print` to the interpreter’s
-  `printValue` operation. It displays text, numbers and booleans as plain text in
-  **Programmausgabe**. The last 100 entries (up to 512 characters each) stay in
-  memory through pause, stop and completion. Starting a new run clears them.
+`blockly/blocks.ts` defines the German toolbox. `blockly/pythonGenerator.ts`
+uses Blockly’s Python generators and the Makeblock Upload API. It returns
+a source string and a separate one-based line map. The workspace caches
+this pair by its serialized state, including block IDs. Preview, **Im Editor
+öffnen**, **main.py herunterladen**, simulation and [hardware upload](hardware/README.md)
+use the same text. Editing the copy in the text editor leaves the blocks intact.
+To add a block, register its inputs, toolbox entry and MicroPython mapping,
+check the [firmware coverage](python/README.md) and test the generated program
+in the real VM. Both editors share the CyberPi panel.
+
+- `PythonProgram` owns one disposable worker per start. `program.ts` describes
+  status, diagnostics, output and an array of active source locations.
+  The worker runs the source unchanged. Only Blockly requests live line samples.
+  The firmware exchanges motor commands, sensors and simulated time through
+  `python/bridge.ts` and the public RobotAPI. The simulation owns the 60 Hz
+  clock. Rendering has its own schedule.
+- The generator marks statement boundaries with temporary numeric indices
+  before Blockly adds indentation, comments, imports and variable definitions.
+  It consumes these boundaries while assembling the final lines. The innermost
+  statement owns each executable line, including empty suites and branch headers.
+  Decorator and function header belong to the start block. Imports, automatic
+  declarations and colour lookup tables have no block. Neither the indices
+  nor workspace IDs are written to the source. A division by zero selects the
+  division expression when the statement contains exactly one.
+- Blockly resolves samples against the snapshot captured at Start. Pause holds
+  the current highlight and any pending reply. Stop, completion, collision,
+  reset, a change of scenario or controller, and unmount terminate the worker.
+  A stale reply cannot affect the next run. A runtime error stops the motors
+  and retains its highlight until editing, stopping or starting again.
+  Generation errors are reported before creating a worker.
+- The map can associate different entry points with different lines.
+  A future scheduler could report several locations together and share module
+  globals and robot state. Today there is one start block, one interpreter
+  and no parallel handler scheduling.
+- **Ausgabe → gib aus** uses MicroPython `print`. **Programmausgabe** retains
+  the last 100 lines of up to 512 characters until reset or a new run.
 - `blockly/serialization.ts` uses Blockly JSON serialization inside a version 1
   wrapper. Imports are bounded to 500 KB and 1,000 supported blocks, validated
   in a temporary workspace and never run automatically. The editor initially
@@ -149,21 +160,13 @@ engine with the built-in controllers.
   simulated sensor readings and public motor operations. **Abstand ausgeben**
   prints a label followed by the current ultrasonic distance in cm.
 
-To add a robot block, define its typed inputs and output in `blocks.ts`, add
-it to the toolbox and supported types, register its JavaScript generator, then
-expose the corresponding validated primitive operation in the interpreter.
-Add its Upload-mode mapping to `blockly/pythonGenerator.ts` and headless tests for
-both execution paths. **MicroPython-Vorschau** generates an independent source
-copy for the text editor or download. The editor runs it through the same
-worker as handwritten code. Blockly Start retains ES5 for live highlighting.
-See [API coverage, evidence, limitations and rebuild instructions](python/README.md).
-The motor orientation and sensor labels, timed turning and ideal sensor values
-must be calibrated before transferring programs to physical robots.
+See the [runtime notes and measurements](python/README.md) for tracing,
+timing, compatibility limits and reproducible builds.
 
-Blockly 12.5.1 and JS-Interpreter 6.0.2 (Apache-2.0) run locally; only the
-Blockly media needed by the editor is served from the same origin under the
-Vite base path. The media directory contains the license and attribution.
-Audio feedback is disabled. See `public/mbot2-third-party-licenses.txt` for notices.
+Blockly 12.5.1 (Apache-2.0) runs locally. The required media are served from
+the same origin under the Vite base path. The directory includes the license
+and attribution. Audio feedback is disabled. See
+`public/mbot2-third-party-licenses.txt` for notices.
 
 ## Placing the robot
 

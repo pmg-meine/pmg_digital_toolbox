@@ -4,7 +4,7 @@ import { CyberPi, type CyberPiProps } from './python/CyberPi';
 import { WindowMode } from './OutputWindow';
 import { environments } from './environments';
 import type { Pose } from './simulation';
-import type { ProgramFeedback } from './blockly/program';
+import type { ProgramFeedback } from './program';
 import { FloatingOutput, Readings } from './Readings';
 import { SimulationView, maxZoom, minZoom } from './SimulationView';
 import { ViewControls, type Layers, type ViewName } from './ViewControls';

@@ -1,5 +1,5 @@
 import { useCallback, lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { controllers, Simulation, type Pose, type RobotAPI } from './simulation';
+import { controllers, Simulation, type Pose } from './simulation';
 import { environments } from './environments';
 import { Icon, ToolDialog } from './Controls';
 import { Workspace } from './Workspace';
@@ -7,7 +7,7 @@ import { Output } from './Output';
 import { defaultLayers } from './ViewControls';
 import { SimulationRuntime, simulationStep } from './runtime';
 import type { ProgrammingHandle } from './blockly/BlocklyWorkspace';
-import type { ProgramFeedback } from './blockly/program';
+import { idleFeedback, type ProgramFeedback } from './program';
 import { PythonProgram } from './python/PythonProgram';
 import { pythonExamples } from './python/examples';
 import { emptyPanel } from './python/bridge';
@@ -40,16 +40,12 @@ export default function Mbot2() {
   const [stopped, setStopped] = useState(false);
   const [blocklyReady, setBlocklyReady] = useState(false);
   const programming = useRef<ProgrammingHandle>(null);
-  const [feedback, setFeedback] = useState<ProgramFeedback>({ status: 'idle', message: '', block: null });
+  const [feedback, setFeedback] = useState<ProgramFeedback>(idleFeedback);
   const feedbackRef = useRef(feedback);
   const onFeedback = useCallback((next: ProgramFeedback) => {
-    const previous = feedbackRef.current;
     feedbackRef.current = next;
-    if (previous.status !== next.status || previous.message !== next.message || previous.block !== next.block ||
-        previous.output !== next.output) {
-      hardware.output.recordSimulation(next.outputCount ?? 0, next.output?.length ?? 0);
-      setFeedback(next);
-    }
+    hardware.output.recordSimulation(next.outputCount ?? 0, next.output?.length ?? 0);
+    setFeedback(next);
   }, [hardware]);
   const isBlockly = controller === 'blockly';
   const isPython = controller === 'python';
@@ -58,7 +54,6 @@ export default function Mbot2() {
   const [python] = useState(() => new PythonProgram(onFeedback, setPanel));
   const [draft, setDraft] = useState<string | null>(null);
   const source = draft ?? pythonExamples.movement.source;
-  useEffect(() => () => python.dispose(), [python]);
 
   const programLocked = feedback.status === 'running' || feedback.status === 'paused';
   const [overlays, setOverlays] = useState({
@@ -69,6 +64,11 @@ export default function Mbot2() {
   const [runtime, setRuntime] = useState(() => new SimulationRuntime(new Simulation(environments[0])));
   const [snapshot, setSnapshot] = useState(() => runtime.simulation.snapshot());
 
+  useEffect(() => () => {
+    python.dispose();
+    runtime.simulation.stop();
+  }, [python, runtime]);
+
   const paused = isProgram ? feedback.status === 'paused' : !running && !stopped && snapshot.time > 0;
 
   function placeRobot(pose: Pose) {
@@ -78,14 +78,13 @@ export default function Mbot2() {
   }
 
   function stopProgram() {
-    if (isPython) python.stop(runtime.simulation);
-    if (isBlockly) programming.current?.stop(runtime.simulation);
+    if (isProgram) python.stop(runtime.simulation);
   }
 
   function reset(index = scenario) {
     stopProgram();
     setPanel(emptyPanel);
-    onFeedback({ status: 'idle', message: '', block: null });
+    onFeedback(idleFeedback);
     const nextRuntime = new SimulationRuntime(new Simulation(environments[index]));
     setRuntime(nextRuntime);
     setStopped(false);
@@ -95,16 +94,14 @@ export default function Mbot2() {
 
   useEffect(() => {
     if (!running) return;
-    const command = isPython ? python.tick : isBlockly
-      ? (api: RobotAPI) => programming.current?.tick(api)
-      : controllers[controller];
+    const command = isProgram ? python.tick : controllers[controller];
     let last = performance.now();
     const timer = window.setInterval(() => {
       const now = performance.now();
       let elapsed = (now - last) / 1000;
       // The worker needs fresh sensor data after every physics step. Never
       // advance with stale commands or catch up on time spent loading Wasm.
-      if (isPython) {
+      if (isProgram) {
         if (!python.ready || elapsed < simulationStep) return;
         elapsed = simulationStep;
         last = Math.max(last + simulationStep * 1000, now - simulationStep * 1000);
@@ -112,7 +109,7 @@ export default function Mbot2() {
       const active = runtime.advance(elapsed, command, () =>
         !isProgram || feedbackRef.current.status === 'running');
       if (active) {
-        if (isPython) python.request(runtime.simulation);
+        if (isProgram) python.request(runtime.simulation);
         return;
       }
       if (isProgram && feedbackRef.current.status === 'running') {
@@ -123,9 +120,9 @@ export default function Mbot2() {
       window.clearInterval(timer);
       setSnapshot(runtime.simulation.snapshot());
       setRunning(false);
-    }, simulationStep * (isPython ? 500 : 1000));
+    }, simulationStep * (isProgram ? 500 : 1000));
     return () => window.clearInterval(timer);
-  }, [running, runtime, controller, isBlockly, isPython, isProgram, python, onFeedback]);
+  }, [running, runtime, controller, isProgram, python, onFeedback]);
 
   useEffect(() => {
     setFrameRate(null);
@@ -157,7 +154,7 @@ export default function Mbot2() {
   useEffect(() => {
     function pauseWhenHidden() {
       if (document.hidden) {
-        if (isProgram) (isPython ? python : programming.current)?.pause();
+        if (isProgram) python.pause();
         else runtime.simulation.stop();
         setRunning(false);
         setSnapshot(runtime.simulation.snapshot());
@@ -165,22 +162,22 @@ export default function Mbot2() {
     }
     document.addEventListener('visibilitychange', pauseWhenHidden);
     return () => document.removeEventListener('visibilitychange', pauseWhenHidden);
-  }, [runtime, isProgram, isPython, python]);
+  }, [runtime, isProgram, python]);
 
   function toggleRunning() {
     if (running) {
-      if (isProgram) (isPython ? python : programming.current)?.pause();
+      if (isProgram) python.pause();
       setRunning(false);
       setSnapshot(runtime.simulation.snapshot());
       return;
     }
-    if (isBlockly) {
-      if (paused) programming.current?.resume();
-      else if (!programming.current?.start()) return;
-    }
-    if (isPython) {
+    if (isProgram) {
       if (paused) python.resume();
-      else python.start(source, runtime.simulation);
+      else {
+        const code = isBlockly ? programming.current?.prepareRun() : source;
+        if (code === undefined) return;
+        python.start(code, runtime.simulation, isBlockly);
+      }
     }
     runtime.simulation.clearCollision();
     setSnapshot(runtime.simulation.snapshot());
@@ -206,7 +203,7 @@ export default function Mbot2() {
   function switchController(next: string) {
     if (isProgram && (next === 'python' || next === 'blockly')) {
       stop();
-      onFeedback({ status: 'idle', message: '', block: null });
+      onFeedback(idleFeedback);
     } else reset();
     setController(next);
     if (next === 'python' && draft === null) setDraft(source);
@@ -247,6 +244,7 @@ export default function Mbot2() {
       <div className="mbot-state" data-running={running}>
         {error ? <ToolDialog title="Fehler anzeigen" className="mbot-error" trigger="! Fehler">
           <p role="alert">{feedback.message}</p>
+          {isBlockly && feedback.executionLocations.length > 0 && <p>Prüfe die Eingaben des markierten Blocks.</p>}
         </ToolDialog> : <strong role="status">{snapshot.collision ? 'Kollision' : statusLabels[status]}</strong>}
         <span>{snapshot.time.toFixed(1)} s</span>
       </div>
@@ -261,7 +259,7 @@ export default function Mbot2() {
         <div className="mbot-language" hidden={isPython}>
           <Suspense fallback={<p>Blockly wird geladen …</p>}>
             <BlocklyWorkspace ref={programming} onReady={setBlocklyReady} onFeedback={onFeedback}
-              activeBlock={feedback.block} locked={programLocked} onOpenPython={openPython} />
+              feedback={isBlockly ? feedback : idleFeedback} locked={programLocked} onOpenPython={openPython} />
           </Suspense>
         </div>
         {draft !== null && <div className="mbot-language" hidden={!isPython}>
@@ -271,7 +269,7 @@ export default function Mbot2() {
         </div>}
       </>}
       output={visible => <Output visible={visible} programming={isProgram}
-        cyberPi={isPython ? { state: panel, onButton: python.button } : undefined}
+        cyberPi={isProgram ? { state: panel, onButton: python.button } : undefined}
         feedback={feedback} environment={environments[scenario]}
         onScenarioChange={index => {
           setScenario(index);

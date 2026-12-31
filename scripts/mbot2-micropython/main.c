@@ -2,6 +2,8 @@
 #include <emscripten.h>
 #include <string.h>
 #include "py/compile.h"
+#include "py/bc.h"
+#include "py/objfun.h"
 #include "py/gc.h"
 #include "py/runtime.h"
 #include "py/stackctrl.h"
@@ -12,19 +14,52 @@ EM_JS(void, write_output, (int key, double value), { Module['writeOutput'](key, 
 EM_JS(void, send_text, (int channel, const char *s, size_t n), {
     Module['sendText'](channel, HEAPU8.subarray(s, s + n));
 });
-EM_ASYNC_JS(void, next_tick, (), { await Module['nextTick'](); });
+EM_ASYNC_JS(void, next_tick, (int line), { await Module['nextTick'](line); });
+
+static bool tracing;
+static qstr user_file;
+static mp_code_state_t *user_frame;
+mp_vm_return_kind_t inner_execute_bytecode(mp_code_state_t *state, volatile mp_obj_t inject_exc);
+
+mp_vm_return_kind_t mp_execute_bytecode(mp_code_state_t *state, volatile mp_obj_t inject_exc) {
+    if (!user_file || state->fun_bc->context->constants.source_file != user_file) {
+        return inner_execute_bytecode(state, inject_exc);
+    }
+    mp_code_state_t *caller = user_frame;
+    user_frame = state;
+    mp_vm_return_kind_t result = inner_execute_bytecode(state, inject_exc);
+    user_frame = caller;
+    return result;
+}
+
+// Decode only on an existing yield, following MicroPython py/vm.c's
+// traceback lookup (MIT). Skip the function name and argument qstrs.
+static int current_line(void) {
+    if (!user_frame) {
+        return 0;
+    }
+    const byte *ip = user_frame->fun_bc->bytecode;
+    MP_BC_PRELUDE_SIG_DECODE(ip);
+    MP_BC_PRELUDE_SIZE_DECODE(ip);
+    const byte *line_info_top = ip + n_info;
+    const byte *bytecode_start = line_info_top + n_cell;
+    for (size_t i = 0; i < 1 + n_pos_args + n_kwonly_args; ++i) {
+        ip = mp_decode_uint_skip(ip);
+    }
+    return mp_bytecode_get_source_line(ip, line_info_top, user_frame->ip - bytecode_start);
+}
 
 static int budget = 1000;
 void poll_vm(void) {
     if (--budget == 0) {
         budget = 1000;
-        next_tick();
+        next_tick(current_line());
     }
 }
 
 static mp_obj_t step(void) {
     budget = 1000;
-    next_tick();
+    next_tick(current_line());
     return mp_const_none;
 }
 static mp_obj_t read_pin(mp_obj_t key) {
@@ -75,7 +110,8 @@ void gc_collect(void) {
 void nlr_jump_fail(void *error) { __builtin_trap(); }
 void __fatal_error(const char *error) { __builtin_trap(); }
 
-EMSCRIPTEN_KEEPALIVE void init_python(void) {
+EMSCRIPTEN_KEEPALIVE void init_python(int trace) {
+    tracing = trace;
     static mp_obj_t stack[32768];
     static uint8_t heap[2 * 1024 * 1024];
     mp_pystack_init(stack, stack + MP_ARRAY_SIZE(stack));
@@ -93,7 +129,11 @@ EMSCRIPTEN_KEEPALIVE int execute(const char *name, const char *source) {
             mp_globals_set(globals);
             mp_locals_set(globals);
         }
-        qstr file = qstr_from_str(strcmp(name, "__main__") == 0 ? "main.py" : name);
+        bool is_main = strcmp(name, "__main__") == 0;
+        qstr file = qstr_from_str(is_main ? "main.py" : name);
+        if (is_main && tracing) {
+            user_file = file;
+        }
         mp_lexer_t *lex = mp_lexer_new_from_str_len(file, source, strlen(source), 0);
         mp_parse_tree_t tree = mp_parse(lex, MP_PARSE_FILE_INPUT);
         mp_call_function_0(mp_compile(&tree, file, false));

@@ -7,7 +7,7 @@ import event from './firmware/event.py?raw';
 import { emptyPanel, sourceLimit, type Frame } from './bridge';
 
 function explain(trace: string) {
-  const line = Array.from(trace.matchAll(/"main.py", line (\d+)/g)).at(-1)?.[1];
+  const line = Array.from(trace.matchAll(/"main\.py", line (\d+)/g)).at(-1)?.[1];
   const detail = trace.trim().split('\n').at(-1) ?? '';
   const hints: Record<string, string> = {
     SyntaxError: 'Prüfe Klammern, Anführungszeichen und Doppelpunkte.',
@@ -20,14 +20,17 @@ function explain(trace: string) {
     MemoryError: 'Der Speicher des simulierten CyberPi ist voll.',
     IndexError: 'Der Index liegt außerhalb des gültigen Bereichs.',
   };
-  const hint = hints[detail.split(':')[0]] ?? 'Prüfe den angegebenen Wert.';
-  return (line ? 'Fehler in Zeile ' + line : 'MicroPython-Fehler') + '. ' + hint + ' ' + detail;
+  const errorType = detail.split(':')[0];
+  const hint = hints[errorType] ?? 'Prüfe den angegebenen Wert.';
+  const message = (line ? 'Fehler in Zeile ' + line : 'MicroPython-Fehler') + '. ' + hint + ' ' + detail;
+  return { message, errorType, line: Number(line ?? 0) };
 }
 
 // All mutable state belongs to this run. The VM never sees a JS object,
 // message port, filesystem, or the simulation itself.
 export async function runMicroPython(source: string, initial: number[],
-  exchange: (frame: Frame) => Promise<number[]>, wasmBinary?: Uint8Array): Promise<Frame> {
+  exchange: (frame: Frame) => Promise<number[]>, wasmBinary?: Uint8Array,
+  traceExecution = false): Promise<Frame> {
   let pins = initial;
   pins[26] = pins[4];
   let yawOffset = 0;
@@ -38,9 +41,11 @@ export async function runMicroPython(source: string, initial: number[],
   const panel = { display: '', leds: [...emptyPanel.leds] };
   const decoder = new TextDecoder();
 
-  function frame(status: Frame['status'], message = ''): Frame {
+  function frame(status: Frame['status'], message = '', line = 0): Frame {
     if (status !== 'running' && partial) output.push(partial);
-    return { status, message, motors: [pins[0], pins[1]], resets, panel: { ...panel, leds: [...panel.leds] },
+    return { status, message,
+      executionLocations: line > 0 ? [{ filename: 'main.py', line }] : [],
+      motors: [pins[0], pins[1]], resets, panel: { ...panel, leds: [...panel.leds] },
       output: output.slice(-100) };
   }
 
@@ -50,8 +55,8 @@ export async function runMicroPython(source: string, initial: number[],
 
   const vm = await init({
     wasmBinary,
-    async nextTick() {
-      const next = await exchange(frame('running'));
+    async nextTick(line) {
+      const next = await exchange(frame('running', '', line));
       next[0] = pins[0];
       next[1] = pins[1];
       next[26] = next[4] + yawOffset;
@@ -89,11 +94,14 @@ export async function runMicroPython(source: string, initial: number[],
       }
     },
   });
-  vm._init_python();
+  vm._init_python(Number(traceExecution));
   const modules = { time, mbot2, mbuild, cyberpi, event, __main__: source, '': 'import event\nevent._run()' };
   for (const [name, code] of Object.entries(modules)) {
     const failed = await vm.ccall('execute', 'number', ['string', 'string'], [name, code], { async: true });
-    if (failed) return frame('error', explain(trace));
+    if (failed) {
+      const { message, line, errorType } = explain(trace);
+      return { ...frame('error', message, line), errorType };
+    }
   }
   return frame('finished', 'Programm beendet.');
 }
