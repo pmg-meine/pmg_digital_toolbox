@@ -2,15 +2,15 @@ import { bytes } from './protocol/wire';
 import { canAdvance, terminal, type Connection, type Stage, type UploadStatus } from './protocol/api';
 
 export const stages: Record<Stage, string> = {
-  awaitingConfirmation: 'Bitte am iPad bestätigen',
-  preparing: 'Am iPad bestätigt · Vorbereitung',
+  awaitingConfirmation: 'Anfrage wird geprüft',
+  preparing: 'Übertragung wird vorbereitet',
   transferring: 'Programm wird übertragen',
   finalizing: 'Übertragung wird abgeschlossen',
   transferCompleted: 'Übertragen · Start wird geprüft',
   restarting: 'Roboter startet neu',
   reconnecting: 'Roboter verbindet sich erneut',
   executionConfirmed: 'Übertragen · Programmstart bestätigt',
-  executionUnverified: 'Übertragen · Programmstart nicht bestätigt',
+  executionUnverified: 'Programm übertragen. Prüfe am Roboter, ob es läuft.',
   cancelled: 'Übertragung abgebrochen',
   rejected: 'Am iPad abgelehnt oder Bestätigung abgelaufen',
   failed: 'Übertragung fehlgeschlagen · Roboter prüfen',

@@ -84,7 +84,7 @@ type Events = {
   'robot.scan.completed': { scanId: string; reason: string };
   'robot.connecting': Link;
   'robot.connected': Link;
-  'robot.disconnected': Link & { willReconnect: boolean };
+  'robot.disconnected': Link & { reason: string; willReconnect: boolean };
   'robot.connectionFailed': Link & { error: { code: number } };
   'robot.reconnecting': Link;
   'robot.reconnected': Link;

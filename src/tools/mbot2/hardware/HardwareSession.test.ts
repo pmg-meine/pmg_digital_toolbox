@@ -31,8 +31,6 @@ async function connected(scenario?: Scenario) {
   await hardware.scan();
   await advance(950);
   expect(hardware.read().robots).toHaveLength(4);
-  await hardware.select('C914');
-  expect(hardware.read().connection).toBeFalsy();
   await hardware.stopScan();
   await advance(10);
   await hardware.select('unknown');
@@ -41,6 +39,40 @@ async function connected(scenario?: Scenario) {
   await advance(450);
   return context;
 }
+
+it('selects a live result once, only after completion of the matching scan', async () => {
+  const { hardware, requests, transport } = await paired();
+  await hardware.scan();
+  await advance(450);
+  const { scanId } = hardware.read();
+  await hardware.select('unknown');
+  expect(requests().at(-1).method).toBe('robot.scan.start');
+  const selected = hardware.select('B307');
+  await hardware.select('A102');
+  transport.emit('robot.scan.completed', { scanId: 'stale', reason: 'stopped' });
+  await advance(0);
+  expect(hardware.read().scanId).toBe(scanId);
+  expect(requests().at(-1)).toMatchObject({ method: 'robot.scan.stop', params: { scanId } });
+  await advance(1);
+  await selected;
+  expect(requests().filter(r => r.method === 'robot.connect').map(r => r.params)).toEqual([{ robotId: 'B307' }]);
+  await advance(450);
+  expect(hardware.read().connection).toMatchObject({ robotId: 'B307', state: 'connected' });
+});
+
+it.each(['unavailable', 'disconnect'])('abandons selection on %s while stopping a scan', async failure => {
+  const { hardware, requests, transport } = await paired();
+  await hardware.scan();
+  await advance(250);
+  const selected = hardware.select('A102');
+  await advance(0);
+  if (failure === 'disconnect') hardware.disconnect();
+  else transport.emit('robot.scan.completed', { scanId: hardware.read().scanId, reason: 'unavailable' });
+  await advance(10);
+  await selected;
+  expect(requests().some(r => r.method === 'robot.connect')).toBe(false);
+  expect(hardware.read().busy).toBe(false);
+});
 
 it('expires, replaces and retires pairing information without exposing resume credentials', async () => {
   const hardware = new HardwareSession();
@@ -87,6 +119,18 @@ it('negotiates features and enforces changes to permissions and capabilities', a
   await hardware.release();
   await advance(5);
   expect(hardware.read().connection).toBeNull();
+});
+
+it('explains a restart and reconnects to the same robot without reporting a failed upload', async () => {
+  const { hardware, transport } = await connected();
+  const { robotId, connectionId } = hardware.read().connection!;
+  const link = { robotId, connectionId };
+  transport.emit('robot.disconnected', { ...link, reason: 'restart', willReconnect: true });
+  await advance(120);
+  expect(hardware.read().connection?.state).toBe('reconnecting');
+  expect(hardware.output.read().system.at(-1)?.text).toContain('Neustart');
+  transport.emit('robot.reconnected', link);
+  expect(hardware.read().connection).toMatchObject({ ...link, state: 'connected' });
 });
 
 it('handles incompatible peers and failed robot connections', async () => {

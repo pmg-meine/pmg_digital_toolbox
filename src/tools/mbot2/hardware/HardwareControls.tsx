@@ -20,6 +20,7 @@ function label(state: State) {
     case 'pairing': return state.pairing ? 'Warte auf Verbindung' : 'Neuer Code nötig';
     case 'ready':
       if (state.scanId) return 'Suche Roboter …';
+      if (state.connection?.state === 'reconnecting') return 'Verbinde Roboter erneut …';
       if (state.connection?.state === 'connected') return 'Roboter verbunden';
       if (state.connection) return 'Verbinde Roboter …';
       return 'iPad verbunden';
@@ -133,8 +134,8 @@ function Robots() {
       </div>
       {state.subscriptionId && <p>Öffne in der Simulation „Programmausgabe“ und wähle „Roboter“.</p>}
     </> : <>
-      {!problem && <p>{scanId ? 'Beende die Suche, um einen Roboter auszuwählen.' :
-        robots.length ? 'Prüfe die Kennung und verbinde deinen Roboter.' : 'Schalte den mBot2 ein und starte die Suche.'}</p>}
+      {!problem && <p>{robots.length ? 'Prüfe die Kennung und verbinde deinen Roboter.' :
+        scanId ? 'Suche nach Robotern in der Nähe …' : 'Schalte den mBot2 ein und starte die Suche.'}</p>}
       <button className="primary-button" disabled={busy || (!scanId && !!problem)}
         onClick={() => scanId ? session.stopScan() : session.scan()}>
         {scanId ? 'Suche beenden' : 'Roboter suchen'}
@@ -142,7 +143,7 @@ function Robots() {
       {!!robots.length && <ul aria-label="Gefundene Roboter">
         {robots.map(robot => <li key={robot.robotId}>
           <RobotName robot={robot} id={robot.robotId} />
-          <button disabled={busy || !!scanId || !!problem} aria-label={'Verbinden mit ' + robot.name + ' ' + robot.robotId}
+          <button disabled={busy || !!problem} aria-label={'Verbinden mit ' + robot.name + ' ' + robot.robotId}
             onClick={() => session.select(robot.robotId)}>Verbinden</button>
         </li>)}
       </ul>}
@@ -172,7 +173,8 @@ function ConnectionPanel({ close }: { close: () => void }) {
 function Progress({ upload }: { upload: Transfer }) {
   const { session, state } = useHardware();
   return <>
-    <strong role="status">{upload.state ? stages[upload.state] : 'Anfrage wird gesendet …'}</strong>
+    <strong role="status">{upload.state === 'awaitingConfirmation' && state.mode === 'native'
+      ? 'Bitte am iPad bestätigen' : upload.state ? stages[upload.state] : 'Anfrage wird gesendet …'}</strong>
     {upload.state === 'transferring' && <>
       <progress aria-label="Übertragung" max={upload.program.size || 1} value={upload.transferred} />
       {upload.transferred} von {upload.program.size} Byte
@@ -194,12 +196,14 @@ function UploadPanel({ program, transfer }: { program: Snapshot; transfer?: Tran
     <p>{program.name} · {program.language === 'Blockly' ? 'Blockly → MicroPython' : 'MicroPython'} · {program.size} Byte</p>
     <details><summary>Quelltext anzeigen</summary><pre tabIndex={0}>{program.source}</pre></details>
     <p><strong>Das vorhandene Programm kann überschrieben werden.</strong> Ein Abbruch stellt es nicht wieder her.
-      Der Roboter kann nach der Bestätigung am iPad sofort starten.</p>
+      Der Roboter kann nach der Übertragung sofort starten.</p>
     {transfer ? <Progress upload={transfer} /> : <>
       {tooLarge && <p role="alert">Das Programm ist zu groß für dieses iPad.</p>}
       <button className="primary-button" disabled={submitted || state.busy || tooLarge ||
         !supports(state, 'program.upload') || program.connectionId !== state.connection?.connectionId}
-        onClick={() => { setSubmitted(true); void session.upload(program); }}>Übertragung anfragen</button>
+        onClick={() => { setSubmitted(true); void session.upload(program); }}>
+        {state.mode === 'native' ? 'Übertragung anfragen' : 'Programm übertragen'}
+      </button>
     </>}
   </>;
 }

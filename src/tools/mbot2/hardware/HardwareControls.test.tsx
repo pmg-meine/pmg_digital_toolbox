@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { Hardware } from './context';
 import { HardwareControls } from './HardwareControls';
 import { HardwareSession } from './HardwareSession';
+import { MockTransport } from './MockTransport';
 import pairing from './protocol/v0.2.0/examples/pairing-ws.json';
 import securePairing from './protocol/v0.2.0/examples/pairing.json';
 import { localBroker } from './transports';
@@ -61,6 +62,26 @@ afterEach(() => {
   vi.restoreAllMocks();
   qr.mockClear();
   TestSocket.attempts = [];
+});
+
+it('allows connecting directly from a running scan', async () => {
+  vi.useFakeTimers();
+  try {
+    const session = openDialog();
+    await act(async () => {
+      await session.connect(new MockTransport());
+      await vi.advanceTimersByTimeAsync(3600);
+    });
+    await act(async () => click('Roboter suchen'));
+    await act(async () => vi.advanceTimersByTimeAsync(500));
+    expect(screen.getByRole('button', { name: 'Suche beenden' })).toBeTruthy();
+    await act(async () => click('Verbinden mit mBot2 · Gruppe 2 B307'));
+    await act(async () => vi.advanceTimersByTimeAsync(500));
+    expect(session.read().connection).toMatchObject({ robotId: 'B307', state: 'connected' });
+    act(() => session.disconnect());
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('renders only the advertised data, replaces both displays on renewal and labels each link', async () => {

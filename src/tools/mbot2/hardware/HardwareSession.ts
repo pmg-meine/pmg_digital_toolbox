@@ -261,10 +261,41 @@ export class HardwareSession {
     if (scanId) return this.robotAction(async client => { await client.call('robot.scan.stop', { scanId }); });
   }
 
+  private async finishScanForSelection(client: MbotClient, scanId: string) {
+    try {
+      await client.call('robot.scan.stop', { scanId });
+    } catch (error) {
+      // A natural completion can overtake our stop request.
+      if (!(error instanceof HardwareError && error.code === -32019 && !this.state.scanId)) throw error;
+    }
+    // The stop reply only acknowledges the request. Wait for robot.scan.completed.
+    if (this.state.scanId !== scanId) return;
+    await new Promise<void>((resolve, reject) => {
+      const unsubscribe = this.subscribe(() => {
+        if (this.state.scanId === scanId) return;
+        clearTimeout(timer);
+        unsubscribe();
+        resolve();
+      });
+      const timer = setTimeout(() => {
+        unsubscribe();
+        reject(new HardwareError(-32015));
+      }, 10000);
+    });
+  }
+
+  private canSelect(robotId: string) {
+    return !unavailable(this.state) && !this.state.connection &&
+      this.state.robots.some(robot => robot.robotId === robotId);
+  }
+
   select(robotId: string) {
-    if (unavailable(this.state) || this.state.connection || this.state.scanId ||
-        !this.state.robots.some(robot => robot.robotId === robotId)) return;
+    if (!this.canSelect(robotId)) return;
+    const generation = this.generation;
+    const { scanId } = this.state;
     return this.robotAction(async client => {
+      if (scanId) await this.finishScanForSelection(client, scanId);
+      if (generation !== this.generation || this.state.scanId || this.state.error || !this.canSelect(robotId)) return;
       const link = await client.call('robot.connect', { robotId });
       if (link.robotId !== robotId) throw new HardwareError(-32007);
       this.patch({ connection: { ...link, state: 'connecting' } });
@@ -409,7 +440,8 @@ export class HardwareSession {
     if (!connection || params.connectionId !== connection.connectionId || params.robotId !== connection.robotId) return;
     if (method === 'robot.disconnected' || method === 'robot.connectionFailed') {
       this.output.resetStream();
-      this.output.log('Roboter getrennt.');
+      const restarting = method === 'robot.disconnected' && params.willReconnect && params.reason === 'restart';
+      this.output.log(restarting ? 'Neustart · Bluetooth wird erneut verbunden.' : 'Roboter getrennt.');
       if (method === 'robot.disconnected' && params.willReconnect) {
         this.patch({ connection: { ...connection, state: 'reconnecting' } });
       } else {
