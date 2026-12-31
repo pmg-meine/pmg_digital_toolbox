@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pmg-meine.github.io/mbot2_protocol/0.1.0/schemas/bridge/api.json",
+  "$defs": {
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "features": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1, "maxLength": 64}
+        },
+        "languages": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1, "maxLength": 64}
+        },
+        "maxProgramBytes": {"type": "integer", "minimum": 0, "maximum": 1048576}
+      },
+      "required": ["features", "languages", "maxProgramBytes"]
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"maxMessageBytes": {"$ref": "../common/types.json#/$defs/messageBytes"}},
+      "required": ["maxMessageBytes"]
+    },
+    "status": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "availability": {"enum": ["available", "unavailable"]},
+        "bluetooth": {"enum": ["ready", "off", "unavailable"]},
+        "permission": {"enum": ["undetermined", "granted", "denied", "restricted"]}
+      },
+      "required": ["availability", "bluetooth", "permission"]
+    },
+    "bridge.hello.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "versions": {"$ref": "../common/types.json#/$defs/versions"},
+        "component": {"$ref": "../common/types.json#/$defs/component"},
+        "limits": {"$ref": "#/$defs/limits"}
+      },
+      "required": ["versions", "component", "limits"]
+    },
+    "bridge.hello.result": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": {"const": "0.1.0"},
+        "component": {"$ref": "../common/types.json#/$defs/component"},
+        "limits": {"$ref": "#/$defs/limits"},
+        "capabilities": {"$ref": "#/$defs/capabilities"}
+      },
+      "required": ["version", "component", "limits", "capabilities"]
+    },
+    "bridge.getCapabilities.params": {"$ref": "../common/types.json#/$defs/empty"},
+    "bridge.getCapabilities.result": {"$ref": "#/$defs/capabilities"},
+    "bridge.getStatus.params": {"$ref": "../common/types.json#/$defs/empty"},
+    "bridge.getStatus.result": {"$ref": "#/$defs/status"},
+    "bridge.ping.params": {"$ref": "../common/types.json#/$defs/empty"},
+    "bridge.ping.result": {"$ref": "../common/types.json#/$defs/empty"},
+    "bridge.availabilityChanged.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"availability": {"enum": ["available", "unavailable"]}},
+      "required": ["availability"]
+    },
+    "bridge.permissionChanged.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"permission": {"enum": ["undetermined", "granted", "denied", "restricted"]}},
+      "required": ["permission"]
+    },
+    "bridge.capabilitiesChanged.params": {"$ref": "#/$defs/capabilities"},
+    "bridge.bluetoothChanged.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"bluetooth": {"enum": ["ready", "off", "unavailable"]}},
+      "required": ["bluetooth"]
+    }
+  }
+}

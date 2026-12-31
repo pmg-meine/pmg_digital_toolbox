@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pmg-meine.github.io/mbot2_protocol/0.1.0/schemas/broker/pairing-v1.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {"const": 1},
+    "type": {"const": "mbot2-pairing"},
+    "endpoint": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "^wss://(?!(?:[Ll][Oo][Cc][Aa][Ll][Hh][Oo][Ss][Tt]|127\\.[0-9.]+|0\\.0\\.0\\.0|\\[::1?\\]):)(?:(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?|\\[[0-9A-Fa-f:]+\\]):(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])(?![\\s\\S])"
+    },
+    "sessionId": {"$ref": "../common/types.json#/$defs/id"},
+    "pairingToken": {"$ref": "../common/types.json#/$defs/token"},
+    "expiresIn": {"type": "integer", "minimum": 1, "maximum": 120}
+  },
+  "required": ["version", "type", "endpoint", "sessionId", "pairingToken", "expiresIn"]
+}

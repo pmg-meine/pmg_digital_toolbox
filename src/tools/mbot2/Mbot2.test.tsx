@@ -45,14 +45,14 @@ it('optionally displays the animation frame rate and clears it when paused', asy
 
   fireEvent.click(checkbox);
   expect(screen.getByText('– FPS')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Simulation starten' }));
 
   act(() => {
     for (let frame = 0; frame <= 30; frame++) nextFrame(frame * 1000 / 60);
   });
   expect(screen.getByText('60 FPS')).toBeTruthy();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Simulation pausieren' }));
   expect(screen.getByText('– FPS')).toBeTruthy();
   expect(cancelFrame).toHaveBeenCalled();
 
@@ -79,7 +79,7 @@ it('switches visualization modes during execution without resetting telemetry or
   vi.stubGlobal('cancelAnimationFrame', vi.fn());
 
   await renderSimulator();
-  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Simulation starten' }));
   act(() => {
     vi.advanceTimersByTime(200);
     nextFrame(200);
@@ -93,12 +93,12 @@ it('switches visualization modes during execution without resetting telemetry or
   expect(screen.getByTestId('three-view').dataset.zones).toBe('true');
   expect(screen.queryByRole('img', { name: /Draufsicht/ })).toBeNull();
   expect(screen.getByText('0.2 s')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Simulation pausieren' })).toBeTruthy();
   act(() => {
     vi.advanceTimersByTime(200);
     nextFrame(400);
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Simulation pausieren' }));
   const time = screen.getByText(/^[0-9]+\.[0-9] s$/).textContent;
   expect(Number.parseFloat(time!)).toBeGreaterThan(.2);
   toggleViews('2D', '3D');
@@ -121,6 +121,7 @@ vi.mock('./blockly/BlocklyWorkspace', async () => {
       const program = useRef(new RobotProgram(onFeedback));
       useEffect(() => { onReady(true); }, [onReady]);
       useImperativeHandle(ref, () => ({
+        getPython: () => 'print("Startwert")',
         start() {
           program.current.start('printValue("Startwert"); setMotors(50, 50); waitSeconds(0.5); stopMotors();');
           return true;
@@ -152,7 +153,7 @@ it('keeps Blockly execution and workspace intact while switching views', async (
   click('Einblendungen 2D');
   fireEvent.click(screen.getByLabelText('Fahrspur'));
   click('Einblendungen 2D');
-  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Simulation starten' }));
   act(() => {
     vi.advanceTimersByTime(200);
     nextFrame(200);
@@ -186,7 +187,7 @@ it('keeps Blockly execution and workspace intact while switching views', async (
   expect(within(overlay).getByText('2D + 3D')).toBeTruthy();
   click('Simulationsfenster schließen');
   expect(screen.queryByRole('img', { name: /Draufsicht/ })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Simulation pausieren' })).toBeTruthy();
   togglePanes('Simulation', 'Programm');
   expect(screen.getByTestId('three-view')).toBe(originalScene);
   expect(document.querySelector('#editor')?.hasAttribute('inert')).toBe(true);
@@ -199,7 +200,7 @@ it('keeps Blockly execution and workspace intact while switching views', async (
   expect(map.querySelector('polyline')?.getAttribute('points')).toBe(scene.dataset.path);
   expect(screen.getByTestId('blockly-workspace')).toBe(workspace);
   expect(screen.getByText('0.3 s')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Simulation pausieren' }));
   act(() => { vi.advanceTimersByTime(1000); });
   click('Programmausgabe');
   expect(screen.getByText('Programm pausiert.')).toBeTruthy();
@@ -210,7 +211,7 @@ it('keeps Blockly execution and workspace intact while switching views', async (
   expect(screen.queryByText('Programm pausiert.')).toBeNull();
   click('Panel ausklappen');
   toggleViews('3D');
-  fireEvent.click(screen.getByRole('button', { name: 'Fortsetzen' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Simulation fortsetzen' }));
   act(() => { vi.advanceTimersByTime(500); });
   expect(screen.getByText('Programm beendet.')).toBeTruthy();
   expect(screen.getByText('Startwert')).toBeTruthy();
@@ -280,19 +281,19 @@ it('allows placement only between runs and restarts from the stopped pose', asyn
   await act(async () => { await vi.dynamicImportSettled(); });
   expect(screen.getByTestId('three-view').dataset.position).toBe('translate(30 76)');
 
-  click('Start');
+  click('Simulation starten');
   expect(placement()).toBeNull();
   act(() => { vi.advanceTimersByTime(200); });
-  click('Pause');
+  click('Simulation pausieren');
   expect(placement()).toBeNull();
-  click('Stopp');
+  click('Simulation stoppen');
   const stopped = screen.getByText(/^[\d.]+ \/ [\d.]+ cm$/).textContent;
   expect(stopped).not.toBe('30.0 / 76.0 cm');
   expect(placement()).toBeTruthy();
-  click('Start');
+  click('Simulation starten');
   expect(screen.getByText(stopped!)).toBeTruthy();
   act(() => { vi.advanceTimersByTime(200); });
-  click('Stopp');
+  click('Simulation stoppen');
   expect(screen.queryByText(stopped!)).toBeNull();
   click('Zurücksetzen');
   expect(screen.getByText('30.0 / 75.0 cm')).toBeTruthy();
@@ -317,9 +318,9 @@ it('overlays recent prints only in window fullscreen and keeps console history a
   await renderSimulator();
   togglePanes('Simulation');
   click('Simulationsfenster öffnen');
-  click('Start');
+  click('Simulation starten');
   act(() => { vi.advanceTimersByTime(100); });
-  click('Pause');
+  click('Simulation pausieren');
   expect(screen.queryByText('Startwert')).toBeNull();
   click('Vollbild im Simulationsfenster');
   expect(screen.getByText('Startwert')).toBeTruthy();

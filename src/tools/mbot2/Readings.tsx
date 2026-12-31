@@ -1,4 +1,6 @@
-import { memo, useContext, useEffect, useRef, useState } from 'react';
+import { ProgramOutput } from './hardware/ProgramOutput';
+import { useHardware } from './hardware/context';
+import { memo, useContext, useEffect, useState } from 'react';
 import { WindowMode } from './OutputWindow';
 import { Icon, ToolDialog } from './Controls';
 import type { ProgramFeedback } from './blockly/program';
@@ -53,25 +55,14 @@ interface ReadingsProps {
   feedback: ProgramFeedback;
 }
 
-function ProgramOutput({ message, output }: ProgramFeedback) {
-  const consoleRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const panel = consoleRef.current;
-    if (panel) panel.scrollTop = panel.scrollHeight;
-  }, [output]);
-
-  return <div className="mbot-data mbot-console" ref={consoleRef} tabIndex={0} aria-label="Programmausgabe">
-    {output?.length ? <pre>{output.join('\n')}</pre> : null}
-    <p role="status">{message || 'Bereit'}</p>
-  </div>;
-}
-
 export function Readings({ snapshot, programming, feedback }: ReadingsProps) {
   const error = feedback.status === 'error';
   const [expanded, setExpanded] = useState(true);
   const [consoleSelected, setConsoleSelected] = useState(false);
   const fullscreen = useContext(WindowMode) === 'fullscreen';
-  const showConsole = programming && consoleSelected;
+  const { state } = useHardware();
+  const hasConsole = programming || state.phase !== 'idle';
+  const showConsole = hasConsole && consoleSelected;
 
   function select(consoleTab: boolean) {
     setExpanded(true);
@@ -81,7 +72,7 @@ export function Readings({ snapshot, programming, feedback }: ReadingsProps) {
   return <section className="mbot-readings" aria-label="Rückmeldung" hidden={fullscreen}>
     <div className="mbot-tabs">
       <button aria-pressed={!showConsole} onClick={() => select(false)}>Messwerte</button>
-      {programming && <button aria-pressed={showConsole} onClick={() => select(true)}
+      {hasConsole && <button aria-pressed={showConsole} onClick={() => select(true)}
         className={error ? 'mbot-error' : ''}>{error && '! '}Programmausgabe
         <span aria-hidden="true" className={feedback.output?.length ? 'mbot-output-dot has-output' : 'mbot-output-dot'} />
       </button>}

@@ -12,6 +12,9 @@ import { PythonProgram } from './python/PythonProgram';
 import { pythonExamples } from './python/examples';
 import { emptyPanel } from './python/bridge';
 import './mbot2.css';
+import { HardwareSession } from './hardware/HardwareSession';
+import { Hardware } from './hardware/context';
+import { HardwareControls } from './hardware/HardwareControls';
 
 const PythonEditor = lazy(() => import('./python/PythonEditor'));
 
@@ -23,6 +26,14 @@ const statusLabels = {
 };
 
 export default function Mbot2() {
+  const [hardware] = useState(() => new HardwareSession());
+  useEffect(() => {
+    window.addEventListener('pagehide', hardware.disconnect);
+    return () => {
+      window.removeEventListener('pagehide', hardware.disconnect);
+      hardware.disconnect();
+    };
+  }, [hardware]);
   const [scenario, setScenario] = useState(0);
   const [controller, setController] = useState('blockly');
   const [running, setRunning] = useState(false);
@@ -36,9 +47,10 @@ export default function Mbot2() {
     feedbackRef.current = next;
     if (previous.status !== next.status || previous.message !== next.message || previous.block !== next.block ||
         previous.output !== next.output) {
+      hardware.output.recordSimulation(next.outputCount ?? 0, next.output?.length ?? 0);
       setFeedback(next);
     }
-  }, []);
+  }, [hardware]);
   const isBlockly = controller === 'blockly';
   const isPython = controller === 'python';
   const isProgram = isBlockly || isPython;
@@ -210,6 +222,7 @@ export default function Mbot2() {
 
   const status = runStatus();
   const error = status === 'error';
+  const runAction = running ? 'Simulation pausieren' : paused ? 'Simulation fortsetzen' : 'Simulation starten';
   const toolbar = <>
     <div className="mbot-selectors">
       <label>Steuerung
@@ -222,11 +235,12 @@ export default function Mbot2() {
         </select>
       </label>
     </div>
-    <div className="mbot-run">
-      <button className="primary-button" disabled={isBlockly && !blocklyReady} onClick={toggleRunning}>
+    <div className="mbot-run" role="group" aria-label="Simulation">
+      <button className="primary-button" aria-label={runAction} title={runAction}
+        disabled={isBlockly && !blocklyReady} onClick={toggleRunning}>
         <Icon name={running ? 'pause' : 'play'} />{running ? 'Pause' : paused ? 'Fortsetzen' : 'Start'}
       </button>
-      <button className="mbot-stop" onClick={stop}><Icon name="stop" />Stopp</button>
+      <button className="mbot-stop" aria-label="Simulation stoppen" title="Simulation stoppen" onClick={stop}><Icon name="stop" />Stopp</button>
       <button aria-label="Zurücksetzen" title="Simulation zurücksetzen" onClick={() => reset()}>
         <Icon name="reset" /><span>Zurücksetzen</span>
       </button>
@@ -237,9 +251,11 @@ export default function Mbot2() {
         <span>{snapshot.time.toFixed(1)} s</span>
       </div>
     </div>
+    <HardwareControls language={isPython ? 'MicroPython' : isBlockly && blocklyReady ? 'Blockly' : undefined}
+      getSource={() => isPython ? source : programming.current!.getPython()} />
   </>;
 
-  return <div className="mbot">
+  return <Hardware.Provider value={hardware}><div className="mbot">
     <Workspace toolbar={toolbar} programming={isProgram}
       editor={<>
         <div className="mbot-language" hidden={isPython}>
@@ -265,5 +281,5 @@ export default function Mbot2() {
         snapshot={snapshot} path={runtime.trajectory} overlays={overlays} onOverlays={setOverlays}
         frameRate={running ? frameRate : null} />}
     />
-  </div>;
+  </div></Hardware.Provider>;
 }

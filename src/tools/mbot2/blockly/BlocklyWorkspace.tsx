@@ -11,6 +11,7 @@ import { decodeProgram, encodeProgram, storageKey, type WorkspaceState } from '.
 import type { RobotAPI } from '../simulation';
 
 export interface ProgrammingHandle {
+  getPython(): string;
   start(): boolean;
   tick(api: RobotAPI): void;
   pause(): void;
@@ -53,6 +54,7 @@ export default forwardRef<ProgrammingHandle, {
   const file = useRef<HTMLInputElement>(null);
 
   useImperativeHandle(ref, () => ({
+    getPython: () => generatePython(workspace.current!),
     start() {
       if (!workspace.current) return false;
       try {

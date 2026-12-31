@@ -1,0 +1,180 @@
+[
+  {
+    "from": "client",
+    "to": "bridge",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": "r1",
+      "method": "bridge.hello",
+      "params": {
+        "versions": ["0.1.0"],
+        "limits": {"maxMessageBytes": 262144},
+        "component": {"name": "Toolbox", "version": "2.1", "platform": "web"}
+      }
+    }
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": "r1",
+      "result": {
+        "version": "0.1.0",
+        "limits": {"maxMessageBytes": 262144},
+        "component": {"name": "Bridge", "version": "1.0", "platform": "iPadOS"},
+        "capabilities": {
+          "features": ["robot", "program.upload", "console", "robot.reconnect"],
+          "languages": ["micropython"],
+          "maxProgramBytes": 65536
+        }
+      }
+    }
+  },
+  {
+    "from": "client",
+    "to": "bridge",
+    "message": {"jsonrpc": "2.0", "id": "r3", "method": "robot.scan.start", "params": {}}
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {"jsonrpc": "2.0", "id": "r3", "result": {"scanId": "scan-1"}}
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "robot.discovered",
+      "params": {"scanId": "scan-1", "robot": {"robotId": "robot-123", "name": "mBot2-A3F2"}}
+    }
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "robot.discoveryUpdated",
+      "params": {"scanId": "scan-1", "robot": {"robotId": "robot-123", "name": "mBot2-A3F2", "rssi": -54}}
+    }
+  },
+  {
+    "from": "client",
+    "to": "bridge",
+    "message": {"jsonrpc": "2.0", "id": "r7", "method": "robot.scan.stop", "params": {"scanId": "scan-1"}}
+  },
+  {"from": "bridge", "to": "client", "message": {"jsonrpc": "2.0", "id": "r7", "result": {}}},
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "robot.scan.completed",
+      "params": {"scanId": "scan-1", "reason": "stopped"}
+    }
+  },
+  {
+    "from": "client",
+    "to": "bridge",
+    "message": {"jsonrpc": "2.0", "id": "r10", "method": "robot.connect", "params": {"robotId": "robot-123"}}
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {"jsonrpc": "2.0", "id": "r10", "result": {"robotId": "robot-123", "connectionId": "link-1"}}
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "robot.connecting",
+      "params": {"robotId": "robot-123", "connectionId": "link-1"}
+    }
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "robot.connected",
+      "params": {"robotId": "robot-123", "connectionId": "link-1"}
+    }
+  },
+  {
+    "from": "client",
+    "to": "bridge",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": "r14",
+      "method": "program.upload",
+      "params": {
+        "robotId": "robot-123",
+        "uploadId": "upload-1",
+        "name": "Test",
+        "source": "pass\n",
+        "language": "micropython"
+      }
+    }
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": "r14",
+      "result": {"robotId": "robot-123", "uploadId": "upload-1", "state": "awaitingConfirmation"}
+    }
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "program.upload.status",
+      "params": {"robotId": "robot-123", "uploadId": "upload-1", "state": "preparing"}
+    }
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "program.upload.status",
+      "params": {"robotId": "robot-123", "uploadId": "upload-1", "state": "transferring"}
+    }
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "program.upload.progress",
+      "params": {"uploadId": "upload-1", "transferredBytes": 2, "totalBytes": 5}
+    }
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "robot.disconnected",
+      "params": {"robotId": "robot-123", "connectionId": "link-1", "reason": "lost", "willReconnect": false}
+    }
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "program.upload.status",
+      "params": {
+        "robotId": "robot-123",
+        "uploadId": "upload-1",
+        "state": "failed",
+        "error": {"code": -32010, "message": "Robot disconnected"}
+      }
+    }
+  }
+]

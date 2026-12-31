@@ -20,6 +20,8 @@ def on_start():
 
 **Experiment** Ändere die zweite Drehzahl auf 50. Welche Bewegung beobachtest du? Vergleiche die beiden Encoderwinkel mit den Werten aus `mbot2.EM_get_angle(1)` und `mbot2.EM_get_angle(2)`.
 
+Mit **Auf Roboter übertragen** kannst du die Blockly-Vorschau oder den Text im Editor an ein verbundenes iPad senden. Beachte die [Anleitung zur Verbindung und Übertragung](../hardware/README.md). Der echte Roboter läuft unabhängig von der Simulation.
+
 ## Zielplattform und Quellen
 
 Ziel ist MicroPython auf dem CyberPi mit originaler Makeblock-Firmware im **Upload-Modus**. Beim Live-Modus läuft Python 3 auf dem Computer. Dabei steuert eine Bibliothek das Gerät über die Verbindung. Desktop-Pakete und deren Verbindungsaufbau sind kein Beleg für die auf dem Gerät vorhandenen Module. Die [Softwareübersicht](https://support.makeblock.com/hc/en-us/articles/7048529365271-Programming-Software) und der [mBlock-Editor](https://python.mblock.cc/) dienen der Einordnung.

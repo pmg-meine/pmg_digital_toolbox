@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pmg-meine.github.io/mbot2_protocol/0.1.0/schemas/console/api.json",
+  "$defs": {
+    "console.subscribe.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"robotId": {"$ref": "../common/types.json#/$defs/id"}},
+      "required": ["robotId"]
+    },
+    "console.subscribe.result": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"subscriptionId": {"$ref": "../common/types.json#/$defs/id"}},
+      "required": ["subscriptionId"]
+    },
+    "console.unsubscribe.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"subscriptionId": {"$ref": "../common/types.json#/$defs/id"}},
+      "required": ["subscriptionId"]
+    },
+    "console.unsubscribe.result": {"$ref": "../common/types.json#/$defs/empty"},
+    "console.output.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "subscriptionId": {"$ref": "../common/types.json#/$defs/id"},
+        "stream": {"enum": ["stdout", "stderr"]},
+        "text": {"type": "string", "minLength": 1, "maxLength": 4096},
+        "droppedBytes": {"type": "integer", "minimum": 0, "maximum": 2147483647}
+      },
+      "required": ["subscriptionId", "text", "droppedBytes"]
+    }
+  }
+}

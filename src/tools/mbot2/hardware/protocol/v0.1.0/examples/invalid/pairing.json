@@ -1,0 +1,98 @@
+{
+  "ws://room1.school.example:8766": {
+    "version": 1,
+    "type": "mbot2-pairing",
+    "endpoint": "ws://room1.school.example:8766",
+    "sessionId": "room-7",
+    "pairingToken": "ZXhhbXBsZS1wYWlyaW5nLXRva2VuLTE",
+    "expiresIn": 120
+  },
+  "wss://localhost:8765": {
+    "version": 1,
+    "type": "mbot2-pairing",
+    "endpoint": "wss://localhost:8765",
+    "sessionId": "room-7",
+    "pairingToken": "ZXhhbXBsZS1wYWlyaW5nLXRva2VuLTE",
+    "expiresIn": 120
+  },
+  "wss://127.0.0.1:8765": {
+    "version": 1,
+    "type": "mbot2-pairing",
+    "endpoint": "wss://127.0.0.1:8765",
+    "sessionId": "room-7",
+    "pairingToken": "ZXhhbXBsZS1wYWlyaW5nLXRva2VuLTE",
+    "expiresIn": 120
+  },
+  "wss://[::1]:8766": {
+    "version": 1,
+    "type": "mbot2-pairing",
+    "endpoint": "wss://[::1]:8766",
+    "sessionId": "room-7",
+    "pairingToken": "ZXhhbXBsZS1wYWlyaW5nLXRva2VuLTE",
+    "expiresIn": 120
+  },
+  "wss://room.test:443\n": {
+    "version": 1,
+    "type": "mbot2-pairing",
+    "endpoint": "wss://room.test:443\n",
+    "sessionId": "room-7",
+    "pairingToken": "ZXhhbXBsZS1wYWlyaW5nLXRva2VuLTE",
+    "expiresIn": 120
+  },
+  "wss://user@room.test:443": {
+    "version": 1,
+    "type": "mbot2-pairing",
+    "endpoint": "wss://user@room.test:443",
+    "sessionId": "room-7",
+    "pairingToken": "ZXhhbXBsZS1wYWlyaW5nLXRva2VuLTE",
+    "expiresIn": 120
+  },
+  "wss://room.test:0": {
+    "version": 1,
+    "type": "mbot2-pairing",
+    "endpoint": "wss://room.test:0",
+    "sessionId": "room-7",
+    "pairingToken": "ZXhhbXBsZS1wYWlyaW5nLXRva2VuLTE",
+    "expiresIn": 120
+  },
+  "wss://room.test:65536": {
+    "version": 1,
+    "type": "mbot2-pairing",
+    "endpoint": "wss://room.test:65536",
+    "sessionId": "room-7",
+    "pairingToken": "ZXhhbXBsZS1wYWlyaW5nLXRva2VuLTE",
+    "expiresIn": 120
+  },
+  "wss://room.test:443/?token=x": {
+    "version": 1,
+    "type": "mbot2-pairing",
+    "endpoint": "wss://room.test:443/?token=x",
+    "sessionId": "room-7",
+    "pairingToken": "ZXhhbXBsZS1wYWlyaW5nLXRva2VuLTE",
+    "expiresIn": 120
+  },
+  "version": {
+    "version": 2,
+    "type": "mbot2-pairing",
+    "endpoint": "wss://room1.school.example:8766",
+    "sessionId": "room-7",
+    "pairingToken": "ZXhhbXBsZS1wYWlyaW5nLXRva2VuLTE",
+    "expiresIn": 120
+  },
+  "expired": {
+    "version": 1,
+    "type": "mbot2-pairing",
+    "endpoint": "wss://room1.school.example:8766",
+    "sessionId": "room-7",
+    "pairingToken": "ZXhhbXBsZS1wYWlyaW5nLXRva2VuLTE",
+    "expiresIn": 0
+  },
+  "short token": {
+    "version": 1,
+    "type": "mbot2-pairing",
+    "endpoint": "wss://room1.school.example:8766",
+    "sessionId": "room-7",
+    "pairingToken": "bad",
+    "expiresIn": 120
+  }
+}

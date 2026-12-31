@@ -2,7 +2,7 @@
 
 The model adapts the differential-drive conventions, provisional dimensions and four probe geometry from [mbot2-sim](https://github.com/pedro-bonifacio/mbot2-sim), commit b26aa4aa05466c040d567ccc2131d43522009f26, by Pedro Bonifácio (MIT; see UPSTREAM-LICENSE). The original application's UI, Blockly integration and assets are not included. The declarative environments are independent of serialization and inspired by its level format.
 
-Coordinates are centimetres, +x right, +y down, heading clockwise from +x; speeds are forward-positive RPM on both wheels, angles are degrees at the API boundary. Physical parameters, ideal sensors and motors are provisional and have not been verified on hardware. Mirrored motor orientation requires a future hardware adapter. Simulation state is transient; optional Blockly program storage is described below.
+Coordinates are centimetres, +x right, +y down, heading clockwise from +x; speeds are forward-positive RPM on both wheels, angles are degrees at the API boundary. Physical parameters, ideal sensors and motors are provisional and have not been verified on hardware. The MicroPython adapter accounts for mirrored motor orientation. Simulation state is transient; optional Blockly program storage is described below.
 
 
 ## Creating an environment with Inkscape
@@ -141,8 +141,9 @@ engine with the built-in controllers.
   keeps programs in memory. Selecting automatic local saving explicitly reads
   and restores the previous workspace, if present, then saves changes under
   `pmg-mbot2-blockly-program-v1`. Unchecking or deleting the local copy removes
-  that key alone. Export and import use device files. There are no program
-  uploads, external services or accounts.
+  that key alone. Export and import use device files. Optional transfers to
+  the iPad app require an explicit request. See the [hardware guide](hardware/README.md)
+  for pairing, privacy, screenshots and the physical validation checklist.
 - `blockly/examples.ts` provides straight travel with waiting, a timed square,
   ultrasonic stopping and a four-probe line follower. The last two use only
   simulated sensor readings and public motor operations. **Abstand ausgeben**

@@ -1,6 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 const paths = {
+  settings: 'M3 7h3m4 0h11M3 17h11m4 0h3M6 4h4v6H6ZM14 14h4v6h-4Z',
+  tablet: 'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2M11 18h2',
+  upload: 'M12 16V3M6 9l6-6 6 6M3 15v5h18v-5',
   cyberpi: 'M2 5h20v14H2zM5 8h9v8H5zM17 10h2m-2 4h2',
   window: 'M2 4H22V20H2ZM11 11H19V17H11Z',
   expand: 'M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15',
@@ -144,9 +147,15 @@ export function Help() {
     <p>Mit „MicroPython-Vorschau“ siehst du den Quelltext deiner Blöcke. Öffne eine Kopie im
       Editor oder wähle unter „Steuerung“ direkt MicroPython. Textänderungen ändern deine Blöcke nicht.
       Lade den Text über „Datei“ als main.py herunter, bevor du die Seite verlässt.</p>
-    <p>MicroPython läuft hier nur im Simulator. Mit print() schreibst du in die Programmausgabe.
+    <p>Start, Pause und Stopp steuern nur die Simulation. Mit print() schreibst du in die Programmausgabe.
       Probiere das Beispiel „CyberPi bedienen“ und öffne das CyberPi-Symbol neben dem Szenario.
       Drücke A, B oder die Mitte des Joysticks. Die Hardwarefunktionen sind nur teilweise nachgebildet.</p>
+    <p>Für einen echten mBot2 öffnest du das Tablet-Symbol. Am Computer koppelst du zuerst ein
+      iPad per QR-Code. Suche deinen Roboter, prüfe die Kennung und wähle „Verbinden“.
+      Mit „Ausgabe starten“ kannst du unter „Programmausgabe“ die Quelle „Roboter“ mitlesen.</p>
+    <p>Mit dem Pfeil nach oben öffnest du „Auf Roboter übertragen“. Prüfe den Quelltext
+      und bestätige auf dem iPad. Das Programm kann sofort starten. Stopp in der Simulation,
+      Trennen und Schließen des Browsers halten den echten Roboter nicht an.</p>
     <p>Unter „Arbeitsbereich“ wählst du Programm, Simulation oder beides.
       Ziehe die Trennlinie oder wähle sie mit Tab und nutze die Pfeiltasten.
       Im Ansichtsmenü neben dem Szenario kannst du 2D und 3D einzeln einblenden.</p>
