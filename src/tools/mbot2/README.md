@@ -102,7 +102,7 @@ uses local assets, and releases its scene resources on unmount.
 
 ## Blockly programming
 
-The simulator opens in **Blockly**. The **Steuerung** menu also offers three
+The simulator opens in **Blockly**. The **Steuerung** menu also offers [MicroPython](python/README.md) and three
 built-in demos. Only blocks connected to the mandatory start block run. The editor and interpreter
 are lazy-loaded. The workspace survives changes of scenario and visualization.
 Changing control mode or resetting the environment cancels execution.
@@ -151,8 +151,11 @@ engine with the built-in controllers.
 To add a robot block, define its typed inputs and output in `blocks.ts`, add
 it to the toolbox and supported types, register its JavaScript generator, then
 expose the corresponding validated primitive operation in the interpreter.
-Add headless tests for the generated code and API effects. A future native
-Python generator can reuse the block definitions and physical units.
+Add its Upload-mode mapping to `blockly/pythonGenerator.ts` and headless tests for
+both execution paths. **MicroPython-Vorschau** generates an independent source
+copy for the text editor or download. The editor runs it through the same
+worker as handwritten code. Blockly Start retains ES5 for live highlighting.
+See [API coverage, evidence, limitations and rebuild instructions](python/README.md).
 The motor orientation and sensor labels, timed turning and ideal sensor values
 must be calibrated before transferring programs to physical robots.
 

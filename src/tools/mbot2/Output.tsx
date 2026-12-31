@@ -1,5 +1,6 @@
 import { lazy, Suspense, useContext, useEffect, useState } from 'react';
 import { Icon, VisibilityMenu, type Selection } from './Controls';
+import { CyberPi, type CyberPiProps } from './python/CyberPi';
 import { WindowMode } from './OutputWindow';
 import { environments } from './environments';
 import type { Pose } from './simulation';
@@ -14,6 +15,7 @@ const ThreeSimulationView = lazy(() => import('./three/ThreeSimulationView'));
 interface OutputProps extends Omit<VisualizationProps, 'overlays'> {
   visible: boolean;
   programming: boolean;
+  cyberPi?: CyberPiProps;
   feedback: ProgramFeedback;
   onScenarioChange: (index: number) => void;
   onPlace?: (pose: Pose) => boolean;
@@ -22,7 +24,7 @@ interface OutputProps extends Omit<VisualizationProps, 'overlays'> {
   onOverlays: (options: OutputProps['overlays']) => void;
 }
 
-export function Output({ visible, programming, feedback, frameRate, overlays, onOverlays,
+export function Output({ visible, programming, cyberPi, feedback, frameRate, overlays, onOverlays,
   onScenarioChange, onPlace, environment, snapshot, path }: OutputProps) {
   const [mode, setMode] = useState<Selection<ViewName>>('2D');
   const [threeLoaded, setThreeLoaded] = useState(false);
@@ -60,6 +62,7 @@ export function Output({ visible, programming, feedback, frameRate, overlays, on
           {environments.map((item, index) => <option value={index} key={item.id}>{item.title}</option>)}
         </select>
       </label>
+      {visible && cyberPi && <CyberPi {...cyberPi} />}
       <VisibilityMenu title="Ansicht" icon="views" caption={mode === 'both' ? '2D + 3D' : mode}
         options={['2D', '3D']} value={mode} onChange={selectMode} />
     </div>}

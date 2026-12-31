@@ -3,6 +3,8 @@ import * as Blockly from 'blockly/core';
 import { Icon, ToolDialog } from '../Controls';
 import { toolbox } from './blocks';
 import { examples } from './examples';
+import { exportPython } from '../python/file';
+import { generatePython } from './pythonGenerator';
 import { generateProgram } from './generator';
 import { RobotProgram, type ProgramFeedback } from './program';
 import { decodeProgram, encodeProgram, storageKey, type WorkspaceState } from './serialization';
@@ -36,7 +38,8 @@ export default forwardRef<ProgrammingHandle, {
   onReady: (ready: boolean) => void;
   activeBlock: string | null;
   locked: boolean;
-}>(function BlocklyWorkspace({ onFeedback, onReady, activeBlock, locked }, ref) {
+  onOpenPython: (source: string) => boolean;
+}>(function BlocklyWorkspace({ onFeedback, onReady, activeBlock, locked, onOpenPython }, ref) {
   const host = useRef<HTMLDivElement>(null);
   const workspace = useRef<Blockly.WorkspaceSvg | null>(null);
   const program = useRef<RobotProgram | null>(null);
@@ -45,6 +48,8 @@ export default forwardRef<ProgrammingHandle, {
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
   const [message, setMessage] = useState('');
+  const [preview, setPreview] = useState('');
+  const [previewError, setPreviewError] = useState('');
   const file = useRef<HTMLInputElement>(null);
 
   useImperativeHandle(ref, () => ({
@@ -191,6 +196,24 @@ export default forwardRef<ProgrammingHandle, {
         onClick={() => workspace.current?.undo(false)}><Icon name="undo" /></button>
       <button title="Wiederholen" aria-label="Wiederholen" disabled={locked}
         onClick={() => workspace.current?.undo(true)}><Icon name="redo" /></button>
+      <ToolDialog title="MicroPython-Vorschau" trigger={<><Icon name="program" /><span>MicroPython</span></>}
+        onOpen={() => {
+          try {
+            setPreview(generatePython(workspace.current!));
+            setPreviewError('');
+          } catch (error) { setPreviewError(String(error)); }
+        }}>
+        {close => previewError ? <p role="alert">{previewError}</p> : <>
+          <p>Dieser Text entspricht den Blöcken unter dem Startblock. Eine Kopie im Editor kannst du unabhängig von den Blöcken ändern und starten.</p>
+          <pre className="mbot-source" tabIndex={0}>{preview}</pre>
+          <div className="mbot-files">
+            <button className="primary-button" disabled={locked} onClick={() => {
+              if (onOpenPython(preview)) close();
+            }}>Im Editor öffnen</button>
+            <button className="secondary-button" onClick={() => exportPython(preview)}>main.py herunterladen</button>
+          </div>
+        </>}
+      </ToolDialog>
       <div className="mbot-editor-zoom" inert={locked}>
         <button aria-label="Blöcke verkleinern" onClick={() => workspace.current?.zoomCenter(-1)}><Icon name="minus" /></button>
         <button aria-label="Blöcke einpassen" onClick={() => workspace.current?.zoomToFit()}><Icon name="fit" /></button>

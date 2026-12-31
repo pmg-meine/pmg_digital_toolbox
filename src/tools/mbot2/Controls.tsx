@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 const paths = {
+  cyberpi: 'M2 5h20v14H2zM5 8h9v8H5zM17 10h2m-2 4h2',
   window: 'M2 4H22V20H2ZM11 11H19V17H11Z',
   expand: 'M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15',
   restore: 'M3 9H9V3M15 3V9H21M21 15H15V21M9 21V15H3',
@@ -40,22 +41,23 @@ export function Icon({ name }: { name: keyof typeof paths }) {
 interface DialogProps {
   title: string;
   trigger: ReactNode;
-  children: ReactNode;
+  children: ReactNode | ((close: () => void) => ReactNode);
+  onOpen?: () => void;
   className?: string;
 }
 
-export function ToolDialog({ title, trigger, children, className }: DialogProps) {
+export function ToolDialog({ title, trigger, children, className, onOpen }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   return <>
     <button className={className} aria-label={title} title={title} aria-haspopup="dialog"
-      onClick={() => dialog.current?.showModal()}>{trigger}</button>
+      onClick={() => { onOpen?.(); dialog.current?.showModal(); }}>{trigger}</button>
     <dialog ref={dialog} aria-labelledby={titleId} onKeyDown={event => event.stopPropagation()}>
       <div className="mbot-dialog-header">
         <h2 id={titleId}>{title}</h2>
         <button aria-label="Schließen" onClick={() => dialog.current?.close()}><Icon name="close" /></button>
       </div>
-      {children}
+      {typeof children === 'function' ? children(() => dialog.current?.close()) : children}
     </dialog>
   </>;
 }
@@ -139,6 +141,12 @@ export function Help() {
     <p>Wähle ein Szenario und eine Steuerung. Mit Blockly verbindest du deine Blöcke mit dem Startblock.
       Stoppe das Programm vor dem Bearbeiten. Zurücksetzen stellt den Roboter an den Start.</p>
     <p>Mit „gib aus“ unter Ausgabe schreibst du Texte und Messwerte in die Programmausgabe.</p>
+    <p>Mit „MicroPython-Vorschau“ siehst du den Quelltext deiner Blöcke. Öffne eine Kopie im
+      Editor oder wähle unter „Steuerung“ direkt MicroPython. Textänderungen ändern deine Blöcke nicht.
+      Lade den Text über „Datei“ als main.py herunter, bevor du die Seite verlässt.</p>
+    <p>MicroPython läuft hier nur im Simulator. Mit print() schreibst du in die Programmausgabe.
+      Probiere das Beispiel „CyberPi bedienen“ und öffne das CyberPi-Symbol neben dem Szenario.
+      Drücke A, B oder die Mitte des Joysticks. Die Hardwarefunktionen sind nur teilweise nachgebildet.</p>
     <p>Unter „Arbeitsbereich“ wählst du Programm, Simulation oder beides.
       Ziehe die Trennlinie oder wähle sie mit Tab und nutze die Pfeiltasten.
       Im Ansichtsmenü neben dem Szenario kannst du 2D und 3D einzeln einblenden.</p>

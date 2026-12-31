@@ -24,7 +24,7 @@ export const tools: Tool[] = [
     subject: "Informatik",
     description: "Einen virtuellen Roboter steuern und seine Sensoren erkunden.",
     grades: "Jg. 5–13",
-    tags: ["Robotik", "mBot2", "Sensoren", "Programmierung"],
+    tags: ["Robotik", "mBot2", "Sensoren", "Programmierung", "Blockly", "MicroPython"],
     learningGoal: "Motorsteuerung und Sensoren eines Roboters untersuchen.",
     exampleActivity: "Fahre auf ein Hindernis zu und beobachte den Abstandssensor.",
     badge: "Simulation",

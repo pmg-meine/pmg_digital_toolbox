@@ -75,3 +75,12 @@ export const supportedTypes = new Set([
   'robot_start', 'variables_get', 'variables_set', 'math_change',
   ...toolbox.contents.flatMap(category => category.contents?.map(block => block.type) ?? []),
 ]);
+
+export function programEntry(workspace: Blockly.Workspace) {
+  const entries = workspace.getTopBlocks(false).filter(block => block.type === 'robot_start');
+  if (entries.length !== 1) throw new Error('Das Programm benötigt genau einen Startblock.');
+  for (const block of entries[0].getDescendants(false)) {
+    if (!supportedTypes.has(block.type)) throw new Error('Nicht unterstützter Block: ' + block.type);
+  }
+  return entries[0].getNextBlock();
+}

@@ -1,6 +1,6 @@
 import type { Workspace, Block } from 'blockly/core';
 import { javascriptGenerator as generator, Order } from 'blockly/javascript';
-import { supportedTypes } from './blocks';
+import { programEntry } from './blocks';
 
 const operations = [
   'setMotors', 'setMotor', 'forward', 'backward', 'stopMotors', 'distance',
@@ -58,16 +58,11 @@ reading('robot_gyro', () => 'gyro()');
 reading('robot_time', () => 'simulationTime()');
 
 export function generateProgram(workspace: Workspace): string {
-  const entries = workspace.getTopBlocks(false).filter(block => block.type === 'robot_start');
-  if (entries.length !== 1) throw new Error('Das Programm benötigt genau einen Startblock.');
-  for (const block of entries[0].getDescendants(false)) {
-    if (!supportedTypes.has(block.type)) throw new Error('Nicht unterstützter Block: ' + block.type);
-  }
+  const first = programEntry(workspace);
   generator.STATEMENT_PREFIX = 'highlightBlock(%1);\n';
   generator.INFINITE_LOOP_TRAP = null;
   generator.init(workspace);
   try {
-    const first = entries[0].getNextBlock();
     return generator.finish(first ? String(generator.blockToCode(first)) : '');
   } finally {
     generator.STATEMENT_PREFIX = null;
