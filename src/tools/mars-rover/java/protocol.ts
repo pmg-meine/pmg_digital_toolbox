@@ -22,7 +22,7 @@ export interface EditorHost {
 
 export interface Editor {
   update: (locked: boolean, line?: number) => void;
-  suggest: () => void;
+  format: () => void;
   reveal: () => void;
   dispose: () => void;
 }

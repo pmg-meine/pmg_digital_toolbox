@@ -8,6 +8,7 @@ import { JavaLanguage } from "../compiler/java/JavaLanguage";
 import { ErrorMarker } from "../compiler/common/monacoproviders/ErrorMarker";
 import { SchedulerState } from "../compiler/common/interpreter/SchedulerState";
 import type { IMain } from "../compiler/common/IMain";
+import { allmanEdits } from "./allman";
 import { roverDarkTheme } from "./darkTheme";
 import { RoverModule } from "./RoverModule";
 import type {
@@ -45,6 +46,7 @@ function mount(host: EditorHost): Editor {
     ariaLabel: "Java",
     automaticLayout: true,
     autoIndent: "full",
+    formatOnType: true,
     fontSize: matchMedia("(pointer:coarse)").matches ? 16 : 15,
     minimap: { enabled: false },
     lineNumbersMinChars: 2,
@@ -83,6 +85,24 @@ function mount(host: EditorHost): Editor {
   compiler.setAdditionalModules(new RoverModule());
   const model = file.getMonacoModel()!;
   model.updateOptions({ tabSize: 4, insertSpaces: true });
+  // This frame only hosts the Rover model. Keep the shared Online-IDE
+  // providers and the ADT page's formatting preferences unchanged.
+  const selector = { language: model.getLanguageId(), exclusive: true };
+  const formatter = monaco.languages.registerDocumentFormattingEditProvider(
+    selector,
+    {
+      provideDocumentFormattingEdits: (document, options) =>
+        allmanEdits(document, options.tabSize),
+    },
+  );
+  const braces = monaco.languages.registerOnTypeFormattingEditProvider(
+    selector,
+    {
+      autoFormatTriggerCharacters: ["{"],
+      provideOnTypeFormattingEdits: (document, position, _, options) =>
+        allmanEdits(document, options.tabSize, position),
+    },
+  );
   editor.setModel(model);
   const current = editor.createDecorationsCollection();
   let disposed = false;
@@ -128,9 +148,9 @@ function mount(host: EditorHost): Editor {
           : [],
       );
     },
-    suggest() {
+    format() {
       editor.focus();
-      editor.trigger("rover", "editor.action.triggerSuggest", {});
+      void editor.getAction("editor.action.formatDocument")?.run();
     },
     reveal() {
       if (!issue) return;
@@ -144,6 +164,8 @@ function mount(host: EditorHost): Editor {
       observer.disconnect();
       language.mains.delete(main);
       changes.dispose();
+      formatter.dispose();
+      braces.dispose();
       editor.dispose();
       file.disposeMonacoModel();
     },

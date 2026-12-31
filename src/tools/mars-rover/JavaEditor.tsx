@@ -7,8 +7,7 @@ interface JavaEditorProps {
   locked: boolean;
   line?: number;
   onChange: (value: string) => void;
-  compile: () => void;
-  canCompile: boolean;
+  onReady: (editor: Editor | undefined) => void;
 }
 
 type EditorWindow = Window & {
@@ -40,6 +39,7 @@ export function JavaEditor(props: JavaEditorProps) {
   function connect(frame: HTMLIFrameElement) {
     // Same-origin, direct calls keep the source in memory and avoid global
     // message listeners. The frame owns the lifetime of Monaco and its providers.
+    props.onReady(undefined);
     try {
       view.current?.dispose();
       const mount = (frame.contentWindow as EditorWindow).mountRoverEditor;
@@ -53,6 +53,7 @@ export function JavaEditor(props: JavaEditorProps) {
         diagnostic: setProblem,
       });
       view.current.update(latest.current.locked, latest.current.line);
+      props.onReady(view.current);
       setStatus("ready");
     } catch {
       setStatus("failed");
@@ -61,25 +62,6 @@ export function JavaEditor(props: JavaEditorProps) {
 
   return (
     <>
-      <div className="rover-heading">
-        <h2>Java</h2>
-        <button
-          className="secondary-button"
-          disabled={props.locked || status !== "ready"}
-          title="Vorschläge anzeigen (Strg + Leertaste)"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => view.current?.suggest()}
-        >
-          Vorschläge
-        </button>
-        <button
-          className="secondary-button"
-          disabled={!props.canCompile}
-          onClick={props.compile}
-        >
-          Kompilieren
-        </button>
-      </div>
       <iframe
         title="Java · Online-IDE"
         className="rover-editor"
@@ -95,9 +77,7 @@ export function JavaEditor(props: JavaEditorProps) {
           <button type="button" onClick={() => view.current?.reveal()}>
             {problem}
           </button>
-        ) : (
-          "Vorschläge mit Strg + Leertaste"
-        )}
+        ) : null}
       </div>
     </>
   );

@@ -1,4 +1,10 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Group, Panel, Separator, useGroupRef } from "react-resizable-panels";
 
 type Orientation = "horizontal" | "vertical";
@@ -15,6 +21,93 @@ export function orientationFor(
   const stacked = height >= 2 * minimum.vertical + divider && width >= 470;
   if (stacked && (height > width || !across)) return "vertical";
   return across ? "horizontal" : null;
+}
+
+function ViewOptions({
+  focus,
+  canSplit,
+  change,
+}: {
+  focus: Focus;
+  canSplit: boolean;
+  change: (value: Focus) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function outside(event: Event) {
+      if (
+        !(event.target instanceof Node) ||
+        !root.current?.contains(event.target)
+      )
+        setOpen(false);
+    }
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("focusin", outside);
+    window.addEventListener("blur", outside);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("focusin", outside);
+      window.removeEventListener("blur", outside);
+    };
+  }, [open]);
+
+  return (
+    <div
+      className="rover-view"
+      ref={root}
+      onKeyDown={(event) => {
+        if (open && event.key === "Escape") {
+          event.stopPropagation();
+          setOpen(false);
+          trigger.current?.focus();
+        }
+      }}
+    >
+      <button
+        ref={trigger}
+        className="secondary-button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        Ansicht
+        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d="m3 6 5 5 5-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          />
+        </svg>
+      </button>
+      {open && (
+        <div
+          className="rover-view-options"
+          role="group"
+          aria-label="Sichtbare Bereiche"
+        >
+          {(["Programm", "Simulation"] as const).map((pane) => (
+            <label key={pane}>
+              <input
+                type="checkbox"
+                checked={focus === "Geteilt" || focus === pane}
+                disabled={focus === pane}
+                onChange={() => {
+                  if (!canSplit) change(pane);
+                  else if (focus === "Geteilt")
+                    change(pane === "Programm" ? "Simulation" : "Programm");
+                  else change("Geteilt");
+                }}
+              />
+              {pane}
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 interface WorkspaceProps {
@@ -68,30 +161,11 @@ export function Workspace({
     <>
       <div className="rover-toolbar">
         {controls}
-        <div className="rover-switch" role="group" aria-label="Arbeitsbereich">
-          {(["Programm", "Geteilt", "Simulation"] as const).map((mode) => (
-            <button
-              key={mode}
-              disabled={!orientation && mode === "Geteilt"}
-              aria-pressed={focus === mode}
-              onClick={() => setPreferred(mode)}
-            >
-              {mode}
-            </button>
-          ))}
-          <button
-            title="Gleichmäßig aufteilen"
-            aria-label="Gleichmäßig aufteilen"
-            disabled={!orientation}
-            onClick={() => {
-              sizes.current[direction] = 50;
-              setPreferred("Geteilt");
-              if (split) resize(50);
-            }}
-          >
-            50/50
-          </button>
-        </div>
+        <ViewOptions
+          focus={focus}
+          canSplit={!!orientation}
+          change={setPreferred}
+        />
       </div>
       <div className="rover-space" ref={space}>
         <Group

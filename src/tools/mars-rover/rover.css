@@ -11,7 +11,6 @@
   user-select: none;
   -webkit-user-select: none;
 }
-.rover-world > .rover-heading,
 .rover-board ~ * {
   grid-column: 1 / -1;
 }
@@ -105,23 +104,6 @@
 .rover button:disabled {
   opacity: 0.55;
 }
-.rover .rover-coordinates label {
-  margin: 0;
-}
-.rover-coordinates select {
-  min-height: 44px;
-  min-width: 60px;
-  margin-left: 6px;
-  font: inherit;
-  color: var(--ink);
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-.rover-coordinates .rover-buttons {
-  margin-bottom: 16px;
-  align-items: center;
-}
 .rover-board:has(.rover-cursor[data-pointer-focus="false"]:focus) {
   outline: 2px solid var(--purple);
 }
@@ -159,16 +141,45 @@
 .rover-palette button:disabled {
   cursor: not-allowed;
 }
-.rover .rover-objects {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
+.rover-objects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+  gap: 4px 12px;
   padding: 0;
-  margin: 4px 0 12px;
+  margin: 0 0 10px;
   list-style: none;
 }
+.rover-objects li {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+.rover-objects button {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 8px;
+  padding: 4px 6px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.rover-objects button:enabled:hover,
 .rover-objects button[aria-pressed="true"] {
-  outline: 2px solid var(--purple);
+  color: var(--purple);
+  background: var(--rover-tint);
+}
+.rover-objects .rover-delete {
+  flex: 0 0 44px;
+  justify-content: center;
+  color: var(--muted);
+}
+.rover-objects .rover-delete:enabled:hover {
+  color: var(--rover-error);
 }
 @container (max-width: 305px) {
   .rover-palette {
@@ -185,6 +196,7 @@
   display: grid;
   padding: 6px;
   min-width: 202px;
+  max-width: calc(100vw - 16px);
   max-height: calc(100dvh - 16px);
   overflow: auto;
   overscroll-behavior: contain;
@@ -213,6 +225,43 @@
   color: var(--purple);
   outline-offset: -2px;
 }
-.rover-menu .rover-first-command {
+.rover-turns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.rover-turns button {
+  text-align: center;
+  background: var(--rover-tint);
+  padding: 0 4px;
+}
+.rover-methods {
   border-top: 1px solid var(--border);
+  margin-top: 4px;
+}
+.rover-menu .rover-methods ~ button {
+  font:
+    13px/1.35 ui-monospace,
+    monospace;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 10px;
+}
+.rover-menu:has(.rover-methods) {
+  width: min(315px, calc(100vw - 16px));
+}
+.rover-menu [role="tooltip"] {
+  background: var(--ink);
+  color: var(--rover-paper);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-weight: bold;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rover-menu button {
+    min-height: 34px;
+  }
 }

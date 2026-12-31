@@ -3,8 +3,7 @@ import { type Layout, sampleLayout } from "./layout";
 import { WorldEditor } from "./WorldEditor";
 import { RoverWorld, type WorldSnapshot } from "./world";
 import { Player, type Phase, type Mode } from "./java/player";
-import { TexturePicker } from "./TexturePicker";
-import type { Textures } from "./textures";
+import type { Editor } from "./java/protocol";
 import { commands, type ManualCommand } from "./manual";
 import { JavaEditor } from "./JavaEditor";
 import { Workspace } from "./Workspace";
@@ -12,15 +11,16 @@ import "./rover.css";
 
 const starter = `import greenfoot.*;
 
-public class Erweiterung
-        extends Rover {
-    public void act() {
+public class Erweiterung extends Rover
+{
+    public void act()
+    {
         fahre();
     }
 }`;
 
 const phaseLabel: Record<Phase, string> = {
-  idle: "Quelltext bearbeiten",
+  idle: "",
   compiling: "Kompiliert …",
   ready: "Bereit",
   act: "Act läuft",
@@ -38,7 +38,7 @@ export default function MarsRover() {
   const [line, setLine] = useState<number>();
   const [phase, setPhase] = useState<Phase>("idle");
   const [output, setOutput] = useState("");
-  const [textures, setTextures] = useState<Textures>();
+  const [editor, setEditor] = useState<Editor>();
   const consoleRef = useRef<HTMLPreElement>(null);
   const [player] = useState(
     () =>
@@ -97,7 +97,7 @@ export default function MarsRover() {
   useEffect(() => {
     if (!driving) return;
     const timer = window.setTimeout(
-      () => execute(commands.Schritt),
+      () => execute(commands["fahre();"]),
       1000 / speed,
     );
     return () => window.clearTimeout(timer);
@@ -121,17 +121,30 @@ export default function MarsRover() {
             <div className="rover-buttons">
               <button
                 className="secondary-button"
+                aria-label="Kompilieren"
+                title="Kompilieren"
                 disabled={!canStart || manual}
-                onClick={() => start("act")}
+                onClick={() => start("compile")}
               >
-                Act
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m13 12-9 9a1.4 1.4 0 0 1-2-2l9-9M8 7l4-4 5 1 5 5-4 4-2-2-2 2-6-6Z" />
+                </svg>
               </button>
               <button
                 className="primary-button"
                 disabled={!canStart || manual}
-                onClick={() => start("run")}
+                onClick={() => start("act")}
               >
-                Run
+                Act
               </button>
               <button
                 className="secondary-button"
@@ -145,13 +158,49 @@ export default function MarsRover() {
                 {phase === "paused" ? "Fortsetzen" : "Pause"}
               </button>
               <button
-                className="secondary-button"
+                className="secondary-button rover-reset"
+                aria-label="Zurücksetzen"
+                title="Zurücksetzen"
                 disabled={!live && !driving && phase === "idle"}
                 onClick={reset}
               >
-                Zurücksetzen
+                <span>Zurücksetzen</span>
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 4v6h6M4 10a8 8 0 1 1 1 7" />
+                </svg>
               </button>
             </div>
+            <button
+              className="secondary-button rover-format"
+              aria-label="Formatieren"
+              title="Java-Code formatieren (Allman)"
+              disabled={!editor || busy || manual}
+              onClick={() => editor?.format()}
+            >
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path d="M3 4h18M10 9h11M10 15h11M3 20h18M3 9l3 3-3 3" />
+              </svg>
+              <span>Formatieren</span>
+            </button>
             <label className="rover-speed">
               Tempo · {speed} {speed === 1 ? "Takt" : "Takte"}/s
               <input
@@ -180,7 +229,7 @@ export default function MarsRover() {
                 !busy && !driving && (!live || manual) ? control : undefined
               }
               frame={frame}
-              textures={textures}
+              inspect={!busy && !driving}
               edit={
                 live || busy || driving
                   ? undefined
@@ -190,7 +239,6 @@ export default function MarsRover() {
                     }
               }
             />
-            <TexturePicker change={setTextures} />
           </div>
         }
         program={
@@ -199,8 +247,7 @@ export default function MarsRover() {
               source={source}
               line={busy ? line : undefined}
               locked={busy || manual}
-              canCompile={canStart && !manual}
-              compile={() => start("compile")}
+              onReady={setEditor}
               onChange={(value) => {
                 reset();
                 setSource(value);
@@ -220,40 +267,6 @@ export default function MarsRover() {
             >
               {output || "Ausgabe mit System.out.println(…)"}
             </pre>
-            <details>
-              <summary>Rover-Befehle</summary>
-              <p>
-                Act führt <code>act()</code> einmal aus, Run wiederholt die
-                Methode. Änderungen am Code starten eine neue Simulation.
-              </p>
-
-              <ul>
-                <li>
-                  <code>fahre()</code>, <code>drehe("links")</code> oder{" "}
-                  <code>drehe("rechts")</code>
-                </li>
-                <li>
-                  <code>huegelVorhanden("vorne")</code> prüft auf einen steilen
-                  Hügel. Auch „links“ und „rechts“ sind möglich.
-                </li>
-                <li>
-                  <code>markeVorhanden()</code>, <code>setzeMarke()</code>,{" "}
-                  <code>entferneMarke()</code>
-                </li>
-                <li>
-                  <code>gesteinVorhanden()</code>,{" "}
-                  <code>analysiereGestein()</code>
-                </li>
-                <li>
-                  <code>getX()</code>, <code>getY()</code>,{" "}
-                  <code>isAtEdge()</code>, <code>getRotation()</code>,{" "}
-                  <code>setRotation(90)</code>
-                </li>
-                <li>
-                  <code>Greenfoot.delay(2)</code> wartet zwei Takte.
-                </li>
-              </ul>
-            </details>
           </div>
         }
       />

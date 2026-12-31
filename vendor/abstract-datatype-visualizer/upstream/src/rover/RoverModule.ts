@@ -102,7 +102,7 @@ export class RoverModule extends JavaLibraryModule {
         },
         method(
           "void act()",
-          "Wird bei Act einmal und bei Run wiederholt aufgerufen.",
+          "Wird bei jedem Act einmal aufgerufen.",
           () => {},
         ),
         method(

@@ -84,7 +84,6 @@
   container: workspace / inline-size;
 }
 .rover-toolbar,
-.rover-switch,
 .rover .rover-speed,
 .rover-heading {
   display: flex;
@@ -103,83 +102,103 @@
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.rover .rover-speed input {
+.rover .rover-speed input[type="range"] {
   margin: 0;
-  width: clamp(90px, 12cqw, 180px);
+  width: clamp(75px, 12cqw, 180px);
 }
-.rover-switch {
-  gap: 2px;
+.rover-view {
+  position: relative;
   margin-left: auto;
-  background: var(--rover-tint);
-  border-radius: 9px;
 }
-.rover-switch button {
-  border: 0;
-  background: transparent;
-  color: var(--purple);
-  border-radius: 8px;
-  padding-inline: 10px;
-  min-width: 44px;
+.rover-view > button {
+  padding-inline: 12px;
+}
+.rover-view-options {
+  position: absolute;
+  z-index: 4;
+  right: 0;
+  top: calc(100% + 5px);
+  min-width: 175px;
+  padding: 5px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--rover-paper);
+  box-shadow: 0 6px 24px #251d3033;
+}
+.rover .rover-view-options label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
   min-height: 44px;
-  font-size: 13px;
-  font-weight: bold;
+  padding: 0 10px;
+  border-radius: 6px;
+  cursor: pointer;
 }
-.rover-switch button[aria-pressed="true"] {
-  background: var(--rover-paper);
-  box-shadow: inset 0 0 0 2px var(--purple);
+.rover-view-options label:hover {
+  background: var(--rover-tint);
 }
-.rover-switch button:enabled:hover {
-  background: var(--rover-paper);
+.rover-view-options input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--purple);
 }
-@container workspace (max-width:895px) {
+.rover-reset svg {
+  display: none;
+}
+.rover-toolbar .rover-format {
+  min-width: 44px;
+  padding-inline: 10px;
+}
+@container workspace (max-width: 870px) {
   .rover-toolbar {
-    padding-right: 8px;
-    column-gap: 8px;
+    column-gap: 10px;
   }
-  .rover-toolbar > .rover-buttons {
-    margin-right: 52px;
-  }
-  .rover-switch {
-    margin-right: 52px;
-  }
-  .rover .rover-speed {
-    order: 1;
+  .rover-format span {
+    display: none;
   }
 }
-@container workspace (max-width:735px) {
-  .rover-toolbar > .rover-buttons {
+@container workspace (max-width: 800px) {
+  .rover .rover-speed input[type="range"] {
+    width: 72px;
+  }
+  .rover-toolbar button {
+    padding-inline: 8px;
+  }
+}
+@container workspace (max-width: 730px) {
+  .rover-toolbar {
+    padding: 8px;
+  }
+  .rover-toolbar .rover-buttons {
+    margin-right: 52px;
     width: 100%;
   }
-  .rover-switch {
-    margin-right: 0;
-    margin-left: 0;
-  }
   .rover .rover-speed {
-    margin-left: auto;
+    flex: 1;
+  }
+  .rover .rover-speed input[type="range"] {
+    width: 100%;
+    min-width: 54px;
   }
 }
-@container workspace (max-width:540px) {
+@container workspace (max-width: 420px) {
   .rover-toolbar {
-    padding-inline: 6px;
+    padding-inline: 5px;
+    column-gap: 5px;
   }
   .rover-toolbar button {
     padding-inline: 5px;
     font-size: 12px;
   }
-  .rover-toolbar .rover-buttons {
-    gap: 3px;
+  .rover-toolbar .rover-speed {
+    font-size: 11px;
   }
-  .rover-switch,
-  .rover .rover-speed {
-    width: 100%;
+  .rover-reset span {
+    display: none;
   }
-  .rover-switch button,
-  .rover .rover-speed input {
-    flex: auto;
-  }
-  .rover .rover-speed {
-    justify-content: center;
-    padding-inline: 8px;
+  .rover-reset svg {
+    display: block;
   }
 }
 
@@ -253,9 +272,6 @@
   font-size: 13px;
   color: var(--muted);
 }
-.rover-heading button {
-  padding: 3px 10px;
-}
 .rover-program pre,
 .rover-editor {
   border: 1px solid var(--border);
@@ -273,10 +289,6 @@
   flex: 0 0 clamp(70px, 17cqh, 170px);
   font-size: 14px;
 }
-.rover-program ul {
-  padding-left: 20px;
-  overflow-wrap: anywhere;
-}
 .rover-editor {
   width: 100%;
   flex: 1;
@@ -284,6 +296,9 @@
 }
 .rover-editor:focus-within {
   border-color: var(--purple);
+}
+.rover-check:empty {
+  display: none;
 }
 .rover-check {
   font-size: 13px;
@@ -307,9 +322,5 @@
   .rover-program,
   .rover-simulation {
     padding: 8px;
-  }
-  .rover-heading button {
-    padding-inline: 6px;
-    font-size: 12px;
   }
 }

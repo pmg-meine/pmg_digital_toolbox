@@ -1,17 +1,19 @@
-import { useLayoutEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { palette, type Piece } from "./layout";
-import { commands, type ManualCommand } from "./manual";
+import type { RoverWorld } from "./world";
+import { commands, queries, type ManualCommand } from "./manual";
 
 export type MenuTarget = { piece: Piece; clientX: number; clientY: number };
 
 interface MenuProps {
   target: MenuTarget;
   selection: Piece[];
+  world?: RoverWorld;
   edit?: {
     move: () => void;
     duplicate: () => void;
-    rotate: () => void;
+    rotate: (direction: "links" | "rechts") => void;
     remove: () => void;
   };
   control?: (command: ManualCommand) => void;
@@ -21,6 +23,7 @@ interface MenuProps {
 export function ActorMenu({
   target,
   selection,
+  world,
   edit,
   control,
   close,
@@ -34,28 +37,26 @@ export function ActorMenu({
     selection.length > 1
       ? selection.length + " Objekte"
       : palette[piece.kind] + " (" + piece.x + ", " + piece.y + ")";
-  const actions: { label: string; run: () => void; firstCommand?: boolean }[] =
-    [];
-  if (edit) {
-    actions.push(
-      { label: "Verschieben", run: edit.move },
-      rover
-        ? { label: "Rover drehen ↷", run: edit.rotate }
-        : { label: "Duplizieren", run: edit.duplicate },
-      { label: "Löschen", run: edit.remove },
+  const [result, setResult] = useState<{
+    name: string;
+    value: number | boolean;
+  }>();
+  const tooltipId = useId();
+
+  function action(label: string, run: () => void) {
+    return (
+      <button
+        key={label}
+        role="menuitem"
+        tabIndex={-1}
+        onClick={() => {
+          close();
+          run();
+        }}
+      >
+        {label}
+      </button>
     );
-  }
-  if (rover && control) {
-    const manual: ManualCommand[] = [
-      ...(Object.keys(commands) as (keyof typeof commands)[]),
-      "Geradeaus fahren",
-    ];
-    for (const name of manual)
-      actions.push({
-        label: name,
-        run: () => control(name),
-        firstCommand: !!edit && name === manual[0],
-      });
   }
 
   useLayoutEffect(() => {
@@ -111,6 +112,8 @@ export function ActorMenu({
         );
         const next = (
           {
+            ArrowRight: index + 1,
+            ArrowLeft: index - 1,
             ArrowDown: index + 1,
             ArrowUp: index - 1,
             Home: 0,
@@ -124,20 +127,52 @@ export function ActorMenu({
       }}
     >
       <strong>{label}</strong>
-      {actions.map((action) => (
-        <button
-          key={action.label}
-          className={action.firstCommand ? "rover-first-command" : undefined}
-          role="menuitem"
-          tabIndex={-1}
-          onClick={() => {
-            close();
-            action.run();
-          }}
-        >
-          {action.label}
-        </button>
-      ))}
+      {edit && (
+        <>
+          {rover ? (
+            <div className="rover-turns">
+              {action("↶ Links drehen", () => edit.rotate("links"))}
+              {action("Rechts drehen ↷", () => edit.rotate("rechts"))}
+            </div>
+          ) : (
+            <>
+              {action("Verschieben", edit.move)}
+              {action("Duplizieren", edit.duplicate)}
+            </>
+          )}
+          {action("Löschen", edit.remove)}
+        </>
+      )}
+      {rover &&
+        control &&
+        action("Geradeaus fahren", () => control("Geradeaus fahren"))}
+      {rover && world && (
+        <>
+          <strong className="rover-methods">Funktionen</strong>
+          {control &&
+            (Object.keys(commands) as (keyof typeof commands)[]).map((name) =>
+              action(name, () => control(name)),
+            )}
+          {Object.entries(queries).map(([name, query]) => (
+            <button
+              key={name}
+              role="menuitem"
+              tabIndex={-1}
+              aria-label={name}
+              aria-describedby={result?.name === name ? tooltipId : undefined}
+              onClick={() => setResult({ name, value: query(world) })}
+              onBlur={() => setResult(undefined)}
+            >
+              {name}
+              {result?.name === name && (
+                <span id={tooltipId} role="tooltip" aria-live="polite">
+                  {String(result.value)}
+                </span>
+              )}
+            </button>
+          ))}
+        </>
+      )}
     </div>,
     document.body,
   );

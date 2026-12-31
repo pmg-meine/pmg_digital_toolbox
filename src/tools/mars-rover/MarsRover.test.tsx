@@ -13,7 +13,7 @@ import MarsRover from "./MarsRover";
 let host: EditorHost;
 const editor = {
   update: vi.fn(),
-  suggest: vi.fn(),
+  format: vi.fn(),
   reveal: vi.fn(),
   dispose: vi.fn(),
 };
@@ -95,7 +95,7 @@ it("paces movement and cancels pending steps on pause and reset", () => {
 });
 
 it("keeps keyboard edits across reset and stops at a hill with a temporary message", () => {
-  manual("Rover drehen ↷");
+  manual("Rechts drehen ↷");
   click("Hügel");
   fireEvent.keyDown(screen.getByRole("button", { name: /Feld/ }), {
     key: "ArrowDown",
@@ -120,7 +120,7 @@ it("keeps keyboard edits across reset and stops at a hill with a temporary messa
   fireEvent.keyDown(screen.getByRole("button", { name: /Feld/ }), {
     key: "ArrowUp",
   });
-  manual("Schritt");
+  manual("fahre();");
   expect(screen.getByRole("status").textContent).toContain("(3, 7)");
 });
 
@@ -167,10 +167,10 @@ it("waits for the continuation, pauses mid-Act and discards stale frames on rese
   advance(1000);
   expect(worker.postMessage).toHaveBeenCalledTimes(3);
   expect(screen.getByRole("log").textContent).toContain("4\n5\n");
-  click("Run");
+  click("Act");
   worker.reply(frame(6, true));
   advance(500);
-  expect(worker.postMessage).toHaveBeenCalledTimes(5);
+  expect(worker.postMessage).toHaveBeenCalledTimes(4);
   click("Zurücksetzen");
   expect(worker.terminate).toHaveBeenCalledOnce();
   worker.reply(frame(7, true));
@@ -198,7 +198,7 @@ it("resets compiled state after editing and shows compiler errors", () => {
 
 it("buffers an outstanding frame during pause and cancels work on unmount", () => {
   vi.stubGlobal("Worker", TestWorker);
-  click("Run");
+  click("Act");
   const worker = TestWorker.current;
   worker.reply({ kind: "compiled" });
   click("Pause");
@@ -265,10 +265,9 @@ it("renders SVG actors and the message at logical coordinates", () => {
 });
 
 it("selects, moves and deletes a covered actor independently of the rover", () => {
-  const { tap, view, context } = board();
-  context(3, 6);
-  menuItem("Verschieben");
-  tap(6, 6);
+  const { tap, view, context, pointer } = board();
+  pointer("pointerdown", 3, 6);
+  pointer("pointerup", 6, 6);
   expect(screen.getByRole("status").textContent).toContain("(6, 6)");
   tap(6, 6);
   expect(screen.getByText("Gestein (6, 6)", { selector: "span" })).toBeTruthy();
@@ -288,13 +287,12 @@ it("supports keyboard selection and deletion, then requires a new rover before e
   vi.stubGlobal("Worker", TestWorker);
   const cursor = screen.getByRole("button", { name: /Feld 3, 6/ });
   fireEvent.click(cursor);
-  keyboardMenu();
-  menuItem("Verschieben");
+  fireEvent.keyDown(cursor, { key: "m" });
   fireEvent.keyDown(cursor, { key: "ArrowDown" });
   fireEvent.click(cursor);
   expect(screen.getByRole("status").textContent).toContain("(3, 7)");
   fireEvent.keyDown(cursor, { key: "Delete" });
-  for (const name of ["Act", "Run", "Kompilieren"]) {
+  for (const name of ["Act", "Kompilieren"]) {
     expect(
       (screen.getByRole("button", { name }) as HTMLButtonElement).disabled,
     ).toBe(true);
@@ -313,7 +311,7 @@ it("supports keyboard selection and deletion, then requires a new rover before e
   );
   worker.reply({ kind: "compiled" });
   worker.reply(frame(5, true));
-  expect(screen.queryByRole("button", { name: /Feld/ })).toBeNull();
+  expect(screen.getByRole("button", { name: /Feld 5, 6/ })).toBeTruthy();
   click("Zurücksetzen");
   expect(screen.getByRole("status").textContent).toContain("(3, 7)");
 });
@@ -334,7 +332,7 @@ it("previews snapped drags, cancels cleanly and keeps a committed drag across re
   pointer("pointermove", 2, 1);
   pointer("pointerup", 2, 1);
   expect(marker()).toBe("translate(100 50)");
-  manual("Schritt");
+  manual("fahre();");
   click("Zurücksetzen");
   expect(marker()).toBe("translate(100 50)");
 });
@@ -383,23 +381,38 @@ it("opens the rover commands by long press, then by keyboard", () => {
     key: "F10",
     shiftKey: true,
   });
-  fireEvent.click(screen.getByRole("menuitem", { name: "Schritt" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "fahre();" }));
   expect(screen.getByRole("status").textContent).toContain("(4, 6)");
 });
 
-it("connects suggestions, diagnostics and the current instruction across pane changes", () => {
+it("connects formatting, diagnostics and the current instruction across pane changes", () => {
   vi.stubGlobal("Worker", TestWorker);
   changeSource("class A {}");
-  click("Vorschläge");
-  expect(editor.suggest).toHaveBeenCalled();
+  click("Formatieren");
+  expect(editor.format).toHaveBeenCalled();
   act(() => host.diagnostic("Zeile 1, Spalte 7 · Fehler"));
   click(/Zeile 1, Spalte 7/);
   expect(editor.reveal).toHaveBeenCalled();
   act(() => host.diagnostic(""));
-  click("Simulation");
-  click("Programm");
-  click("Gleichmäßig aufteilen");
-  click("Run");
+  click("Ansicht");
+  const simulation = screen.getByRole("checkbox", {
+    name: "Simulation",
+  }) as HTMLInputElement;
+  const program = screen.getByRole("checkbox", {
+    name: "Programm",
+  }) as HTMLInputElement;
+  expect(program.checked && simulation.checked).toBe(true);
+  fireEvent.click(simulation);
+  expect(simulation.checked).toBe(false);
+  expect(program.disabled).toBe(true);
+  fireEvent.click(simulation);
+  fireEvent.click(program);
+  expect(simulation.disabled).toBe(true);
+  fireEvent.click(program);
+  expect(program.checked && simulation.checked).toBe(true);
+  fireEvent.keyDown(program, { key: "Escape" });
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  click("Act");
   expect(TestWorker.current.postMessage).toHaveBeenCalledWith(
     expect.objectContaining({ source: "class A {}" }),
   );
@@ -418,6 +431,9 @@ it("clears selection on empty ground and offers only objects in the palette", ()
   tap(3, 6);
   expect(screen.getByText("Rover (3, 6)", { selector: "span" })).toBeTruthy();
   for (const name of [
+    "Run",
+    "Vorschläge",
+    "50/50",
     "Auswahl",
     "Entfernen",
     "Aktionen",
@@ -513,4 +529,59 @@ it("selects stacked objects with the keyboard and cancels a replacement rectangl
   menuItem("Löschen");
   expect(view.querySelector('[data-actor="rover"]')).toBeNull();
   expect(view.querySelectorAll('[data-actor="marker"]')).toHaveLength(1);
+});
+
+it("shows query results without switching to manual mode and keeps the edited heading", () => {
+  vi.stubGlobal("Worker", TestWorker);
+  manual("↶ Links drehen");
+  const { context } = board();
+  context(3, 6);
+  expect(screen.queryByRole("menuitem", { name: "Verschieben" })).toBeNull();
+  expect(screen.getByText("Funktionen")).toBeTruthy();
+  for (const [name, value] of [
+    ["getX();", "3"],
+    ["getY();", "6"],
+    ["getRotation();", "270"],
+    ["markeVorhanden();", "false"],
+  ]) {
+    menuItem(name);
+    expect(screen.getByRole("tooltip").textContent).toBe(value);
+  }
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  click("Act");
+  const worker = TestWorker.current;
+  worker.reply({ kind: "compiled" });
+  worker.reply(frame(8, true));
+  context(8, 6);
+  menuItem("getX();");
+  expect(screen.getByRole("tooltip").textContent).toBe("8");
+  expect(screen.queryByRole("menuitem", { name: "fahre();" })).toBeNull();
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  click("Zurücksetzen");
+  expect(screen.getByRole("status").textContent).toContain("270°");
+});
+
+it("distinguishes manual Java turns from editing the starting direction", () => {
+  manual('drehe("links");');
+  expect(screen.getByRole("status").textContent).toContain("270°");
+  manual('drehe("rechts");');
+  manual('drehe("rechts");');
+  expect(screen.getByRole("status").textContent).toContain("90°");
+  click("Zurücksetzen");
+  expect(screen.getByRole("status").textContent).toContain("· 0°");
+});
+
+it("selects objects by icon and removes only the chosen list entry", () => {
+  const name = "Hügel (8, 6)";
+  const button = screen.getByRole("button", { name });
+  expect(button.querySelector("svg")).toBeTruthy();
+  fireEvent.click(button);
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+  click("Gestein (6, 6) löschen");
+  expect(screen.queryByRole("button", { name: "Gestein (6, 6)" })).toBeNull();
+  expect(screen.getByRole("button", { name })).toBeTruthy();
+  click("Rover (3, 6) löschen");
+  expect(screen.getByRole("status").textContent).toContain(
+    "Platziere einen Rover",
+  );
 });

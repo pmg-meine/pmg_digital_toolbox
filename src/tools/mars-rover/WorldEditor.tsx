@@ -18,7 +18,6 @@ import {
   type Piece,
   type PieceId,
 } from "./layout";
-import type { Textures } from "./textures";
 import { RoverWorld, WORLD_COLUMNS, WORLD_ROWS } from "./world";
 import { useBoardPointer } from "./useBoardPointer";
 import { WorldView } from "./WorldView";
@@ -76,12 +75,12 @@ function editHint(brush?: Brush, action?: Placement) {
 export function WorldEditor({
   control,
   frame,
-  textures,
+  inspect,
   edit,
 }: {
   control?: (command: ManualCommand) => void;
   frame: Layout;
-  textures?: Textures;
+  inspect: boolean;
   edit?: (layout: Layout) => void;
 }) {
   const board = useRef<HTMLDivElement>(null);
@@ -136,7 +135,7 @@ export function WorldEditor({
     piece: Piece,
     point?: { clientX: number; clientY: number },
   ) {
-    if (!edit && !(control && piece.kind === "rover")) return;
+    if (!edit && !(inspect && piece.kind === "rover")) return;
     if (edit) select(groupFor(piece), piece);
     focusCursor();
     const rect = board.current!.getBoundingClientRect();
@@ -170,9 +169,9 @@ export function WorldEditor({
     if (placed) select([placed.id], cell);
   }
 
-  function remove() {
-    if (!edit || !selection.length) return;
-    edit(removePieces(frame, selection));
+  function remove(ids = selection) {
+    if (!edit || !ids.length) return;
+    edit(removePieces(frame, ids));
     select([]);
     focusCursor();
   }
@@ -250,30 +249,27 @@ export function WorldEditor({
   }
 
   function beginPlacement(kind: Placement["kind"], anchor: Piece) {
+    setCursor({ x: anchor.x, y: anchor.y });
     setAction({ kind, anchor });
     focusCursor();
   }
 
-  function selectionLabel() {
-    if (action)
-      return action.kind === "copy" ? "Kopie platzieren" : "Zielfeld wählen";
-    if (brush) return palette[brush] + " platzieren";
-    if (highlight.length === 1) return pieceLabel(highlight[0]);
-    if (highlight.length > 1) return highlight.length + " Objekte ausgewählt";
-    return "";
-  }
-
-  const activeCell = !edit && control && rover ? rover : cursor;
+  const activeCell = !edit && inspect && rover ? rover : cursor;
+  const world = frame.rover ? new RoverWorld(frame) : undefined;
   return (
     <div className="rover-world">
-      <div className="rover-heading">
-        <h2>Simulation</h2>
-        <span aria-live="polite">{selectionLabel()}</span>
-      </div>
-      {menu && (edit || control) && (
+      <span className="visually-hidden" aria-live="polite">
+        {highlight.length === 1
+          ? pieceLabel(highlight[0])
+          : highlight.length > 1
+            ? highlight.length + " Objekte ausgewählt"
+            : ""}
+      </span>
+      {menu && (edit || inspect) && (
         <ActorMenu
           target={menu}
           selection={selected}
+          world={world}
           close={closeMenu}
           control={control}
           edit={
@@ -281,8 +277,11 @@ export function WorldEditor({
               ? {
                   move: () => beginPlacement("move", menu.piece),
                   duplicate: () => beginPlacement("copy", menu.piece),
-                  rotate: () => {
-                    if (rover) edit(placePiece(frame, "rover", rover));
+                  rotate: (direction) => {
+                    if (!frame.rover) return;
+                    const start = new RoverWorld(frame);
+                    start.drehe(direction);
+                    edit(start.snapshot());
                     focusCursor();
                   },
                   remove,
@@ -318,12 +317,11 @@ export function WorldEditor({
       >
         <WorldView
           pieces={visiblePieces}
-          textures={textures}
           message={frame.message}
           selected={highlight}
           rectangle={rectangle}
         />
-        {(selecting || (!edit && control)) &&
+        {(selecting || (!edit && inspect)) &&
           pieces.map((piece) => (
             <span
               key={piece.id}
@@ -332,7 +330,7 @@ export function WorldEditor({
               style={cellPosition(piece)}
             />
           ))}
-        {(edit || control) && (
+        {(edit || inspect) && (
           <button
             ref={cursorButton}
             className="rover-cursor"
@@ -357,6 +355,20 @@ export function WorldEditor({
                 return;
               }
               if (!edit) return;
+              if (
+                event.key.toLowerCase() === "m" &&
+                selected.length &&
+                !event.ctrlKey &&
+                !event.metaKey
+              ) {
+                event.preventDefault();
+                beginPlacement(
+                  "move",
+                  selected.find((piece) => sameCell(piece, cursor)) ??
+                    selected[0],
+                );
+                return;
+              }
               const next = cursorStep(cursor, event.key);
               if (next) {
                 if (event.shiftKey && selecting) {
@@ -391,7 +403,7 @@ export function WorldEditor({
         {frame.rover ? (
           <>
             Rover ({frame.rover.x}, {frame.rover.y}) · {frame.rover.rotation}° ·
-            {new RoverWorld(frame).huegelVorhanden("vorne")
+            {world?.huegelVorhanden("vorne")
               ? " Hügel voraus"
               : " Kein Hügel voraus"}
             {frame.message && " · " + frame.message}
@@ -407,61 +419,53 @@ export function WorldEditor({
             ? "Weitere Befehle im Rover-Menü. Mit „Zurücksetzen“ wechselst du zurück zu Java."
             : "Zurücksetzen aktiviert die Startwelt wieder."}
       </p>
-      {edit && (
-        <details className="rover-coordinates">
-          <summary>Feld über Koordinaten wählen</summary>
-          <div className="rover-buttons">
-            <label>
-              Spalte
-              <select
-                value={cursor.x}
-                onChange={(event) =>
-                  setCursor({ ...cursor, x: Number(event.target.value) })
-                }
-              >
-                {Array.from({ length: WORLD_COLUMNS }, (_, x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Zeile
-              <select
-                value={cursor.y}
-                onChange={(event) =>
-                  setCursor({ ...cursor, y: Number(event.target.value) })
-                }
-              >
-                {Array.from({ length: WORLD_ROWS - 1 }, (_, y) => (
-                  <option key={y + 1}>{y + 1}</option>
-                ))}
-              </select>
-            </label>
-            <button className="secondary-button" onClick={() => apply(cursor)}>
-              Anwenden
-            </button>
-          </div>
-        </details>
-      )}
-      <details>
+      <details open>
         <summary>Objekte und Koordinaten</summary>
         <ul className="rover-objects">
           {pieces.map((piece) => (
             <li key={piece.id}>
-              {edit ? (
-                <button
-                  className="secondary-button"
-                  aria-pressed={selection.includes(piece.id)}
-                  onClick={() => {
-                    select([piece.id], piece);
-                    cursorButton.current?.focus();
-                  }}
+              <button
+                disabled={!edit}
+                aria-pressed={selection.includes(piece.id)}
+                onClick={() => {
+                  select([piece.id], piece);
+                  cursorButton.current?.focus();
+                }}
+              >
+                <svg
+                  viewBox="0 0 50 50"
+                  width="26"
+                  height="26"
+                  aria-hidden="true"
                 >
-                  {pieceLabel(piece)}
-                </button>
-              ) : (
-                pieceLabel(piece)
-              )}
+                  <Artwork
+                    kind={piece.kind}
+                    red={piece.kind === "rock" && piece.color === "rot"}
+                  />
+                </svg>
+                {pieceLabel(piece)}
+              </button>
+              <button
+                className="rover-delete"
+                disabled={!edit}
+                aria-label={pieceLabel(piece) + " löschen"}
+                title={pieceLabel(piece) + " löschen"}
+                onClick={() => remove([piece.id])}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7" />
+                </svg>
+              </button>
             </li>
           ))}
         </ul>

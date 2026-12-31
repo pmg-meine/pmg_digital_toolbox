@@ -4,16 +4,17 @@ Open `/#/werkzeuge/mars-rover` below the toolbox base. Run `npm ci` and
 `npm run dev` from the repository root. No JDK is needed by students or
 by the build. Use `npm test -- src/tools/mars-rover` for focused tests,
 then `npm run check`, `npm test` and `npm run build` for the whole app.
-The ADT smoke suite runs with `npx vitest run src/visualizer/visualizer.test.ts`
+The ADT and formatter suites run with
+`npx vitest run src/visualizer/visualizer.test.ts src/rover/allman.test.ts`
 in `vendor/abstract-datatype-visualizer/upstream`.
 
 ## Classroom workflow
 
-- Choose **Programm**, **Geteilt** or **Simulation**. Drag the divider or
-  focus it and use the arrow keys. **50/50** restores equal panes. The
-  split changes from side by side to stacked on portrait tablets. Each
-  orientation retains its proportions while the tool is open. If both
-  panes cannot fit, switch between them with the toolbar.
+- Use **Ansicht** to show **Programm**, **Simulation** or both. At least
+  one pane stays visible. Small screens show one pane at a time.
+  Drag the divider or focus it and use the arrow keys. The split changes
+  from side by side to stacked on portrait tablets. Each orientation
+  retains its proportions while the tool is open.
 - Drag a rover, hill, rock or marker from the left palette onto the map.
   The preview snaps to the destination. Release outside the playable
   area to cancel. Tapping the tool and then a field is also supported.
@@ -23,38 +24,39 @@ in `vendor/abstract-datatype-visualizer/upstream`.
   mouse, pen or finger to select all objects in a rectangle, including
   stacked objects. Scroll outside the map while editing.
 - Drag any selected object to move the selection together. Right-click
-  or press and hold a selected object for **Verschieben**, **Duplizieren**
-  and **Löschen**. For a move or copy, choose the new cell for the object
-  whose menu you opened. Relative positions and properties are preserved.
+  or press and hold a selected object for **Löschen**. The object list
+  also lets you select or delete individual objects. Selections without
+  the rover offer **Verschieben** and **Duplizieren**. For a move or copy,
+  choose the new cell for the object whose menu you opened. Relative positions and properties are preserved.
   All objects must fit in the playable area with at most one of each kind
-  per cell. Selections containing the single programmed rover cannot be
-  copied. The rover menu also offers **Rover drehen** and manual commands.
+  per cell. The two turn buttons in the rover menu change the starting
+  direction. The calls under **Funktionen** act on the simulation.
 - Use the arrow keys and Enter on the board for selection and placement.
   Shift+arrows extends a rectangle. Shift+F10 opens the context menu.
-  Escape cancels a drag or clears the selection. Delete removes the
-  selection. **Feld über Koordinaten wählen** offers larger targets
-  when the grid scales below 44 CSS pixels.
+  Press M to move the selection with the arrow keys and Enter.
+  Escape cancels a drag or clears the selection. Delete removes it.
 - Deleting the rover leaves the source intact. Place one with **Rover**
   to re-enable compilation, execution and manual controls. Dragging it
   from the palette again repositions it. Placing it on itself turns it
   clockwise.
 - Paste one class extending `Rover`. Suggestions appear while typing or
-  with **Vorschläge** and Ctrl+Space. Select with the arrow keys and Enter,
-  or tap an entry. Online-IDE underlines compiler problems.
-  Tap the first error below the editor to jump to it. Hover over a method
-  for help. Use Shift+Alt+F (Ctrl+Shift+I on Linux) to format and Ctrl+Z to undo.
-  **Kompilieren** checks the entire class and
-  reports the first error with a source position. Act and Run compile
-  automatically. Act runs one complete `public void act()`. Run leaves
-  one speed-controlled tick between completed calls. Instance fields and
-  the world persist between calls.
+  with Ctrl+Space. Use the arrow keys and Enter or tap an entry.
+  Tap the first error below the editor to jump to it.
+  **Formatieren** and Monaco's Format Document shortcut (Shift+Alt+F or
+  Ctrl+Shift+I on Linux) use Allman braces and four spaces per level.
+  Ctrl+Z undoes formatting.
+- The hammer compiles the entire class. **Act** compiles automatically
+  and runs one complete `public void act()`. Press Act again for the next
+  cycle. Instance fields and the world persist between calls.
 - Pause freezes the displayed frame and remaining delay. Resume continues
   the suspended call. Reset terminates the worker, clears the console and
   restores the edited starting layout. Editing source or recompiling starts
   fresh. Reset also switches between manual and programmed operation.
-- Open the rover menu for manual controls. They show the outcome
-  of individual commands and clear messages after 2.5 seconds. The Java
-  mode exposes intermediate frames, including rock analysis.
+- Select a method under **Funktionen** to call it. Read-only queries
+  such as `getX();` show their result in a tooltip and also work between
+  Act cycles. Manual actions change a separate live frame. Messages
+  clear after 2.5 seconds. The Java mode exposes intermediate frames,
+  including rock analysis.
 
 ## Online-IDE integration
 
@@ -69,11 +71,17 @@ is ignored. There is no Java dependency on the toolbox landing page.
   `src/rover/editor.ts` in the vendor tree supplies the workspace methods
   used by Online-IDE providers. `JavaLanguage.registerEditor` registers
   the editor services shared with the full ADT host. Rover uses the
-  built-in tokenizer, completions, signatures, hover, formatting, symbol
+  built-in tokenizer, completions, signatures, hover, symbol
   highlighting, theme manager and error markers. The live compiler
   updates diagnostics without starting a program. Monaco follows pane
   resizing automatically. Unmount disposes the editor, model and theme
   observer and removes the entire frame.
+- The Rover frame registers its own Monaco document and on-type
+  formatters in `src/rover/allman.ts`. They use the vendored Java lexer
+  to edit only whitespace between tokens. Typing an opening brace
+  adjusts that brace alone. Document formatting focuses on blocks and
+  statement boundaries, leaving expression spacing largely intact.
+  Other Online-IDE hosts keep their regular formatter.
 - For one mission file, a file tree and class diagram would occupy
   board space with little benefit. The full IDE's REPL, debugger and
   execution shortcuts require a local running interpreter. They stay
@@ -116,8 +124,7 @@ Use one direct subclass of `Rover` with a no-argument constructor and
 `public void act()`. Both `import greenfoot.*;` and
 `import greenfoot.Greenfoot;` work. Online-IDE supports additional helper
 classes, constructors, fields, overloads, loops, arrays, strings and
-`System.out.println`. The in-app command list describes the simulation
-API. There is one world and one controllable rover.
+`System.out.println`. Monaco completions describe the simulation API. There is one world and one controllable rover.
 
 `src/rover/CoreModule.ts` explicitly lists the allowed Java classes,
 including primitive wrappers, strings, collections, math, exceptions
@@ -167,15 +174,8 @@ visualizer and run its example after changes to shared dependencies.
 The template credits Thomas Kempe and David Tepaße. Public redistribution
 rights for its graphics have not been established. The built-in drawings
 are original vector shapes in `Artwork.tsx` and `WorldView.tsx`. They
-scale with the board and require no image downloads. Only the optional
-PNG mode uses a Canvas layer in `renderer.ts`. Messages and selection
-remain SVG in both modes. Under **Originalgrafiken → ZIP auswählen**,
-authorized users can select the original unmodified Planetenszenario ZIP.
-`textures.ts` checks the archive size and SHA-256 digest locally, decodes
-only the seven named PNGs and uses the original 50 × 50 tiles and 500 × 50
-display. This requires a secure context, Web Crypto, raw Deflate support
-and ImageBitmap. The file is never executed. Selecting standard graphics
-or leaving the tool releases the bitmaps.
+scale with the board and require no image downloads. The ZIP picker is no
+longer mounted. The optional bitmap renderer remains covered by tests.
 
 Only toolbox resources and same-origin workers are loaded. The tool
 does not persist or upload files, layouts or source. No remote
