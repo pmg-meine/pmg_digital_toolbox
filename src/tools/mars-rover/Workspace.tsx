@@ -23,11 +23,17 @@ export function orientationFor(
   return across ? "horizontal" : null;
 }
 
+type DebugView = {
+  debug: boolean;
+  setDebug: (visible: boolean) => void;
+};
 function ViewOptions({
+  debug,
+  setDebug,
   focus,
   canSplit,
   change,
-}: {
+}: DebugView & {
   focus: Focus;
   canSplit: boolean;
   change: (value: Focus) => void;
@@ -104,13 +110,26 @@ function ViewOptions({
               {pane}
             </label>
           ))}
+          <label>
+            <input
+              type="checkbox"
+              checked={debug && focus !== "Simulation"}
+              onChange={(event) => {
+                if (focus === "Simulation")
+                  change(canSplit ? "Geteilt" : "Programm");
+                setDebug(event.target.checked);
+              }}
+            />
+            Debugger
+          </label>
         </div>
       )}
     </div>
   );
 }
 
-interface WorkspaceProps {
+interface WorkspaceProps extends DebugView {
+  stopped?: object;
   showingFrame: boolean;
   controls: ReactNode;
   program: ReactNode;
@@ -118,6 +137,9 @@ interface WorkspaceProps {
 }
 
 export function Workspace({
+  stopped,
+  debug,
+  setDebug,
   controls,
   program,
   simulation,
@@ -130,8 +152,19 @@ export function Workspace({
     "horizontal",
   );
   const [preferred, setPreferred] = useState<Focus>("Geteilt");
+  useLayoutEffect(() => {
+    if (stopped) {
+      setPreferred((previous) =>
+        previous === "Simulation"
+          ? orientation
+            ? "Geteilt"
+            : "Programm"
+          : previous,
+      );
+    }
+  }, [stopped]);
   // On a phone, follow Act into the world until the user picks a pane.
-  const compactFocus = showingFrame ? "Simulation" : "Programm";
+  const compactFocus = showingFrame && !stopped ? "Simulation" : "Programm";
   const focus =
     !orientation && preferred === "Geteilt" ? compactFocus : preferred;
   const split = focus === "Geteilt";
@@ -162,6 +195,8 @@ export function Workspace({
       <div className="rover-toolbar">
         {controls}
         <ViewOptions
+          debug={debug}
+          setDebug={setDebug}
           focus={focus}
           canSplit={!!orientation}
           change={setPreferred}

@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { Worker } from "node:worker_threads";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { sampleLayout } from "../layout";
-import type { Reply, Request } from "./protocol";
+import type { Reply, Request, Step, DebugCommand } from "./protocol";
 
 // Exercise the production bundle in a real worker, including the headless
 // library selection. No pre-built public/ directory is needed for npm test.
@@ -38,21 +38,26 @@ afterAll(() => rmSync(temp, { recursive: true, force: true }));
 async function prepare(source: string, layout = sampleLayout) {
   const worker = new Worker(bootstrap);
   workers.push(worker);
-  function send(request: Request) {
+  function ask(request: Request) {
     return new Promise<Reply>((resolve, reject) => {
       worker.once("error", reject);
       worker.once("message", (reply: Reply) => {
         worker.off("error", reject);
-        if (reply.kind === "error") reject(new Error(reply.message));
-        else resolve(reply);
+        resolve(reply);
       });
       worker.postMessage(request);
     });
   }
+  async function send(request: Request) {
+    const reply = await ask(request);
+    if (reply.kind === "error") throw new Error(reply.message);
+    return reply;
+  }
   expect(await send({ source, layout })).toEqual({ kind: "compiled" });
   return {
-    async advance() {
-      const reply = await send("advance");
+    ask,
+    async advance(command?: DebugCommand, breakpoints: number[] = []) {
+      const reply = await send(command ? { command, breakpoints } : "advance");
       if (reply.kind !== "frame") throw new Error("Missing frame");
       return reply.step;
     },
@@ -341,4 +346,220 @@ describe("Java semantics", () => {
     const recursion = await run("act();");
     await expect(recursion.advance()).rejects.toThrow(/verschachtelte/);
   });
+});
+
+const example = `public class MeinRover extends Rover
+{
+    private int schritte = 0;
+
+    public void act()
+    {
+        fahreMehrfach(3);
+        drehe("links");
+    }
+
+    public void fahreMehrfach(int anzahl)
+    {
+        for (int i = 0; i < anzahl; i++)
+        {
+            fahre();
+            schritte++;
+        }
+    }
+}`;
+
+function top(step: Step) {
+  expect(step.stop?.frames.length).toBeGreaterThan(0);
+  return step.stop!.frames[0];
+}
+
+describe("Online-IDE debugging in the worker", () => {
+  it("stops before the loop body, steps across a movement and re-arms every iteration", async () => {
+    const m = await prepare(example);
+    const first = await m.advance("continue", [4, 15]);
+    expect(first.world.rover.x).toBe(3);
+    expect(first.stop?.reason).toBe("breakpoint");
+    expect(
+      first.stop?.frames.map((f) => [f.method, f.range.startLineNumber]),
+    ).toEqual([
+      ["fahreMehrfach()", 15],
+      ["act()", 7],
+    ]);
+    expect(top(first)).toMatchObject({
+      locals: [{ name: "i", value: "0" }],
+      parameters: [{ name: "anzahl", value: "3" }],
+      fields: [{ name: "schritte", value: "0" }],
+    });
+    expect((await m.advance()).stop).toEqual(first.stop);
+    expect(await m.advance("over", [15])).toMatchObject({
+      delay: 1,
+      world: { rover: { x: 4 } },
+    });
+    const increment = await m.advance();
+    expect(increment.line).toBe(16);
+    const index = await m.advance("over", [15]);
+    expect(index.line).toBe(13);
+    expect(top(index).fields[0]).toMatchObject({ value: "1", changed: true });
+    const condition = await m.advance("over", [15]);
+    expect(top(condition).range.startColumn).toBeLessThan(
+      top(index).range.startColumn,
+    );
+    expect(top(condition).locals[0]).toMatchObject({
+      value: "1",
+      changed: true,
+    });
+    expect((await m.advance("continue", [15])).line).toBe(15);
+    expect((await m.advance("continue", [15])).world.rover.x).toBe(5);
+    expect(top(await m.advance()).locals[0].value).toBe("2");
+    expect((await m.advance("out")).world.rover.x).toBe(6);
+    expect((await m.advance()).line).toBe(8);
+    expect(await m.advance("continue")).toMatchObject({
+      done: true,
+      world: { rover: { rotation: 270 } },
+    });
+    expect(top(await m.advance("into")).fields[0].value).toBe("3");
+  });
+  it("starts without a breakpoint, enters a helper and honors explicit breakpoints during over and out", async () => {
+    const m = await prepare(example);
+    expect((await m.advance("over")).line).toBe(7);
+    const init = await m.advance("into");
+    expect(init.line).toBe(13);
+    expect(top(init).locals).toEqual([]);
+    expect(await m.advance("out", [15])).toMatchObject({
+      line: 15,
+      stop: { reason: "breakpoint" },
+    });
+    expect((await m.advance("continue", [16])).delay).toBe(1);
+    expect((await m.advance()).stop?.reason).toBe("breakpoint");
+    const again = await prepare(example);
+    await again.advance("into");
+    expect(await again.advance("over", [15])).toMatchObject({
+      line: 15,
+      stop: { reason: "breakpoint" },
+    });
+  });
+  it("steps over a helper without entering it and ends at the Act boundary", async () => {
+    const m = await prepare(example);
+    await m.advance("over");
+    expect((await m.advance("over")).world.rover.x).toBe(4);
+    for (const x of [5, 6]) expect((await m.advance()).world.rover.x).toBe(x);
+    expect((await m.advance()).line).toBe(8);
+    expect((await m.advance("out")).done).toBe(true);
+  });
+  it("inspects constructors, nested objects, nulls and bounded arrays without calling toString", async () => {
+    const m = await prepare(`class Box {
+      int n;
+      Box link;
+      Box empty;
+      Box(int x){
+        n=x;
+        link=this;
+      }
+      public String toString(){n++; return "verändert";}
+    }
+    class Test extends Rover{
+      Box box;
+      public void act(){
+        box=new Box(9);
+        int[] data=new int[50000];
+        data[1]=7;
+        System.out.println(box.n);
+      }
+    }`);
+    const ctor = await m.advance("continue", [6, 17]);
+    expect(top(ctor)).toMatchObject({
+      method: "Box()",
+      parameters: [{ name: "x", value: "9" }],
+    });
+    const end = await m.advance("continue", [17]);
+    expect(top(end).fields[0].children).toMatchObject([
+      { name: "n", value: "9" },
+      { name: "link", value: "Box ↩" },
+      { name: "empty", value: "null" },
+    ]);
+    const array = top(end).locals[0];
+    expect(array.children?.[1].value).toBe("7");
+    expect(array.children).toHaveLength(40);
+    expect(array.truncated).toBe(true);
+    expect((await m.advance("continue")).output).toBe("9\n");
+  });
+  it("keeps recursive frames and distinguishes a shadowing parameter from a field", async () => {
+    const m = await run(
+      "count(2);",
+      `int n=9;
+      void count(int n){
+        if(n>0) count(n-1);
+        System.out.println(n);
+      }`,
+    );
+    const stop = await m.advance("continue", [9]);
+    expect(stop.stop?.frames.map((f) => f.parameters[0]?.value)).toEqual([
+      "0",
+      "1",
+      "2",
+      undefined,
+    ]);
+    expect(top(stop).fields[0].value).toBe("9");
+    expect(new Set(stop.stop?.frames.map((f) => f.id)).size).toBe(4);
+  });
+  it("allows inspection during a delay or a tight loop without advancing the worker", async () => {
+    const m = await run(`Greenfoot.delay(10);
+    int i=0;
+    while(true){i++;}`);
+    expect((await m.advance()).delay).toBe(10);
+    expect(await m.ask("inspect")).toMatchObject({
+      kind: "inspection",
+      stop: { reason: "pause" },
+    });
+    expect((await m.advance("over")).line).toBe(5);
+    expect((await m.advance("continue")).done).toBe(false);
+    const paused = await m.ask("inspect");
+    expect(paused).toMatchObject({
+      kind: "inspection",
+      stop: { reason: "pause", frames: [{ method: "act()" }] },
+    });
+    expect(await m.ask("inspect")).toEqual(paused);
+  });
+  it("retains the last student frames and console on an uncaught exception", async () => {
+    const m = await run(
+      "divide(0);",
+      `void divide(int divisor){
+      System.out.println("Start");
+      System.out.println(1/divisor);
+    }`,
+    );
+    const reply = await m.ask("advance");
+    expect(reply).toMatchObject({
+      kind: "error",
+      step: {
+        output: "Start\n",
+        stop: {
+          reason: "error",
+          frames: [
+            {
+              method: "divide()",
+              parameters: [{ name: "divisor", value: "0" }],
+            },
+            { method: "act()" },
+          ],
+        },
+      },
+    });
+    expect(JSON.stringify(reply)).not.toMatch(/Simulation.java|RoverClock|__s/);
+  });
+});
+
+it("inspects lists and exits a local scope after a conditional", async () => {
+  const m = await run(`ArrayList<String> names=new ArrayList<String>();
+    names.add("Mars");
+    if (getX()>0) {
+      int count=1;
+      System.out.println(count);
+    }
+    System.out.println(names.size());`);
+  const inner = top(await m.advance("continue", [8]));
+  expect(inner.locals.find((v) => v.name === "count")?.value).toBe("1");
+  const outer = top(await m.advance("continue", [10]));
+  expect(outer.locals.map((v) => v.name)).toEqual(["names"]);
+  expect(outer.locals[0].children?.[0].value).toBe('"Mars"');
 });

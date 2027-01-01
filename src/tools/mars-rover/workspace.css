@@ -194,6 +194,8 @@
   .rover-toolbar .rover-speed {
     font-size: 11px;
   }
+}
+@container workspace (width <= 420px) or (730px < width <= 800px) {
   .rover-reset span {
     display: none;
   }
@@ -323,4 +325,139 @@
   .rover-simulation {
     padding: 8px;
   }
+}
+
+.rover-program {
+  min-height: 260px;
+}
+.rover-program[data-debug="true"] {
+  min-height: 332px;
+}
+.rover-code,
+.rover-output,
+.rover-debug {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.rover-code .rover-editor {
+  min-height: 70px;
+}
+.rover-program pre {
+  flex: 1;
+  min-height: 0;
+}
+.rover-debug-tools,
+.rover-debug-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.rover-debug button {
+  min-height: 44px;
+  min-width: 44px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0 10px;
+  border-radius: 6px;
+}
+.rover-debug-tools button {
+  display: grid;
+  place-items: center;
+}
+.rover-debug-tools button:is([data-action="clear"], [data-action="toggle"]) {
+  color: var(--rover-error);
+}
+.rover-debug-tools span {
+  font-size: 13px;
+  color: var(--muted);
+  margin-left: auto;
+}
+.rover-debug-tools button:last-child {
+  margin-left: auto;
+}
+.rover-debug button:enabled:hover,
+.rover-debug button[aria-pressed="true"] {
+  background: var(--rover-tint);
+  color: var(--purple);
+}
+.rover-debug-tabs {
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+}
+.rover-debug-tabs button[aria-pressed="true"] {
+  box-shadow: inset 0 -3px var(--purple);
+  border-radius: 6px 6px 0 0;
+}
+.rover-inspector {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  font-size: 14px;
+}
+.rover-inspector p {
+  margin: 6px 0;
+  color: var(--muted);
+}
+.rover-inspector button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+.rover-inspector code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.rover-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding: 4px 2px;
+}
+.rover-values section {
+  flex: 1 1 max-content;
+  min-width: 0;
+}
+.rover-values strong {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.rover-values code {
+  line-height: 1.75;
+}
+.rover-values code span {
+  color: var(--purple);
+}
+.rover-values details {
+  padding-left: 14px;
+}
+.rover .rover-values summary {
+  padding-block: 0;
+  min-height: 44px;
+  line-height: 44px;
+  cursor: pointer;
+  margin-left: -14px;
+}
+.rover-changed {
+  background: color-mix(in srgb, #eca923 30%, transparent);
+  border-radius: 3px;
+}
+@container pane (max-width:435px) {
+  .rover-debug-tools span {
+    display: none;
+  }
+  .rover-debug-tabs button {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+}
+
+/* Keep fast divider drags in the workspace when they cross Monaco's iframe. */
+.rover-space:has(.rover-divider[data-separator="active"]) .rover-editor {
+  pointer-events: none;
 }

@@ -1,9 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { type Layout, sampleLayout } from "./layout";
 import { WorldEditor } from "./WorldEditor";
 import { RoverWorld, type WorldSnapshot } from "./world";
 import { Player, type Phase, type Mode } from "./java/player";
-import type { Editor } from "./java/protocol";
+import { DebuggerPanel } from "./Debugger";
+import { listenForDebugKeys } from "./java/shortcuts";
+import type {
+  DebugAction,
+  DebugCommand,
+  Editor,
+  StackFrame,
+  Suspension,
+} from "./java/protocol";
 import { commands, type ManualCommand } from "./manual";
 import { JavaEditor } from "./JavaEditor";
 import { Workspace } from "./Workspace";
@@ -24,7 +32,6 @@ const phaseLabel: Record<Phase, string> = {
   compiling: "Kompiliert …",
   ready: "Bereit",
   act: "Act läuft",
-  run: "Läuft",
   paused: "Pausiert",
   failed: "Fehler",
 };
@@ -39,11 +46,19 @@ export default function MarsRover() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [output, setOutput] = useState("");
   const [editor, setEditor] = useState<Editor>();
-  const consoleRef = useRef<HTMLPreElement>(null);
+  const [debug, setDebug] = useState(false);
+  const [stop, setStop] = useState<Suspension>();
+  const [selected, select] = useState<StackFrame>();
+  const [count, setCount] = useState(0);
   const [player] = useState(
     () =>
       new Player({
         phase: setPhase,
+        stop: (snapshot) => {
+          setStop(snapshot);
+          select(snapshot.frames[0]);
+          setDebug(true);
+        },
         frame: (step) => {
           setLive(step.world);
           setLine(step.line);
@@ -54,29 +69,39 @@ export default function MarsRover() {
       }),
   );
   const frame = live ?? layout;
-  const active = phase === "act" || phase === "run";
+  const active = phase === "act";
   const busy = active || phase === "paused" || phase === "compiling";
   const canStart = !!layout.rover && !busy;
   const manual = phase === "idle" && (driving || !!live);
 
   useEffect(() => () => player.dispose(), [player]);
-  useEffect(() => {
-    const log = consoleRef.current;
-    if (log) log.scrollTop = log.scrollHeight;
-  }, [output]);
+  useEffect(() => listenForDebugKeys(window, action));
 
+  function action(name: DebugAction) {
+    if (name === "reset") return reset();
+    if (name === "toggle" || name === "clear") return editor?.breakpoint(name);
+    if (phase === "paused") {
+      setStop(undefined);
+      select(undefined);
+      player.resume(name);
+    } else if ((name === "over" || name === "into") && canStart && !manual) {
+      start("act", name);
+    }
+  }
   function reset() {
     player.dispose();
+    setStop(undefined);
+    select(undefined);
     setDriving(false);
     setLive(undefined);
     setLine(undefined);
     setPhase("idle");
     setOutput("");
   }
-  function start(mode: Mode) {
+  function start(mode: Mode, command?: DebugCommand) {
     if (!layout.rover) return;
     if (mode === "compile" || phase !== "ready") reset();
-    player.start(mode, source, layout);
+    player.start(mode, source, layout, command);
   }
   function execute(command: (world: RoverWorld) => void) {
     if (!frame.rover) return;
@@ -115,6 +140,9 @@ export default function MarsRover() {
   return (
     <div className="rover">
       <Workspace
+        debug={debug}
+        setDebug={setDebug}
+        stopped={stop}
         showingFrame={phase !== "failed" && (!!live || active)}
         controls={
           <>
@@ -148,10 +176,11 @@ export default function MarsRover() {
               </button>
               <button
                 className="secondary-button"
+                title={phase === "paused" ? "Fortsetzen (F5)" : "Pause"}
                 disabled={!active && phase !== "paused" && !driving}
                 onClick={() => {
                   if (driving) setDriving(false);
-                  else if (phase === "paused") player.resume();
+                  else if (phase === "paused") action("continue");
                   else player.pause();
                 }}
               >
@@ -160,7 +189,7 @@ export default function MarsRover() {
               <button
                 className="secondary-button rover-reset"
                 aria-label="Zurücksetzen"
-                title="Zurücksetzen"
+                title="Zurücksetzen (Umschalt+F5)"
                 disabled={!live && !driving && phase === "idle"}
                 onClick={reset}
               >
@@ -242,10 +271,35 @@ export default function MarsRover() {
           </div>
         }
         program={
-          <div className="rover-program">
+          <DebuggerPanel
+            open={debug}
+            close={() => setDebug(false)}
+            action={action}
+            count={count}
+            canStep={(canStart && !manual) || phase === "paused"}
+            phase={phase}
+            stop={stop}
+            selected={selected}
+            select={select}
+            status={
+              manual
+                ? "Manuelle Steuerung"
+                : stop?.reason === "breakpoint"
+                  ? "Haltepunkt"
+                  : phaseLabel[phase]
+            }
+            output={output}
+          >
             <JavaEditor
               source={source}
-              line={busy ? line : undefined}
+              line={busy && !stop ? line : undefined}
+              onAction={action}
+              current={stop?.frames[0]}
+              selected={selected}
+              onBreakpoints={(lines) => {
+                setCount(lines.length);
+                player.setBreakpoints(lines);
+              }}
               locked={busy || manual}
               onReady={setEditor}
               onChange={(value) => {
@@ -253,21 +307,7 @@ export default function MarsRover() {
                 setSource(value);
               }}
             />
-            <div className="rover-heading">
-              <h2>Konsole</h2>
-              <span aria-live="polite">
-                {manual ? "Manuelle Steuerung" : phaseLabel[phase]}
-              </span>
-            </div>
-            <pre
-              ref={consoleRef}
-              role="log"
-              tabIndex={0}
-              aria-label="Konsolenausgabe"
-            >
-              {output || "Ausgabe mit System.out.println(…)"}
-            </pre>
-          </div>
+          </DebuggerPanel>
         }
       />
     </div>

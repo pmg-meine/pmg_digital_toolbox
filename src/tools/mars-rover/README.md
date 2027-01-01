@@ -58,6 +58,34 @@ in `vendor/abstract-datatype-visualizer/upstream`.
   clear after 2.5 seconds. The Java mode exposes intermediate frames,
   including rock analysis.
 
+## Debugging in class
+
+Select **Ansicht → Debugger** to open the controls below the editor.
+Tap a line number or the gutter to toggle a breakpoint. A filled red
+dot marks a compiled instruction. An outline marks an unresolved line.
+**Act** respects breakpoints even with the panel closed. The panel and
+source appear when execution stops. Use the horizontal divider to resize
+the panel and the down chevron to collapse it.
+
+| Control | Shortcut | Effect |
+| --- | --- | --- |
+| Haltepunkt umschalten | F9 | Toggle the current line |
+| Alle Haltepunkte entfernen | | Clear all markers |
+| Einzelschritt | F10 | Step over a call |
+| Hineinspringen | F11 | Enter a student method |
+| Herausspringen | Shift+F11 | Return to the caller |
+| Fortsetzen | F5 | Continue the current Act |
+| Zurücksetzen | Shift+F5 | Terminate the worker and keep the code and markers |
+
+F10 or F11 starts at the first mapped statement, including constructor
+code when present. The gold arrow marks the next instruction. Select an
+entry under **Aufrufstapel** to see that invocation's variables and call
+site. The arrow remains on the executing frame. **Variablen** highlights
+changed values and expands arrays, lists and objects. Hovering a variable
+uses the selected frame when Monaco resolves the declaration. **Konsole**
+shows output and opens on errors and completion. Browser or device keys
+can take precedence over shortcuts. All actions have button equivalents.
+
 ## Online-IDE integration
 
 The ADT visualizer and Rover share Martin Pabst’s vendored Online-IDE
@@ -83,10 +111,8 @@ is ignored. There is no Java dependency on the toolbox landing page.
   statement boundaries, leaving expression spacing largely intact.
   Other Online-IDE hosts keep their regular formatter.
 - For one mission file, a file tree and class diagram would occupy
-  board space with little benefit. The full IDE's REPL, debugger and
-  execution shortcuts require a local running interpreter. They stay
-  in the ADT host. Rover highlights the last student instruction at a
-  suspension point using the worker scheduler's program position.
+  board space with little benefit. The REPL remains outside the Rover
+  environment. The debugger uses the worker bridge described below.
 - `src/rover/RoverModule.ts` registers library declarations with
   `JavaCompiler.setAdditionalModules` in both the editor and worker.
   German method comments supply inline help. Only the worker provides a
@@ -103,7 +129,8 @@ is ignored. There is no Java dependency on the toolbox landing page.
   errors report the interpreter's source range when available.
 - `java/protocol.ts` describes the editor and worker interfaces.
   `java/player.ts` issues one request at a time and controls simulation
-  time. Pause buffers an outstanding reply. Reset, editing and unmount
+  time. Pause freezes the clock and requests inspection at the current
+  slice boundary. Reset, editing and unmount
   terminate the worker and discard stale replies. The browser loads
   the frame and worker relative to Vite's configured deployment base.
 - `Workspace.tsx` retains both panes and their state when switching views.
@@ -117,6 +144,40 @@ is ignored. There is no Java dependency on the toolbox landing page.
   `useBoardPointer.ts` handles pointer capture and snapped previews.
   `WorldEditor.tsx` commits edits on release and locks during simulation.
   `MarsRover.tsx` manages the program and the edited starting layout.
+
+## Debugger bridge and limits
+
+- Online-IDE's `BreakpointManager` and `JavaDebugger` assume an editor
+  and live interpreter in one window. The Rover frame instead keeps
+  tracked Monaco decorations in `editorDebug.ts`. After each compilation
+  both sides use `Module.findStep` and the same exact-line filter. One
+  marker binds the first mapped instruction starting on that line.
+  Compiler-generated zero-width jumps and implicit returns are skipped.
+  Split complex statements onto separate lines for finer control.
+- The worker uses Online-IDE's `Step.setBreakpoint`, interpreter pause
+  state and thread resume flag. Step over and out use
+  `Scheduler.runSingleStepKeepingThread(false, ...)` and `stepOut`, which
+  mark the thread's current call depth. An explicit breakpoint interrupts
+  either operation. The synchronous step-into path in `executeOneStep`
+  cannot yield intermediate simulation frames. Mission advances the same
+  scheduler one instruction at a time until the next mapped student
+  position. Native animation frames and remaining delays are drained
+  before the next Java stop. Pause during an animation shows the native
+  call in progress. The driver ends every command at the Act boundary.
+- `inspection.ts` uses `DebuggerCallstackEntry`, symbol-table scopes,
+  stack offsets and declared Java fields. The worker keeps the last
+  student position per call depth for callers and uncaught exceptions.
+  The UI receives bounded copies at stops only. Frame selection, object
+  expansion and hover are local and cannot advance the interpreter.
+  There is no expression evaluator or editable runtime state.
+- The inspector shows at most 64 student frames, 64 locals or parameters
+  per group, 40 children per expansion and four nested levels. Separate
+  120-value budgets apply to each frame's stack values and receiver.
+  Strings are shortened after 200 characters. Cycles show ↩. Native
+  lists with array storage can be expanded. Other library internals and
+  static fields are omitted. Highlighting compares displayed values
+  across stops. Some unmapped compiler steps and native errors lack a
+  source position or inspectable frame.
 
 ## Java scope and isolation
 
@@ -168,6 +229,14 @@ the configured base and a nested preview path. Check completion,
 diagnostics, editing after a runtime error, repeated Act, Pause inside
 a loop, Reset, theme switching and both orientations. Open the ADT
 visualizer and run its example after changes to shared dependencies.
+
+The synthetic `MeinRover` fixture in `java/online.test.ts` exercises
+breakpoints before each move, changes to loop counters and fields, nested
+calls, repeated Acts and stepping out. Also check marker tracking after
+inserting lines, suspended reset, keyboard shortcuts, the vertical
+divider and runtime hover in the browser. Physical iPad Safari still
+needs testing for gutter taps, the software keyboard, rotation and
+touch resizing before classroom rollout.
 
 ## Graphics and privacy
 

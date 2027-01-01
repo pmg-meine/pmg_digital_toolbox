@@ -8,6 +8,7 @@ import { JavaLanguage } from "../compiler/java/JavaLanguage";
 import { ErrorMarker } from "../compiler/common/monacoproviders/ErrorMarker";
 import { SchedulerState } from "../compiler/common/interpreter/SchedulerState";
 import type { IMain } from "../compiler/common/IMain";
+import { editorDebug } from "./editorDebug";
 import { allmanEdits } from "./allman";
 import { roverDarkTheme } from "./darkTheme";
 import { RoverModule } from "./RoverModule";
@@ -51,6 +52,8 @@ function mount(host: EditorHost): Editor {
     minimap: { enabled: false },
     lineNumbersMinChars: 2,
     folding: false,
+    glyphMargin: true,
+    lineDecorationsWidth: 14,
     scrollBeyondLastLine: false,
     stickyScroll: { enabled: false },
     padding: { top: 10 },
@@ -105,6 +108,7 @@ function mount(host: EditorHost): Editor {
   );
   editor.setModel(model);
   const current = editor.createDecorationsCollection();
+  const debug = editorDebug(editor, host);
   let disposed = false;
   let issue: monaco.IPosition | undefined;
   compiler.eventManager.on(
@@ -115,6 +119,7 @@ function mount(host: EditorHost): Editor {
       const error = compiler
         .getSortedAndFilteredErrors(file)
         .find((problem) => problem.level === "error");
+      debug.revalidate(error ? undefined : compiler.findModuleByFile(file));
       issue = error && {
         lineNumber: error.range.startLineNumber,
         column: error.range.startColumn,
@@ -127,6 +132,7 @@ function mount(host: EditorHost): Editor {
     },
   );
   const changes = model.onDidChangeContent(() => {
+    debug.revalidate();
     issue = undefined;
     host.diagnostic("");
     host.change(file.getText());
@@ -135,6 +141,8 @@ function mount(host: EditorHost): Editor {
   });
   compiler.triggerCompile();
   return {
+    inspect: debug.inspect,
+    breakpoint: debug.breakpoint,
     update(locked, line) {
       editor.updateOptions({ readOnly: locked });
       current.set(
@@ -163,6 +171,7 @@ function mount(host: EditorHost): Editor {
       disposed = true;
       observer.disconnect();
       language.mains.delete(main);
+      debug.dispose();
       changes.dispose();
       formatter.dispose();
       braces.dispose();

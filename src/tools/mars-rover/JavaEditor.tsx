@@ -1,9 +1,13 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { onlineIde } from "../onlineIde";
-import type { Editor, EditorHost } from "./java/protocol";
+import type { Editor, EditorHost, StackFrame } from "./java/protocol";
 
 interface JavaEditorProps {
   source: string;
+  current?: StackFrame;
+  selected?: StackFrame;
+  onAction: EditorHost["action"];
+  onBreakpoints: EditorHost["breakpoints"];
   locked: boolean;
   line?: number;
   onChange: (value: string) => void;
@@ -28,6 +32,9 @@ export function JavaEditor(props: JavaEditorProps) {
   useLayoutEffect(() => {
     view.current?.update(props.locked, props.line);
   }, [props.locked, props.line]);
+  useLayoutEffect(() => {
+    view.current?.inspect(props.current, props.selected);
+  }, [props.current, props.selected, status]);
   useLayoutEffect(
     () => () => {
       view.current?.dispose();
@@ -51,6 +58,8 @@ export function JavaEditor(props: JavaEditorProps) {
         source: latest.current.source,
         change: (value) => latest.current.onChange(value),
         diagnostic: setProblem,
+        action: (name) => latest.current.onAction(name),
+        breakpoints: (lines) => latest.current.onBreakpoints(lines),
       });
       view.current.update(latest.current.locked, latest.current.line);
       props.onReady(view.current);

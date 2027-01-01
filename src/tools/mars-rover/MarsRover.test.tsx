@@ -14,6 +14,8 @@ let host: EditorHost;
 const editor = {
   update: vi.fn(),
   format: vi.fn(),
+  inspect: vi.fn(),
+  breakpoint: vi.fn(),
   reveal: vi.fn(),
   dispose: vi.fn(),
 };
@@ -159,18 +161,20 @@ it("waits for the continuation, pauses mid-Act and discards stale frames on rese
   advance(200);
   click("Pause");
   advance(1000);
-  expect(worker.postMessage).toHaveBeenCalledTimes(2);
+  expect(worker.postMessage).toHaveBeenCalledTimes(3);
+  expect(worker.postMessage).toHaveBeenLastCalledWith("inspect");
+  worker.reply({ kind: "inspection", stop: { reason: "pause", frames: [] } });
   click("Fortsetzen");
   advance(300);
-  expect(worker.postMessage).toHaveBeenCalledTimes(3);
+  expect(worker.postMessage).toHaveBeenCalledTimes(4);
   worker.reply(frame(5, true));
   advance(1000);
-  expect(worker.postMessage).toHaveBeenCalledTimes(3);
+  expect(worker.postMessage).toHaveBeenCalledTimes(4);
   expect(screen.getByRole("log").textContent).toContain("4\n5\n");
   click("Act");
   worker.reply(frame(6, true));
   advance(500);
-  expect(worker.postMessage).toHaveBeenCalledTimes(4);
+  expect(worker.postMessage).toHaveBeenCalledTimes(5);
   click("Zurücksetzen");
   expect(worker.terminate).toHaveBeenCalledOnce();
   worker.reply(frame(7, true));
@@ -583,5 +587,92 @@ it("selects objects by icon and removes only the chosen list entry", () => {
   click("Rover (3, 6) löschen");
   expect(screen.getByRole("status").textContent).toContain(
     "Platziere einen Rover",
+  );
+});
+
+it("shows student frames, selects the caller without advancing and retains breakpoints on reset", () => {
+  vi.stubGlobal("Worker", TestWorker);
+  act(() => host.breakpoints([7, 10]));
+  click("Ansicht");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Programm" }));
+  click("Act");
+  const worker = TestWorker.current;
+  worker.reply({ kind: "compiled" });
+  expect(worker.postMessage).toHaveBeenLastCalledWith({ breakpoints: [7, 10] });
+  const current = {
+    id: 2,
+    method: "fahrt()",
+    range: { startLineNumber: 10 },
+    locals: [{ type: "int", name: "i", value: "1", changed: true }],
+    parameters: [],
+    fields: [],
+  };
+  const caller = {
+    ...current,
+    id: 1,
+    method: "act()",
+    range: { startLineNumber: 7 },
+    locals: [{ type: "int", name: "n", value: "3" }],
+  };
+  const stopped = {
+    ...frame(4, false).step,
+    stop: { reason: "breakpoint", frames: [current, caller] },
+  };
+  worker.reply({ kind: "frame", step: stopped });
+  expect(screen.getByText("1", { selector: ".rover-changed b" })).toBeTruthy();
+  expect(screen.getByTitle("Java · Online-IDE").closest("[inert]")).toBeNull();
+  click("Aufrufstapel");
+  click(/act\(\).*7/);
+  expect(editor.inspect).toHaveBeenLastCalledWith(current, caller);
+  expect(screen.getByText("3", { selector: ".rover-values b" })).toBeTruthy();
+  advance(1000);
+  expect(worker.postMessage).toHaveBeenCalledTimes(2);
+  click("Debugger ausblenden");
+  expect(screen.queryByText("Variablen")).toBeNull();
+  fireEvent.keyDown(window, { key: "F10" });
+  expect(worker.postMessage).toHaveBeenLastCalledWith({
+    command: "over",
+    breakpoints: [7, 10],
+  });
+  worker.reply({ kind: "frame", step: stopped });
+  click("Zurücksetzen");
+  expect(worker.terminate).toHaveBeenCalledOnce();
+  expect(editor.inspect).toHaveBeenLastCalledWith(undefined, undefined);
+  worker.reply({ kind: "frame", step: stopped });
+  expect(screen.getByRole("status").textContent).toContain("(3, 6)");
+  click("Hineinspringen");
+  TestWorker.current.reply({ kind: "compiled" });
+  expect(TestWorker.current.postMessage).toHaveBeenLastCalledWith({
+    breakpoints: [7, 10],
+    command: "into",
+  });
+});
+
+it("routes debugger actions from the pane and keyboard and drops stale inspections after editing", () => {
+  vi.stubGlobal("Worker", TestWorker);
+  expect(screen.queryByText("Variablen")).toBeNull();
+  click("Ansicht");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Debugger" }));
+  click("Haltepunkt umschalten");
+  expect(editor.breakpoint).toHaveBeenCalledWith("toggle");
+  act(() => host.breakpoints([7]));
+  click("Alle Haltepunkte entfernen");
+  expect(editor.breakpoint).toHaveBeenCalledWith("clear");
+  act(() => host.breakpoints([]));
+  fireEvent.keyDown(window, { key: "F11" });
+  const worker = TestWorker.current;
+  worker.reply({ kind: "compiled" });
+  expect(worker.postMessage).toHaveBeenLastCalledWith({
+    command: "into",
+    breakpoints: [],
+  });
+  act(() => host.action("reset"));
+  changeSource("class A extends Rover {public void act(){}}");
+  worker.reply({ kind: "inspection", stop: { frames: [], reason: "pause" } });
+  click("Act");
+  expect(TestWorker.current.postMessage).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      source: "class A extends Rover {public void act(){}}",
+    }),
   );
 });

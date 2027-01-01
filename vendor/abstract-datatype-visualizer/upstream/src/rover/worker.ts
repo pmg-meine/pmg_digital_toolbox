@@ -7,25 +7,33 @@ import type {
 let mission: Mission;
 
 async function handle(request: Request): Promise<Reply> {
+  const compiling = typeof request === "object" && "source" in request;
   try {
-    if (request === "advance")
-      return { kind: "frame", step: mission.advance() };
-    mission = new Mission(request.layout);
-    await mission.prepare(request.source);
-    return { kind: "compiled" };
+    if (compiling) {
+      mission = new Mission(request.layout);
+      await mission.prepare(request.source);
+      return { kind: "compiled" };
+    }
+    if (request === "inspect")
+      return { kind: "inspection", stop: mission.inspect("pause") };
+    const options = request === "advance" ? undefined : request;
+    return {
+      kind: "frame",
+      step: mission.advance(options?.command, options?.breakpoints),
+    };
   } catch (error) {
-    const running = request === "advance";
     const reason =
       error instanceof RangeError
         ? "Programm zu stark verschachtelt."
         : error instanceof Error
           ? error.message
           : "Unbekannter Fehler.";
+    if (!compiling) mission.inspect("error");
     return {
       kind: "error",
-      step: running ? mission.snapshot(0) : undefined,
+      step: compiling ? undefined : mission.snapshot(0),
       message:
-        (running ? "Laufzeitfehler" : "Kompilierfehler") + " · " + reason,
+        (compiling ? "Kompilierfehler" : "Laufzeitfehler") + " · " + reason,
     };
   }
 }
