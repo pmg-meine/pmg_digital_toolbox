@@ -18,6 +18,7 @@ const press = (key: string, y: number, body: Block): Block => {
   const type = key === 'a' || key === 'b' ? 'robot_button' : 'robot_joystick';
   return { ...chain(block(type, {}, { KEY: key }), body), x: 25, y };
 };
+const display = (text: string) => block('robot_display', { TEXT: block('text', {}, { TEXT: text }) });
 const led = (color: string) => block('robot_led', {}, { COLOR: color });
 const variable = { VAR: { id: 'shared' } };
 const read = () => block('variables_get', {}, variable);
@@ -73,11 +74,11 @@ export const examples = {
     press('b', 140, block('robot_stop')),
   ) },
   joystick: { title: 'Joystick-Steuerung', state: events(null,
-    press('up', 25, motors(40, 40)),
-    press('down', 130, motors(-40, -40)),
-    press('left', 235, motors(-25, 25)),
-    press('right', 340, motors(25, -25)),
-    press('middle', 445, block('robot_stop')),
+    press('up', 25, chain(motors(40, 40), display('Vorwärts'))),
+    press('down', 170, chain(motors(-40, -40), display('Rückwärts'))),
+    press('left', 315, chain(motors(-25, 25), display('Links'))),
+    press('right', 460, chain(motors(25, -25), display('Rechts'))),
+    press('middle', 605, chain(block('robot_stop'), display('Stopp'))),
   ) },
   counter: { title: 'Gemeinsamer Zähler', state: events('Zaehler',
     start(25, forever(chain(increment(), wait(1)))),

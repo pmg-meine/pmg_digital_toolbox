@@ -55,6 +55,7 @@ export function Output({ visible, programming, cyberPi, feedback, frameRate, ove
   }
 
   return <div className="mbot-output">
+    {fullscreen && visible && cyberPi && <CyberPi {...cyberPi} />}
     {!fullscreen && <div className="mbot-pane-header">
       <label className="mbot-scenario"><span>Szenario</span>
         <select aria-label="Szenario" value={environments.indexOf(environment)}

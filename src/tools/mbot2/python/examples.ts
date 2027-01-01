@@ -112,29 +112,34 @@ def anhalten():
   },
   joystick: {
     title: 'Joystick-Steuerung',
-    source: `import event, mbot2
+    source: `import event, mbot2, cyberpi
 
 # Die Bewegung bleibt bis zum nächsten Befehl aktiv.
 # Drücke die Mitte, um anzuhalten.
 @event.is_press("up")
 def vor():
     mbot2.forward(40)
+    cyberpi.display.show_label("Vorwärts", 16, "center")
 
 @event.is_press("down")
 def zurueck():
     mbot2.backward(40)
+    cyberpi.display.show_label("Rückwärts", 16, "center")
 
 @event.is_press("left")
 def links():
     mbot2.turn_left(25)
+    cyberpi.display.show_label("Links", 16, "center")
 
 @event.is_press("right")
 def rechts():
     mbot2.turn_right(25)
+    cyberpi.display.show_label("Rechts", 16, "center")
 
 @event.is_press("middle")
 def anhalten():
     mbot2.EM_stop("all")
+    cyberpi.display.show_label("Stopp", 16, "center")
 `,
   },
   counter: {

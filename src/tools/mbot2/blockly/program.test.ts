@@ -251,3 +251,28 @@ it('maps concurrent waits and a failing nested call in another event stack', asy
     expect(executingBlocks(program, result.executionLocations)).toEqual([wait.id]);
   } finally { workspace.dispose(); }
 });
+
+it('reads the held joystick and writes and clears the CyberPi display independently of print', async () => {
+  const workspace = new Blockly.Workspace();
+  try {
+    const start = workspace.newBlock('robot_joystick');
+    start.setFieldValue('right', 'KEY');
+    const display = workspace.newBlock('robot_display');
+    const pressed = workspace.newBlock('robot_pressed');
+    pressed.setFieldValue('right', 'KEY');
+    display.getInput('TEXT')!.connection!.connect(pressed.outputConnection!);
+    start.nextConnection!.connect(display.previousConnection!);
+    const clear = workspace.newBlock('robot_button');
+    clear.nextConnection!.connect(workspace.newBlock('robot_clear_display').previousConnection!);
+
+    const program = generatePython(workspace);
+    Blockly.serialization.workspaces.load(decodeProgram(encodeProgram(workspace)), workspace);
+    expect(generatePython(workspace)).toEqual(program);
+    const keys = [32, 32, 0, 1];
+    const screens: string[] = [];
+    const result = await run(program.source, 'empty', 5, () => keys.shift() ?? 0,
+      frame => screens.push(frame.panel.display));
+    expect(screens, result.message).toEqual(['', 'True', 'True', 'True', '']);
+    expect(result.output).toEqual([]);
+  } finally { workspace.dispose(); }
+});

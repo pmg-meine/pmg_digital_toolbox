@@ -262,7 +262,12 @@ it.each(['blockly', 'python'])('runs the five concurrent %s examples through the
   expect(drive.snapshot.left).toBe(0);
   const keys = [4, 8, 16, 32, 64];
   const speeds: number[][] = [];
-  await run(source('joystick'), 'empty', 6, () => keys.shift() ?? 0, frame => speeds.push(frame.motors));
+  const displays: string[] = [];
+  await run(source('joystick'), 'empty', 6, () => keys.shift() ?? 0, frame => {
+    speeds.push(frame.motors);
+    displays.push(frame.panel.display);
+  });
+  expect(displays).toEqual(['', 'Vorwärts', 'Rückwärts', 'Links', 'Rechts', 'Stopp']);
   expect(speeds).toEqual([[0, 0], [40, -40], [-40, 40], [-25, -25], [25, 25], [0, 0]]);
 
   const monitor = await run(source('monitor'), 'obstacle', 500);

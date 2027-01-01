@@ -76,6 +76,9 @@ function reading(type: string, code: (block: Block) => string) {
 // Keep embedded newlines and control characters inside one literal.
 generator.forBlock.text = block => [JSON.stringify(block.getFieldValue('TEXT')), Order.ATOMIC];
 
+statement('robot_display', b => `cyberpi.display.show_label(str(${value(b, 'TEXT')}), 16, "center")`);
+statement('robot_clear_display', () => 'cyberpi.display.clear()');
+reading('robot_pressed', b => `cyberpi.controller.is_press(${JSON.stringify(b.getFieldValue('KEY'))})`);
 statement('robot_led', b => {
   switch (b.getFieldValue('COLOR')) {
     case 'red': return 'cyberpi.led.on(255, 0, 0)';

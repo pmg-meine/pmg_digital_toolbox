@@ -147,7 +147,11 @@ export function Help() {
       Mit A, B oder dem Joystick am CyberPi startest du weitere Stapel. Halten wiederholt die Aktion nicht.
       Bei der Joystick-Steuerung fährt der Roboter nach dem Loslassen weiter. Drücke die Mitte zum Stoppen.
       Stoppe das Programm vor dem Bearbeiten. Zurücksetzen stellt den Roboter an den Start.</p>
-    <p>Mit „gib aus“ unter Ausgabe schreibst du Texte und Messwerte in die Programmausgabe.</p>
+    <p>Bei laufender Simulation steuern die Pfeiltasten den Joystick. X drückt die Mitte, A und B die Tasten.
+      Öffne „CyberPi“ neben dem Szenario für die Bildschirmtasten und das Display.
+      Unter „Sensoren“ kannst du abfragen, ob eine Taste gerade gedrückt ist.</p>
+    <p>Unter „Ausgabe“ zeigt „Zeige … auf dem Display“ Texte und Messwerte auf dem CyberPi.
+      Mit „gib aus“ schreibst du in die Programmausgabe.</p>
     <p>„MicroPython-Vorschau“ zeigt dir den Text, den die Simulation ausführt. Bei einer Wartezeit
       bleibt der Warteblock markiert. Bei einem Fehler prüfe den markierten Block und die Programmausgabe.
       Öffne eine Kopie im

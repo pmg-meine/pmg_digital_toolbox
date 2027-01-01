@@ -628,6 +628,25 @@
 }
 .mbot .mbot-cyber-toggle { margin-left: auto; margin-right: 6px; }
 .mbot .mbot-cyber-toggle[aria-expanded="true"] { background: var(--selected); }
+.mbot .mbot-output > button.mbot-cyber-toggle {
+  position: absolute;
+  top: 6px;
+  right: 50px;
+  z-index: 2;
+  background: var(--surface);
+  box-shadow: 0 1px 5px #251d3033;
+}
+.mbot-display-preview {
+  max-width: min(22cqw, 160px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 5px 8px;
+  color: #fff;
+  background: #171522;
+  border-radius: 5px;
+  font: 14px monospace;
+}
+.mbot-cyber p { margin: 8px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
 .mbot-cyber {
   position: absolute;
   top: 56px;
@@ -671,7 +690,7 @@
   user-select: none;
   -webkit-touch-callout: none;
 }
-.mbot .mbot-buttons button:active { background: var(--purple); color: var(--surface); }
+.mbot .mbot-buttons button[data-held="true"]:enabled { background: var(--purple); color: var(--surface); }
 .mbot-buttons button:nth-child(1) { grid-area: a; }
 .mbot-buttons button:nth-child(2) { grid-area: b; }
 .mbot-buttons button:nth-child(3) { grid-area: up; }
@@ -680,7 +699,7 @@
 .mbot-buttons button:nth-child(6) { grid-area: right; }
 .mbot-buttons button:nth-child(7) { grid-area: center; }
 @container pane (max-width: 525px) {
-  .mbot-programming .mbot-pane-header > button[aria-label="Datei"] > span, .mbot-cyber-toggle > span { display: none; }
+  .mbot-programming .mbot-pane-header > button[aria-label="Datei"] > span, .mbot-cyber-toggle > span:not(.mbot-display-preview) { display: none; }
 }
 @container pane (max-width: 340px) {
   .mbot .mbot-cyber-toggle { margin: 0; }

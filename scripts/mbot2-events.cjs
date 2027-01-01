@@ -90,8 +90,23 @@ async function test(browserName) {
     await start();
     await press('Joystick Links');
     await waitForSpeed('-25 / 25');
+    const display = page.getByLabel('CyberPi-Display');
+    await display.filter({ hasText: 'Links' }).waitFor();
     await press('Joystick Mitte');
     await waitForSpeed('0 / 0');
+    await page.keyboard.down('ArrowUp');
+    await display.filter({ hasText: 'Vorwärts' }).waitFor();
+    assert.equal(await byName(page, 'Joystick Oben').getAttribute('data-held'), 'true');
+    await capture('joystick');
+    await page.keyboard.up('ArrowUp');
+    await click('CyberPi');
+    await page.keyboard.press('ArrowRight');
+    await page.locator('.mbot-display-preview').filter({ hasText: 'Rechts' }).waitFor();
+    await capture('display-preview');
+    await page.keyboard.press('x');
+    await waitForSpeed('0 / 0');
+    await click('CyberPi');
+    await display.filter({ hasText: 'Stopp' }).waitFor();
     await click('Zurücksetzen');
     await click('CyberPi');
     for (const name of ['monitor', 'counter']) {

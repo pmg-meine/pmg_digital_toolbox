@@ -25,6 +25,12 @@ Blockly.defineBlocksWithJsonArray([
       ['nach oben bewegt', 'up'], ['nach unten bewegt', 'down'], ['nach links bewegt', 'left'],
       ['nach rechts bewegt', 'right'], ['gedrückt', 'middle'],
     ])] },
+  reading('robot_pressed', 'Ist %1 gedrückt?', [key([
+    ['Taste A', 'a'], ['Taste B', 'b'], ['Joystick ↑', 'up'], ['Joystick ↓', 'down'],
+    ['Joystick ←', 'left'], ['Joystick →', 'right'], ['Joystick Mitte', 'middle'],
+  ])], 'Boolean'),
+  statement('robot_display', 'Zeige %1 auf dem Display', [{ type: 'input_value', name: 'TEXT' }], 20),
+  statement('robot_clear_display', 'Lösche das Display', [], 20),
   statement('robot_led', 'Setze LEDs auf %1', [{ type: 'field_dropdown', name: 'COLOR',
     options: [['Rot', 'red'], ['Grün', 'green'], ['Blau', 'blue'], ['Aus', 'off']] }], 20),
   statement('robot_motors', 'Motoren links %1 rechts %2 U/min', [number('LEFT'), number('RIGHT')], 210),
@@ -69,12 +75,14 @@ export const toolbox = {
   contents: [
     category('Ereignisse', '#9c6100', eventTypes),
     category('Bewegung', '210', ['robot_motors', 'robot_motor', 'robot_forward', 'robot_backward', 'robot_stop']),
-    category('Sensoren', '175', ['robot_distance', 'robot_color', 'robot_brightness', 'robot_line', 'robot_encoder', 'robot_gyro', 'robot_reset_encoder', 'robot_reset_gyro']),
+    category('Sensoren', '175', ['robot_pressed', 'robot_distance', 'robot_color', 'robot_brightness', 'robot_line', 'robot_encoder', 'robot_gyro', 'robot_reset_encoder', 'robot_reset_gyro']),
     category('Zeit', '290', ['robot_wait', 'robot_time']),
     {
       kind: 'category', name: 'Ausgabe', colour: '20',
       contents: [
         { kind: 'block', type: 'text_print', inputs: { TEXT: { shadow: { type: 'text', fields: { TEXT: 'Hallo!' } } } } },
+        { kind: 'block', type: 'robot_display', inputs: { TEXT: { shadow: { type: 'text', fields: { TEXT: 'Hallo!' } } } } },
+        { kind: 'block', type: 'robot_clear_display' },
         { kind: 'block', type: 'text' },
         { kind: 'block', type: 'robot_led' },
       ],

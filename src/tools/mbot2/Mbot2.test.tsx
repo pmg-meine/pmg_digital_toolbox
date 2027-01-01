@@ -182,8 +182,8 @@ it('keeps Blockly execution and workspace intact while switching views', async (
   const originalMap = within(overlay).getByRole('img', { name: /Draufsicht/ });
   expect(overlay.contains(originalScene)).toBe(true);
   click('Vollbild im Simulationsfenster');
-  const exit = within(overlay).getByRole('button');
-  expect(exit.getAttribute('aria-label')).toBe('Vollbild im Simulationsfenster verlassen');
+  expect(within(overlay).getByRole('button', { name: 'Vollbild im Simulationsfenster verlassen' })).toBeTruthy();
+  expect(within(overlay).getByRole('button', { name: 'CyberPi' })).toBeTruthy();
   expect(within(overlay).queryByRole('combobox')).toBeNull();
   expect(within(overlay).getByRole('img')).toBe(originalMap);
   expect(within(overlay).getByTestId('three-view')).toBe(originalScene);
