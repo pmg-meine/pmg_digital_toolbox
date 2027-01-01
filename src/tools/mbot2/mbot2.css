@@ -369,7 +369,11 @@
 .mbot-programming .blocklyToolboxDiv { background: var(--soft); }
 .mbot-programming .blocklyMainBackground { stroke: none; }
 .mbot-programming .blocklyFlyoutBackground { fill-opacity: 1; }
-.mbot-programming :is(.robot_start, .robot_button, .robot_joystick) > .blocklyLabelField > .blocklyText { fill: #392400; }
+/* Zelos forces white dropdown text, even on yellow and orange blocks. */
+.mbot-programming :is(.robot_start, .robot_button, .robot_joystick, .text_print, .variables_get, .variables_set, .math_change):not(.blocklyHighlighted)
+  > :is(.blocklyLabelField, .blocklyDropdownField) > .blocklyText {
+  fill: #392400 !important;
+}
 .mbot-programming .blocklyHighlighted > .blocklyPath {
   filter: none;
   stroke: #ffd343;

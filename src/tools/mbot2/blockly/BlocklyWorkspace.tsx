@@ -13,14 +13,22 @@ export interface ProgrammingHandle {
   prepareRun(): string | undefined;
 }
 
+const lightTheme = Blockly.Theme.defineTheme('mbot-light', {
+  name: 'mbot-light', base: Blockly.Themes.Zelos, startHats: true,
+});
+
 const darkTheme = Blockly.Theme.defineTheme('mbot-dark', {
-  name: 'mbot-dark', base: Blockly.Themes.Classic,
+  name: 'mbot-dark', base: lightTheme, startHats: true,
   componentStyles: {
     workspaceBackgroundColour: '#28212e', toolboxBackgroundColour: '#392f42',
     toolboxForegroundColour: '#fff', flyoutBackgroundColour: '#493b53',
     flyoutForegroundColour: '#fff', scrollbarColour: '#91829e',
   },
 });
+
+function workspaceTheme() {
+  return document.documentElement.dataset.theme === 'dark' ? darkTheme : lightTheme;
+}
 
 function load(workspace: Blockly.WorkspaceSvg, state: WorkspaceState) {
   Blockly.serialization.workspaces.load(state, workspace);
@@ -72,6 +80,7 @@ export default forwardRef<ProgrammingHandle, {
 
   useEffect(() => {
     const editor = Blockly.inject(host.current!, {
+      renderer: 'zelos', theme: workspaceTheme(),
       toolbox, media: import.meta.env.BASE_URL + 'mbot2-blockly-media/', sounds: false,
       maxBlocks: 1000, trashcan: true, zoom: { controls: false, wheel: true, pinch: true, startScale: 0.85 },
       move: { scrollbars: true, drag: true, wheel: true },
@@ -91,10 +100,8 @@ export default forwardRef<ProgrammingHandle, {
       editor.scroll(scrollX, scrollY);
     });
     resize.observe(host.current!);
-    const updateTheme = () => editor.setTheme(document.documentElement.dataset.theme === 'dark' ? darkTheme : Blockly.Themes.Classic);
-    const observer = new MutationObserver(updateTheme);
+    const observer = new MutationObserver(() => editor.setTheme(workspaceTheme()));
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    updateTheme();
     editor.addChangeListener(event => {
       if (event.isUiEvent) return;
       if (hasError.current && !lockedRef.current) onFeedback(idleFeedback);

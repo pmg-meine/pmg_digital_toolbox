@@ -44,7 +44,20 @@ async function test(browserName) {
   const click = name => byName(page, name).click();
   const start = () => click('Simulation starten');
   const stop = () => click('Simulation stoppen');
-  const example = name => page.getByLabel('Beispiele', { exact: true }).selectOption(name);
+  async function example(name) {
+    await page.getByLabel('Beispiele', { exact: true }).selectOption(name);
+    // Each event example places its stacks in one column. Check their actual
+    // rendered bounds because the height depends on the renderer and fields.
+    const stacks = page.locator('.blocklyWorkspace > .blocklyBlockCanvas > .blocklyDraggable:visible');
+    const bounds = await stacks.evaluateAll(async blocks => {
+      await new Promise(requestAnimationFrame);
+      return blocks.map(block => block.getBoundingClientRect().toJSON()).sort((a, b) => a.top - b.top);
+    });
+    assert.ok(bounds.length > 1, name);
+    for (let i = 1; i < bounds.length; i++) {
+      assert.ok(bounds[i].top > bounds[i - 1].bottom, name + ' has overlapping event stacks');
+    }
+  }
   const press = name => tablet ? byName(page, name).tap() : byName(page, name).press('Space');
   const capture = async name => {
     if (process.env.SCREENSHOTS) await page.screenshot({ path: process.env.SCREENSHOTS + '/' + browserName + '-' + name + '.png' });
@@ -55,6 +68,7 @@ async function test(browserName) {
   try {
     await page.goto(base);
     await page.locator('a[href$="/werkzeuge/mbot2-simulator"]').first().click();
+    await page.locator('.mbot-blockly-host .zelos-renderer').waitFor();
     await page.locator('.blocklyToolboxCategory').filter({ hasText: 'Ereignisse' }).click();
     await page.locator('.blocklyFlyout').getByText(/Joystick/).first().waitFor();
     await capture('events');
