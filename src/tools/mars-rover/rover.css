@@ -1,0 +1,267 @@
+@import "./workspace.css";
+.rover-world {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+}
+.rover-board {
+  align-self: start;
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.rover-board ~ * {
+  grid-column: 1 / -1;
+}
+.rover-world p[role="status"] {
+  margin-bottom: 0;
+}
+.rover-board > svg,
+.rover-board > canvas {
+  position: relative;
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+.rover-board > canvas {
+  position: absolute;
+  inset: 0;
+}
+.rover-board.editable {
+  cursor: crosshair;
+  touch-action: pinch-zoom;
+}
+.rover-hit {
+  position: absolute;
+  cursor: grab;
+  touch-action: pinch-zoom;
+}
+.rover-board.dragging,
+.rover-board.dragging .rover-hit {
+  cursor: grabbing;
+}
+.rover-cursor {
+  position: absolute;
+  background: transparent;
+  padding: 0;
+  border: none;
+  pointer-events: none;
+}
+.rover-cursor[data-pointer-focus="true"]:focus {
+  outline: none;
+}
+.rover-cursor:focus {
+  outline: 3px solid #431273;
+  outline-offset: -3px;
+}
+.rover p,
+.rover details {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.rover summary {
+  cursor: pointer;
+  min-height: 44px;
+  color: var(--purple);
+}
+.rover-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rover-buttons button {
+  flex: auto;
+  min-width: 44px;
+  padding-inline: 10px;
+}
+.rover label {
+  display: block;
+  margin-top: 16px;
+  font-size: 14px;
+  font-weight: bold;
+}
+.rover input[type="range"] {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--purple);
+}
+.rover fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.rover p {
+  margin: 10px 0 14px;
+}
+.rover summary {
+  padding-block: 10px;
+  font-weight: 600;
+}
+.rover button:disabled {
+  opacity: 0.55;
+}
+.rover-board:has(.rover-cursor[data-pointer-focus="false"]:focus) {
+  outline: 2px solid var(--purple);
+}
+
+.rover-board,
+.rover-palette button {
+  -webkit-touch-callout: none;
+}
+.rover-palette {
+  display: grid;
+  align-self: start;
+  gap: 4px;
+  width: 44px;
+}
+.rover-palette button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: var(--rover-tint);
+  touch-action: pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.rover-palette button:enabled:is(:hover, [aria-pressed="true"]) {
+  box-shadow: inset 0 0 0 2px var(--purple);
+}
+.rover-palette button:active {
+  cursor: grabbing;
+}
+.rover-palette button:disabled {
+  cursor: not-allowed;
+}
+.rover-objects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+  gap: 4px 12px;
+  padding: 0;
+  margin: 0 0 10px;
+  list-style: none;
+}
+.rover-objects li {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+.rover-objects button {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 8px;
+  padding: 4px 6px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.rover-objects button:enabled:hover,
+.rover-objects button[aria-pressed="true"] {
+  color: var(--purple);
+  background: var(--rover-tint);
+}
+.rover-objects .rover-delete {
+  flex: 0 0 44px;
+  justify-content: center;
+  color: var(--muted);
+}
+.rover-objects .rover-delete:enabled:hover {
+  color: var(--rover-error);
+}
+@container (max-width: 305px) {
+  .rover-palette {
+    grid-row: span 2;
+  }
+  .rover-world p[role="status"] {
+    grid-column: 2;
+  }
+}
+
+.rover-menu {
+  position: fixed;
+  z-index: 1100;
+  display: grid;
+  padding: 6px;
+  min-width: 202px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 6px 24px #251d3033;
+  color: var(--ink);
+  background: var(--rover-paper);
+  font-size: 14px;
+}
+.rover-menu strong {
+  padding: 8px 12px;
+  color: var(--muted);
+}
+.rover-menu button {
+  padding: 0 12px;
+  text-align: left;
+  border: none;
+  border-radius: 6px;
+  color: inherit;
+  background: transparent;
+  min-height: 44px;
+}
+.rover-menu button:is(:hover, :focus-visible) {
+  background: var(--rover-tint);
+  color: var(--purple);
+  outline-offset: -2px;
+}
+.rover-turns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.rover-turns button {
+  text-align: center;
+  background: var(--rover-tint);
+  padding: 0 4px;
+}
+.rover-methods {
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+}
+.rover-menu .rover-methods ~ button {
+  font:
+    13px/1.35 ui-monospace,
+    monospace;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 10px;
+}
+.rover-menu:has(.rover-methods) {
+  width: min(315px, calc(100vw - 16px));
+}
+.rover-menu [role="tooltip"] {
+  background: var(--ink);
+  color: var(--rover-paper);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-weight: bold;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rover-menu button {
+    min-height: 34px;
+  }
+}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Java · Mars-Rover</title>
+    <style>
+      html, body, #editor { margin: 0; height: 100%; overflow: hidden; }
+      .rover-instruction { background: rgba(222, 164, 33, .24); border-left: 3px solid #d6a021; }
+      .rover-breakpoint::after, .rover-unresolved::after {
+        content: ""; display: block; width: 12px; height: 12px; border-radius: 50%;
+        box-sizing: border-box; border: 2px solid #d73548; margin: auto;
+      }
+      .rover-breakpoint::after { background: #d73548; }
+      .vs-dark :is(.rover-breakpoint,.rover-unresolved)::after { border-color: #ff7583; }
+      .rover-pointer { background: #b46400; clip-path: polygon(0 13%, 90% 50%, 0 87%); }
+      .vs-dark .rover-pointer { background: #ffc75b; }
+      .rover-next { background: #efad214a; border-bottom: 2px solid #d69110; }
+      .rover-caller { background: #5599e74d; border-bottom: 2px solid #5599e7; }
+    </style>
+  </head>
+  <body>
+    <div id="editor"></div>
+    <script type="module" src="./src/rover/editor.ts"></script>
+  </body>
+</html>

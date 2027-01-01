@@ -1,4 +1,4 @@
-const visualizerUrl = `${import.meta.env.BASE_URL}abstract-datatype-visualizer/`;
+import { onlineIde } from "../onlineIde";
 
 export default function AbstractDatatypeVisualizer() {
   return (
@@ -8,14 +8,14 @@ export default function AbstractDatatypeVisualizer() {
         Debugger. Die Anwendung läuft direkt im Browser.
       </p>
       <p>
-        <a href={visualizerUrl} target="_blank" rel="noopener noreferrer">
+        <a href={onlineIde.visualizer} target="_blank" rel="noopener noreferrer">
           Visualizer in einem neuen Fenster öffnen ↗
         </a>
       </p>
       <div className="datatype-workspace">
         <iframe
           className="datatype-visualizer"
-          src={visualizerUrl}
+          src={onlineIde.visualizer}
           title="Visualisierung abstrakter Datentypen mit Java-IDE"
           loading="lazy"
           allowFullScreen

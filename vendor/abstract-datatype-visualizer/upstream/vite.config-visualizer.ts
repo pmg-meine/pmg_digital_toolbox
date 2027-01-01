@@ -22,6 +22,11 @@ const staticHomepage: Plugin = {
   closeBundle() {
     const output = resolve(config.root, config.build.outDir);
     copyFileSync(resolve(output, 'visualizer.html'), resolve(output, 'index.html'));
+    // Keep notices with the shared static IDE distribution.
+    copyFileSync(resolve(config.root, 'LICENSE'), resolve(output, 'Online-IDE-LICENSE.txt'));
+    for (const file of ['LICENSE', 'ThirdPartyNotices.txt']) {
+      copyFileSync(resolve(config.root, 'node_modules/monaco-editor', file), resolve(output, 'Monaco-' + file));
+    }
   },
 };
 
@@ -29,5 +34,5 @@ export default defineConfig({
   ...common,
   base: './',
   plugins: [homepage, staticHomepage],
-  build: { ...common.build, sourcemap: false, minify: false, outDir: '../../../public/abstract-datatype-visualizer', rollupOptions: { input: 'visualizer.html' } },
+  build: { ...common.build, sourcemap: false, minify: false, outDir: '../../../public/abstract-datatype-visualizer', rollupOptions: { input: ['visualizer.html', 'rover.html'] } },
 });

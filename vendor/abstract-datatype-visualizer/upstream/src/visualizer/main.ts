@@ -1,3 +1,4 @@
+import '../client/embedded/JavaEditorSetup';
 // The embedded workspace follows the toolbox even when storage is unavailable.
 function updateTheme() {
  let theme = 'light';

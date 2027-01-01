@@ -8,8 +8,15 @@ import { tools } from "./data/tools";
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 function open(path: string, base = "/pmg_digital_toolbox/") {
+  // The split panes may mount before the route assertions finish in jsdom.
+  vi.stubGlobal("ResizeObserver", class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
   history.replaceState(null, "", `${base}#${path}`);
   render(
     <HashRouter>
@@ -42,6 +49,7 @@ describe("toolbox routes", () => {
       "abstract-datatype-visualizer",
       "virtual-memory-visualizer",
       "bruchteile",
+      "mars-rover",
     ]);
     expect(new Set(tools.map((tool) => tool.slug)).size).toBe(tools.length);
     expect(tools.every((tool) => tool.component)).toBe(true);

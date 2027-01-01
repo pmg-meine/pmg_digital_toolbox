@@ -1,0 +1,463 @@
+/* Fit both panes in the current viewport while retaining toolbox navigation. */
+#root:has(.rover) {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) 0 / minmax(0, 1fr);
+  height: 100dvh;
+  min-height: 540px;
+}
+#root:has(.rover) .header-inner {
+  max-width: none;
+  padding: 3px 20px;
+  min-height: 0;
+  gap: 8px;
+}
+#root:has(.rover) .site-footer {
+  grid-row: 3;
+  border: 0;
+}
+.page-shell:has(.rover) {
+  max-width: none;
+  padding: 0 16px 12px;
+  margin: 0;
+}
+.tool-page:has(.rover) {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+  column-gap: 18px;
+  align-items: center;
+  height: 100%;
+  padding: 0;
+}
+.tool-page:has(.rover) .tool-intro {
+  margin: 0;
+}
+.tool-page:has(.rover) .tool-intro h1 {
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: -0.03em;
+}
+.tool-page:has(.rover) :is(.tool-intro p, .tool-format) {
+  display: none;
+}
+.simulation-container:has(> .rover) {
+  grid-column: 1/-1;
+  align-self: stretch;
+  border-radius: 10px;
+}
+.simulation-container-expanded:has(> .rover) {
+  border-radius: 0;
+}
+.simulation-container:has(> .rover) .simulation-expand-button {
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  border-color: var(--border);
+}
+@media (max-width: 730px) {
+  #root:has(.rover) .header-inner {
+    padding: 0 8px;
+  }
+  .page-shell:has(.rover) {
+    padding: 0 4px 4px;
+  }
+  .tool-page:has(.rover) {
+    column-gap: 8px;
+  }
+  .tool-page:has(.rover) .tool-intro h1 {
+    font-size: 15px;
+  }
+}
+.rover,
+.rover-menu {
+  --rover-paper: #fff;
+  --rover-error: #ac243b;
+  --rover-tint: color-mix(in srgb, var(--purple) 10%, var(--rover-paper));
+}
+[data-theme="dark"] :is(.rover, .rover-menu) {
+  --rover-paper: #211b26;
+  --rover-error: #ff9aab;
+}
+.rover {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  container: workspace / inline-size;
+}
+.rover-toolbar,
+.rover .rover-speed,
+.rover-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rover-toolbar {
+  padding: 8px 62px 8px 12px;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.rover .rover-speed {
+  margin: 0;
+  white-space: nowrap;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.rover .rover-speed input[type="range"] {
+  margin: 0;
+  width: clamp(75px, 12cqw, 180px);
+}
+.rover-view {
+  position: relative;
+  margin-left: auto;
+}
+.rover-view > button {
+  padding-inline: 12px;
+}
+.rover-view-options {
+  position: absolute;
+  z-index: 4;
+  right: 0;
+  top: calc(100% + 5px);
+  min-width: 175px;
+  padding: 5px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--rover-paper);
+  box-shadow: 0 6px 24px #251d3033;
+}
+.rover .rover-view-options label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.rover-view-options label:hover {
+  background: var(--rover-tint);
+}
+.rover-view-options input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--purple);
+}
+.rover-reset svg {
+  display: none;
+}
+.rover-toolbar .rover-format {
+  min-width: 44px;
+  padding-inline: 10px;
+}
+@container workspace (max-width: 870px) {
+  .rover-toolbar {
+    column-gap: 10px;
+  }
+  .rover-format span {
+    display: none;
+  }
+}
+@container workspace (max-width: 800px) {
+  .rover .rover-speed input[type="range"] {
+    width: 72px;
+  }
+  .rover-toolbar button {
+    padding-inline: 8px;
+  }
+}
+@container workspace (max-width: 730px) {
+  .rover-toolbar {
+    padding: 8px;
+  }
+  .rover-toolbar .rover-buttons {
+    margin-right: 52px;
+    width: 100%;
+  }
+  .rover .rover-speed {
+    flex: 1;
+  }
+  .rover .rover-speed input[type="range"] {
+    width: 100%;
+    min-width: 54px;
+  }
+}
+@container workspace (max-width: 420px) {
+  .rover-toolbar {
+    padding-inline: 5px;
+    column-gap: 5px;
+  }
+  .rover-toolbar button {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+  .rover-toolbar .rover-speed {
+    font-size: 11px;
+  }
+}
+@container workspace (width <= 420px) or (730px < width <= 800px) {
+  .rover-reset span {
+    display: none;
+  }
+  .rover-reset svg {
+    display: block;
+  }
+}
+
+.rover-space {
+  flex: 1;
+  min-height: 0;
+}
+.rover-space [data-panel][inert],
+.rover-divider[hidden] {
+  display: none !important;
+}
+.rover-space .rover-pane {
+  min-width: 0;
+  min-height: 0;
+  container: pane / size;
+}
+/* Let the board handle single-finger selection and keep pinch zoom available.
+   The divider has its own touch-action for resizing. */
+.rover-space [data-group],
+.rover-space .rover-pane {
+  touch-action: auto !important;
+}
+.rover-divider {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--rover-tint) 50%, transparent);
+  border-inline: 1px solid var(--border);
+}
+.rover-divider::after {
+  content: "";
+  width: 4px;
+  height: 42px;
+  border-radius: 4px;
+  background: var(--muted);
+}
+.rover-divider[aria-orientation="horizontal"] {
+  border-inline: 0;
+  border-block: 1px solid var(--border);
+}
+.rover-divider[aria-orientation="horizontal"]::after {
+  height: 4px;
+  width: 42px;
+}
+.rover-divider:is(:hover, :focus-visible, [data-separator="active"]) {
+  background: var(--rover-tint);
+  outline-offset: -3px;
+}
+.rover-program,
+.rover-simulation {
+  padding: 10px 14px;
+  margin: auto;
+}
+.rover-simulation {
+  max-width: clamp(490px, calc(133cqh - 22px), 1000px);
+}
+.rover-program {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.rover-heading {
+  min-height: 44px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.rover-heading h2 {
+  font-size: 17px;
+  margin: 0 auto 0 0;
+}
+.rover-heading span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.rover-program pre,
+.rover-editor {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: auto;
+  font:
+    15px/1.5 ui-monospace,
+    monospace;
+}
+.rover-program pre {
+  padding: 10px;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  flex: 0 0 clamp(70px, 17cqh, 170px);
+  font-size: 14px;
+}
+.rover-editor {
+  width: 100%;
+  flex: 1;
+  min-height: 168px;
+}
+.rover-editor:focus-within {
+  border-color: var(--purple);
+}
+.rover-check:empty {
+  display: none;
+}
+.rover-check {
+  font-size: 13px;
+  color: var(--muted);
+  padding-block: 6px;
+}
+.rover-check button {
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  color: var(--rover-error);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  min-height: 44px;
+}
+.rover-check button:hover {
+  text-decoration: underline;
+}
+@container pane (max-width:450px) {
+  .rover-program,
+  .rover-simulation {
+    padding: 8px;
+  }
+}
+
+.rover-program {
+  min-height: 260px;
+}
+.rover-program[data-debug="true"] {
+  min-height: 332px;
+}
+.rover-code,
+.rover-output,
+.rover-debug {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.rover-code .rover-editor {
+  min-height: 70px;
+}
+.rover-program pre {
+  flex: 1;
+  min-height: 0;
+}
+.rover-debug-tools,
+.rover-debug-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.rover-debug button {
+  min-height: 44px;
+  min-width: 44px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0 10px;
+  border-radius: 6px;
+}
+.rover-debug-tools button {
+  display: grid;
+  place-items: center;
+}
+.rover-debug-tools button:is([data-action="clear"], [data-action="toggle"]) {
+  color: var(--rover-error);
+}
+.rover-debug-tools span {
+  font-size: 13px;
+  color: var(--muted);
+  margin-left: auto;
+}
+.rover-debug-tools button:last-child {
+  margin-left: auto;
+}
+.rover-debug button:enabled:hover,
+.rover-debug button[aria-pressed="true"] {
+  background: var(--rover-tint);
+  color: var(--purple);
+}
+.rover-debug-tabs {
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+}
+.rover-debug-tabs button[aria-pressed="true"] {
+  box-shadow: inset 0 -3px var(--purple);
+  border-radius: 6px 6px 0 0;
+}
+.rover-inspector {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  font-size: 14px;
+}
+.rover-inspector p {
+  margin: 6px 0;
+  color: var(--muted);
+}
+.rover-inspector button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+.rover-inspector code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.rover-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding: 4px 2px;
+}
+.rover-values section {
+  flex: 1 1 max-content;
+  min-width: 0;
+}
+.rover-values strong {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.rover-values code {
+  line-height: 1.75;
+}
+.rover-values code span {
+  color: var(--purple);
+}
+.rover-values details {
+  padding-left: 14px;
+}
+.rover .rover-values summary {
+  padding-block: 0;
+  min-height: 44px;
+  line-height: 44px;
+  cursor: pointer;
+  margin-left: -14px;
+}
+.rover-changed {
+  background: color-mix(in srgb, #eca923 30%, transparent);
+  border-radius: 3px;
+}
+@container pane (max-width:435px) {
+  .rover-debug-tools span {
+    display: none;
+  }
+  .rover-debug-tabs button {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+}
+
+/* Keep fast divider drags in the workspace when they cross Monaco's iframe. */
+.rover-space:has(.rover-divider[data-separator="active"]) .rover-editor {
+  pointer-events: none;
+}
