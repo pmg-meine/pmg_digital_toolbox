@@ -1,7 +1,7 @@
 import type { serialization } from 'blockly/core';
 
 type Block = serialization.blocks.State;
-const block = (type: string, inputs: Record<string, Block> = {}, fields: Record<string, string | number> = {}): Block =>
+const block = (type: string, inputs: Record<string, Block> = {}, fields: Block['fields'] = {}): Block =>
   ({ type, fields, inputs: Object.fromEntries(Object.entries(inputs).map(([name, value]) => [name, { block: value }])) });
 const num = (value: number) => block('math_number', {}, { NUM: value });
 const chain = (...items: Block[]): Block => items.reduceRight((next, current) => ({ ...current, next: { block: next } }));
@@ -11,6 +11,25 @@ const line = (index: number) => block('robot_line', {}, { SENSOR: String(index) 
 const forever = (body: Block) => block('robot_forever', { DO: body });
 const program = (body?: Block) => ({
   blocks: { languageVersion: 0, blocks: [{ type: 'robot_start', x: 25, y: 25, ...(body ? { next: { block: body } } : {}) }] },
+});
+
+const start = (y: number, body: Block): Block => ({ ...chain(block('robot_start'), body), x: 25, y });
+const press = (key: string, y: number, body: Block): Block => {
+  const type = key === 'a' || key === 'b' ? 'robot_button' : 'robot_joystick';
+  return { ...chain(block(type, {}, { KEY: key }), body), x: 25, y };
+};
+const led = (color: string) => block('robot_led', {}, { COLOR: color });
+const variable = { VAR: { id: 'shared' } };
+const read = () => block('variables_get', {}, variable);
+const assign = (value: Block) => block('variables_set', { VALUE: value }, variable);
+const increment = () => block('math_change', { DELTA: num(1) }, variable);
+const printValue = () => block('text_print', { TEXT: read() });
+const events = (name: string | null, ...blocks: Block[]) => ({
+  variables: name ? [{ id: 'shared', name }] : [],
+  blocks: { languageVersion: 0, blocks },
+});
+const choose = (condition: Block, yes: Block, no: Block) => ({
+  ...block('controls_if', { IF0: condition, DO0: yes, ELSE: no }), extraState: { hasElse: true },
 });
 
 const lineBranches: Block = {
@@ -45,4 +64,38 @@ export const examples = {
     block('robot_stop'),
   )) },
   line: { title: 'Linie folgen', state: program(forever(chain(lineBranches, wait(0.016)))) },
+  parallel: { title: 'Zwei Aufgaben gleichzeitig', state: events('Zahl',
+    start(25, forever(chain(led('blue'), wait(0.5), led('green'), wait(0.5)))),
+    start(270, forever(chain(increment(), printValue(), wait(1)))),
+  ) },
+  driveButtons: { title: 'Roboter mit Tasten steuern', state: events(null,
+    press('a', 25, block('robot_forward', { SPEED: num(40) })),
+    press('b', 140, block('robot_stop')),
+  ) },
+  joystick: { title: 'Joystick-Steuerung', state: events(null,
+    press('up', 25, motors(40, 40)),
+    press('down', 130, motors(-40, -40)),
+    press('left', 235, motors(-25, 25)),
+    press('right', 340, motors(25, -25)),
+    press('middle', 445, block('robot_stop')),
+  ) },
+  counter: { title: 'Gemeinsamer Zähler', state: events('Zaehler',
+    start(25, forever(chain(increment(), wait(1)))),
+    start(192, forever(chain(printValue(), wait(0.5)))),
+    press('a', 359, assign(num(0))),
+    press('b', 451, chain(led('red'), wait(0.5), led('off'))),
+  ) },
+  monitor: { title: 'Hindernisüberwachung', state: events('Frei',
+    start(25, forever(chain(
+      choose(
+        block('logic_compare', { A: block('robot_distance'), B: num(15) }, { OP: 'GT' }),
+        chain(assign(block('logic_boolean', {}, { BOOL: 'TRUE' })), led('green')),
+        chain(assign(block('logic_boolean', {}, { BOOL: 'FALSE' })), led('red')),
+      ),
+      wait(0.05),
+    ))),
+    start(355, forever(chain(
+      choose(read(), block('robot_forward', { SPEED: num(40) }), block('robot_stop')), wait(0.05),
+    ))),
+  ) },
 };

@@ -176,7 +176,7 @@ export default function Mbot2() {
       else {
         const code = isBlockly ? programming.current?.prepareRun() : source;
         if (code === undefined) return;
-        python.start(code, runtime.simulation, isBlockly);
+        python.start(code, runtime.simulation, true);
       }
     }
     runtime.simulation.clearCollision();
@@ -217,7 +217,13 @@ export default function Mbot2() {
     return true;
   }
 
+  const changeSource = useCallback((value: string) => {
+    if (feedbackRef.current.status === 'error') onFeedback(idleFeedback);
+    setDraft(value);
+  }, [onFeedback]);
+
   const status = runStatus();
+  const waiting = isProgram && status === 'running' && feedback.waiting;
   const error = status === 'error';
   const runAction = running ? 'Simulation pausieren' : paused ? 'Simulation fortsetzen' : 'Simulation starten';
   const toolbar = <>
@@ -245,7 +251,9 @@ export default function Mbot2() {
         {error ? <ToolDialog title="Fehler anzeigen" className="mbot-error" trigger="! Fehler">
           <p role="alert">{feedback.message}</p>
           {isBlockly && feedback.executionLocations.length > 0 && <p>Prüfe die Eingaben des markierten Blocks.</p>}
-        </ToolDialog> : <strong role="status">{snapshot.collision ? 'Kollision' : statusLabels[status]}</strong>}
+        </ToolDialog> : <strong role="status">
+          {snapshot.collision ? 'Kollision' : waiting ? feedback.message : statusLabels[status]}
+        </strong>}
         <span>{snapshot.time.toFixed(1)} s</span>
       </div>
     </div>
@@ -264,7 +272,8 @@ export default function Mbot2() {
         </div>
         {draft !== null && <div className="mbot-language" hidden={!isPython}>
           <Suspense fallback={<p>MicroPython wird geladen …</p>}>
-            <PythonEditor value={source} onChange={setDraft} locked={programLocked || !isPython} />
+            <PythonEditor value={source} onChange={changeSource} locked={programLocked || !isPython}
+              locations={isPython ? feedback.executionLocations : idleFeedback.executionLocations} />
           </Suspense>
         </div>}
       </>}

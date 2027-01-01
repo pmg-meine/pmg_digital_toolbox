@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { EditorState } from '@codemirror/state';
-import { EditorView, keymap, lineNumbers } from '@codemirror/view';
+import { EditorState, StateEffect, StateField } from '@codemirror/state';
+import { Decoration, type DecorationSet, EditorView, keymap, lineNumbers } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab, redo, undo } from '@codemirror/commands';
 import { python } from '@codemirror/lang-python';
 import { classHighlighter } from '@lezer/highlight';
@@ -9,14 +9,26 @@ import { Icon, ToolDialog } from '../Controls';
 import { exportPython } from './file';
 import { sourceLimit } from './bridge';
 import { pythonExamples } from './examples';
+import type { ExecutionLocation } from '../program';
+
+const markLines = StateEffect.define<DecorationSet>();
+const highlights = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(previous, transaction) {
+    for (const effect of transaction.effects) if (effect.is(markLines)) return effect.value;
+    return transaction.docChanged ? Decoration.none : previous;
+  },
+  provide: field => EditorView.decorations.from(field),
+});
 
 interface Props {
+  locations: readonly ExecutionLocation[];
   value: string;
   onChange: (source: string) => void;
   locked: boolean;
 }
 
-export default function PythonEditor({ value, onChange, locked }: Props) {
+export default function PythonEditor({ value, onChange, locked, locations }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -28,7 +40,7 @@ export default function PythonEditor({ value, onChange, locked }: Props) {
     const editor = new EditorView({
       parent: host.current!,
       state: EditorState.create({ doc: value, extensions: [
-        lineNumbers(), history(), python(), indentUnit.of('    '), bracketMatching(),
+        highlights, lineNumbers(), history(), python(), indentUnit.of('    '), bracketMatching(),
         syntaxHighlighting(classHighlighter), EditorView.lineWrapping,
         keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
         EditorView.contentAttributes.of({ 'aria-label': 'MicroPython-Editor', spellcheck: 'false' }),
@@ -47,6 +59,16 @@ export default function PythonEditor({ value, onChange, locked }: Props) {
       editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: value }, selection: { anchor: 0 }, scrollIntoView: true });
     }
   }, [value]);
+
+  useEffect(() => {
+    const editor = view.current;
+    if (!editor) return;
+    const doc = editor.state.doc;
+    const lines = new Set(locations.filter(location => location.filename === 'main.py').map(location => location.line));
+    const marker = Decoration.line({ class: 'mbot-active-line' });
+    const marks = [...lines].filter(line => line > 0 && line <= doc.lines).map(line => marker.range(doc.line(line).from));
+    editor.dispatch({ effects: markLines.of(Decoration.set(marks, true)) });
+  }, [locations]);
 
   async function importFile(selected: File) {
     try {

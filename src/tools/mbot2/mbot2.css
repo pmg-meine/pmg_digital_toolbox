@@ -134,7 +134,8 @@
   gap: 2px;
   font-size: 12px;
 }
-.mbot-state strong { color: var(--ink); }
+.mbot-state strong { color: var(--ink); line-height: 14px; }
+.mbot-state > span { line-height: 14px; }
 .mbot-state[data-running="true"] strong::before {
   content: "";
   display: inline-block;
@@ -367,6 +368,14 @@
 .mbot-programming .blocklyToolboxCategory { min-height: 44px; line-height: 44px; font-size: 14px; }
 .mbot-programming .blocklyToolboxDiv { background: var(--soft); }
 .mbot-programming .blocklyMainBackground { stroke: none; }
+.mbot-programming .blocklyFlyoutBackground { fill-opacity: 1; }
+.mbot-programming :is(.robot_start, .robot_button, .robot_joystick) > .blocklyLabelField > .blocklyText { fill: #392400; }
+.mbot-programming .blocklyHighlighted > .blocklyPath {
+  filter: none;
+  stroke: #ffd343;
+  stroke-width: 4px;
+  fill: #47216b;
+}
 .mbot-editor-zoom { display: flex; margin-left: auto; }
 @container pane (max-width: 645px) {
   .mbot-editor-zoom {
@@ -600,6 +609,7 @@
 .mbot-python .cm-scroller { overflow: auto; line-height: 1.65; }
 .mbot-python .cm-content { padding: 14px 0; caret-color: var(--ink); }
 .mbot-python .cm-line { padding-inline: 12px; }
+.mbot-python .mbot-active-line { background: color-mix(in srgb, var(--purple) 16%, transparent); box-shadow: inset 3px 0 var(--purple); }
 .mbot-python .cm-gutters { background: var(--soft); color: var(--muted); border-color: var(--border); }
 .mbot-python .tok-keyword { color: var(--purple); font-weight: bold; }
 .mbot-python .tok-string { color: #067555; }

@@ -42,6 +42,9 @@ it('shares the exact preview with the worker, editor, download and upload and us
   const text = workspace.getBlocksByType('text', false)[0];
   text.setFieldValue('  Grüße 💡  ', 'TEXT');
   const print = text.getParent()!;
+  const button = workspace.newBlock('robot_button');
+  const stop = workspace.newBlock('robot_stop');
+  button.nextConnection!.connect(stop.previousConnection!);
   const trigger = screen.getByRole('button', { name: 'MicroPython-Vorschau' });
   const dialog = trigger.nextElementSibling as HTMLDialogElement;
   dialog.showModal = () => { dialog.open = true; };
@@ -50,6 +53,7 @@ it('shares the exact preview with the worker, editor, download and upload and us
   const source = dialog.querySelector('pre')!.textContent!;
   expect(source).toContain('  Grüße 💡  ');
   expect(source).not.toContain(print.id);
+  expect(source).toContain('@event.is_press("a")');
   expect(ref.current!.getPython()).toBe(source);
   fireEvent.click(screen.getByText('main.py herunterladen'));
   expect((download.mock.instances[0] as HTMLAnchorElement).download).toBe('main.py');
@@ -69,6 +73,13 @@ it('shares the exact preview with the worker, editor, download and upload and us
   expect(highlight).toHaveBeenLastCalledWith(print.id, true);
   rerender(<BlocklyWorkspace {...props} locked feedback={{ status: 'paused', message: '', executionLocations }} />);
   expect(highlight).toHaveBeenLastCalledWith(print.id, true);
+  const other = { filename: 'main.py', line: source.split('\n').findIndex(line => line.includes('EM_stop')) + 1 };
+  const both = { ...idleFeedback, executionLocations: [...executionLocations, other] };
+  highlight.mockClear();
+  rerender(<BlocklyWorkspace {...props} locked feedback={{ ...both, status: 'running' }} />);
+  expect(highlight.mock.calls).toEqual([[stop.id, true]]);
+  rerender(<BlocklyWorkspace {...props} locked feedback={{ ...both, status: 'running', executionLocations: [other] }} />);
+  expect(highlight.mock.calls).toEqual([[stop.id, true], [print.id, false]]);
   program.stop(simulation);
   rerender(<BlocklyWorkspace {...props} />);
   expect(highlight).toHaveBeenLastCalledWith(null);

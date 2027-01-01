@@ -243,3 +243,31 @@ it('attributes a firmware error to the Blockly wait that called it', async () =>
     expect(result.snapshot.left).toBe(0);
   } finally { workspace.dispose(); }
 });
+
+it.each(['blockly', 'python'])('runs the five concurrent %s examples through the same firmware', async mode => {
+  function source(name: 'parallel' | 'counter' | 'driveButtons' | 'joystick' | 'monitor') {
+    return mode === 'blockly' ? generate(name).source : pythonExamples[name].source;
+  }
+  const parallel = await run(source('parallel'), 'empty', 96);
+  expect(parallel.output, parallel.message).toEqual(['1', '2']);
+  expect(parallel.panel.leds).toEqual(Array(5).fill(0x00ff00));
+
+  const counter = await run(source('counter'), 'empty', 32, () => 3);
+  expect(counter.output, counter.message).toEqual(['1', '0']);
+  expect(counter.panel.leds).toEqual(Array(5).fill(0));
+  const buttons = [0, 1, 0, 2];
+  const drive = await run(source('driveButtons'), 'empty', 6, () => buttons.shift() ?? 0);
+  expect(drive.status).toBe('running');
+  expect(drive.snapshot.leftEncoder).toBeCloseTo(8);
+  expect(drive.snapshot.left).toBe(0);
+  const keys = [4, 8, 16, 32, 64];
+  const speeds: number[][] = [];
+  await run(source('joystick'), 'empty', 6, () => keys.shift() ?? 0, frame => speeds.push(frame.motors));
+  expect(speeds).toEqual([[0, 0], [40, -40], [-40, 40], [-25, -25], [25, 25], [0, 0]]);
+
+  const monitor = await run(source('monitor'), 'obstacle', 500);
+  expect(monitor.status, monitor.message).toBe('running');
+  expect(monitor.snapshot).toMatchObject({ collision: false, left: 0, mission: 'Mission erfüllt' });
+  expect(monitor.snapshot.right).toBeCloseTo(0);
+  expect(monitor.panel.leds).toEqual(Array(5).fill(0xff0000));
+});

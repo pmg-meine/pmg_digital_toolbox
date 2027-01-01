@@ -72,3 +72,12 @@ Der Projektleiter hat den bisherigen Upload auf Originalfirmware bestätigt. Wie
 - [ ] **Quadrat fahren** mit vier Wiederholungen und Wartezeiten prüfen. Unterschiede bei Strecke und Drehwinkel festhalten.
 - [ ] Eine Variable auf 20 setzen, zweimal um 5 erhöhen und mit einem Text mit Umlauten ausgeben. Prüfe die Ausgabe 30 und den unveränderten Text.
 - [ ] Diese Programme mehrfach ohne Neustart der Bridge übertragen. Anschließend die Vorschau im Texteditor öffnen und unverändert erneut übertragen. Bestätigungsstatus, Programmstart und Zuordnung der Ausgabe zum richtigen Gerät prüfen.
+
+### Ereignisprogramme auf dem mBot2 prüfen
+
+Übertrage die folgenden Blockly-Programme direkt aus der Vorschau auf beiden Wegen und vergleiche jeweils den Inhalt mit der exportierten `main.py`. Protokolliere Firmwareversion und Abweichungen. Die bisherigen Versuche mit [Referenzprogramm A](../python/reference/shared.py) und [B](../python/reference/busy.py) stammen vom Projektleiter. Die neu erzeugten Programme müssen noch auf dem Gerät geprüft werden.
+
+- [ ] **Zwei Aufgaben gleichzeitig** ausführen. Die LEDs wechseln zweimal pro Zählschritt. Beide Aufgaben bleiben aktiv.
+- [ ] **Gemeinsamer Zähler** testen. A setzt zurück, B lässt die LEDs aufleuchten. Währenddessen läuft der Zähler weiter. Einen zweiten B-Stapel ergänzen. Halten, Loslassen und erneutes Drücken während und nach der Wartezeit vergleichen.
+- [ ] **Roboter mit Tasten steuern** und **Joystick-Steuerung** mit frei drehenden Rädern testen. A startet, B stoppt. Alle vier Richtungen, Weiterfahrt nach dem Loslassen und Stopp durch die Mitte prüfen.
+- [ ] **Hindernisüberwachung** mit freilaufenden Rädern und einem Hindernis am Sensor testen. Bei Rot müssen die Motoren stehen bleiben. Danach die Sensorfreigabe prüfen. Abschließend ohne Neustart der Bridge erneut übertragen.

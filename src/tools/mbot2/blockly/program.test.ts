@@ -176,3 +176,78 @@ it('uses forward-positive wheels, mirrored encoders, gyro reset and simulated se
   expect(result.snapshot.gyro).toBeCloseTo(0);
   expect(result.snapshot.rightEncoder).toBeCloseTo(-150);
 });
+
+it('accepts empty drafts, unlocks saved starts and requires an event only when generating', () => {
+  const workspace = new Blockly.Workspace();
+  try {
+    const load = () => Blockly.serialization.workspaces.load(decodeProgram(encodeProgram(workspace)), workspace);
+    load();
+    expect(() => generatePython(workspace)).toThrow('mindestens einen Ereignisblock');
+    workspace.newBlock('robot_start').setDeletable(false);
+    load();
+    expect(workspace.getTopBlocks(false)[0].isDeletable()).toBe(true);
+    workspace.clear();
+    workspace.newBlock('robot_stop');
+    load();
+    expect(() => generatePython(workspace)).toThrow('mindestens einen Ereignisblock');
+    workspace.newBlock('robot_button');
+    workspace.newBlock('robot_button');
+    workspace.newBlock('robot_joystick').setFieldValue('middle', 'KEY');
+    const before = generatePython(workspace);
+    expect(before.source).not.toContain('EM_stop');
+    expect(before.source).toContain('@event.is_press("a")\ndef on_button_a_1():\n    pass');
+    expect(before.source).toContain('def on_button_a_2():');
+    expect(before.source).toContain('@event.is_press("middle")\ndef on_joystick_middle_1():');
+    workspace.getTopBlocks(false)[1].moveBy(300, 400);
+    load();
+    expect(generatePython(workspace)).toEqual(before);
+    expect(new Set([...before.sourceMap.values()].map(item => item.blockId)).size).toBe(3);
+  } finally { workspace.dispose(); }
+});
+
+it('reserves generated handler and module names and shares only one set of definitions', async () => {
+  const workspace = new Blockly.Workspace();
+  try {
+    Blockly.serialization.workspaces.load(examples.counter.state, workspace);
+    for (const name of ['on_start_1', 'event', 'on_button_a_1', 'farben']) {
+      const variables = workspace.getVariableMap();
+      variables.renameVariable(variables.getVariableById('shared')!, name);
+      const { source, sourceMap } = generatePython(workspace);
+      expect(source.match(/ = None/g)).toHaveLength(1);
+      expect(source.match(/    global /g)).toHaveLength(2);
+      expect(source.match(/import event/g)).toHaveLength(1);
+      const lines = source.split('\n');
+      lines.forEach((line, index) => {
+        if (line.includes('global ') || line.includes('None')) expect(sourceMap.has(index + 1)).toBe(false);
+        if (line.startsWith('def ')) expect(sourceMap.get(index + 1)).toEqual(sourceMap.get(index));
+      });
+      const result = await run(source, 'empty', 35, () => 1);
+      expect(result.output, source + result.message).toEqual(['1', '0']);
+    }
+  } finally { workspace.dispose(); }
+});
+
+it('maps concurrent waits and a failing nested call in another event stack', async () => {
+  const workspace = new Blockly.Workspace();
+  try {
+    Blockly.serialization.workspaces.load(examples.parallel.state, workspace);
+    const entries = workspace.getTopBlocks(false);
+    const [first, second] = entries.map(entry => entry.getDescendants(false).find(b => b.type === 'robot_wait')!);
+    const third = workspace.newBlock('robot_button');
+    const loop = workspace.newBlock('robot_forever');
+    const wait = workspace.newBlock('robot_wait');
+    const duration = workspace.newBlock('math_number');
+    duration.setFieldValue(-1, 'NUM');
+    wait.getInput('SECONDS')!.connection!.connect(duration.outputConnection!);
+    third.nextConnection!.connect(loop.previousConnection!);
+    loop.getInput('DO')!.connection!.connect(wait.previousConnection!);
+    const program = generatePython(workspace);
+    const frames: string[][] = [];
+    const result = await run(program.source, 'empty', 5, () => 1, frame => {
+      frames.push(executingBlocks(program, frame.executionLocations));
+    });
+    expect(frames).toEqual([[first.id, second.id]]);
+    expect(result.message).toMatch(/Ereignis 3.*Wartezeit/);
+    expect(executingBlocks(program, result.executionLocations)).toEqual([wait.id]);
+  } finally { workspace.dispose(); }
+});

@@ -84,7 +84,11 @@ it.each(['native', 'broker'])('sends canonical Blockly source through the %s tra
     await vi.advanceTimersByTimeAsync(500);
     Blockly.serialization.workspaces.load(examples.distance.state, workspace);
     workspace.getBlocksByType('text', false)[0].setFieldValue('  Größe 💡  ', 'TEXT');
+    workspace.newBlock('robot_start');
+    workspace.newBlock('robot_joystick').setFieldValue('up', 'KEY');
     const { source } = generatePython(workspace);
+    expect(source).toContain('def on_start_2():');
+    expect(source).toContain('@event.is_press("up")');
     const program = snapshot(session.read().connection!, 'Blockly', () => source);
     workspace.clear();
     await session.upload(program);

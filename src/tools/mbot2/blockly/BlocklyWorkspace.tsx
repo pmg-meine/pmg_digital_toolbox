@@ -24,7 +24,6 @@ const darkTheme = Blockly.Theme.defineTheme('mbot-dark', {
 
 function load(workspace: Blockly.WorkspaceSvg, state: WorkspaceState) {
   Blockly.serialization.workspaces.load(state, workspace);
-  workspace.getTopBlocks(false).find(block => block.type === 'robot_start')?.setDeletable(false);
   workspace.clearUndo();
 }
 
@@ -39,6 +38,7 @@ export default forwardRef<ProgrammingHandle, {
   const workspace = useRef<Blockly.WorkspaceSvg | null>(null);
   const run = useRef<GeneratedProgram | null>(null);
   const cached = useRef<{ key: string; program: GeneratedProgram } | null>(null);
+  const highlights = useRef<string[]>([]);
   const hasError = useRef(false);
   hasError.current = feedback.status === 'error';
   const [saving, setSaving] = useState(false);
@@ -65,7 +65,7 @@ export default forwardRef<ProgrammingHandle, {
         return run.current.source;
       } catch (error) {
         run.current = null;
-        onFeedback({ ...idleFeedback, status: 'error', message: 'Programm konnte nicht erzeugt werden. ' + String(error) });
+        onFeedback({ ...idleFeedback, status: 'error', message: 'Programm konnte nicht erzeugt werden. ' + (error instanceof Error ? error.message : String(error)) });
       }
     },
   }), [onFeedback]);
@@ -121,11 +121,14 @@ export default forwardRef<ProgrammingHandle, {
 
   useEffect(() => {
     const editor = workspace.current;
-    editor?.highlightBlock(null);
-    if (!editor || !run.current) return;
-    for (const id of executingBlocks(run.current, feedback.executionLocations, feedback.errorType)) {
-      editor.highlightBlock(id, true);
+    if (!editor) return;
+    const ids = run.current ? executingBlocks(run.current, feedback.executionLocations, feedback.errorType) : [];
+    if (!ids.length) editor.highlightBlock(null);
+    else {
+      for (const id of highlights.current) if (!ids.includes(id)) editor.highlightBlock(id, false);
+      for (const id of ids) if (!highlights.current.includes(id)) editor.highlightBlock(id, true);
     }
+    highlights.current = ids;
   }, [feedback.executionLocations, feedback.errorType]);
 
   function replace(state: WorkspaceState) {
@@ -213,7 +216,7 @@ export default forwardRef<ProgrammingHandle, {
           } catch (error) { setPreviewError(String(error)); }
         }}>
         {close => previewError ? <p role="alert">{previewError}</p> : <>
-          <p>Dieser Text entspricht den Blöcken unter dem Startblock. Eine Kopie im Editor kannst du unabhängig von den Blöcken ändern und starten.</p>
+          <p>Dieser Text enthält alle Stapel mit einem Ereignisblock. Eine Kopie im Editor kannst du unabhängig von den Blöcken ändern und starten.</p>
           <pre className="mbot-source" tabIndex={0}>{preview}</pre>
           <div className="mbot-files">
             <button className="primary-button" disabled={locked} onClick={() => {

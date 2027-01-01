@@ -52,6 +52,7 @@ it('holds responses during pause and discards the worker and pending commands on
   program.request(api);
   expect(postMessage.mock.calls[1][0][27]).toBe(2);
   workers[0].onmessage!({ data: frame });
+  program.button(0, true);
   program.stop(api);
   expect(program.ready).toBe(false);
   expect(terminate).toHaveBeenCalledOnce();
@@ -60,6 +61,7 @@ it('holds responses during pause and discards the worker and pending commands on
   program.start('pass', api);
   expect(workers[0].onmessage).toBeNull();
   expect(workers).toHaveLength(2);
+  expect(postMessage.mock.calls.at(-1)![0].pins[27]).toBe(0);
   stale({ data: frame });
   expect(program.ready).toBe(false);
   expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'running', executionLocations: [] }));

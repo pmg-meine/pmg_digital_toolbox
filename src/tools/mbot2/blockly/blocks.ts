@@ -12,14 +12,27 @@ const statement = (type: string, message0: string, args0: object[], colour: numb
 const reading = (type: string, message0: string, args0: object[], output: string) =>
   ({ type, message0, args0, output, colour: 175 });
 
+export const eventTypes = ['robot_start', 'robot_button', 'robot_joystick'];
+const eventColour = '#ffbd36';
+const key = (options: string[][]) => ({ type: 'field_dropdown', name: 'KEY', options });
+
 Blockly.defineBlocksWithJsonArray([
-  { type: 'robot_start', message0: 'Wenn das Programm startet', nextStatement: null, colour: 45 },
+  { type: 'robot_start', message0: 'Wenn das Programm startet', nextStatement: null, colour: eventColour },
+  { type: 'robot_button', message0: 'Wenn Taste %1 gedrückt wird', nextStatement: null, colour: eventColour,
+    args0: [key([['A', 'a'], ['B', 'b']])] },
+  { type: 'robot_joystick', message0: 'Wenn der Joystick %1 wird', nextStatement: null, colour: eventColour,
+    args0: [key([
+      ['nach oben bewegt', 'up'], ['nach unten bewegt', 'down'], ['nach links bewegt', 'left'],
+      ['nach rechts bewegt', 'right'], ['gedrückt', 'middle'],
+    ])] },
+  statement('robot_led', 'Setze LEDs auf %1', [{ type: 'field_dropdown', name: 'COLOR',
+    options: [['Rot', 'red'], ['Grün', 'green'], ['Blau', 'blue'], ['Aus', 'off']] }], 20),
   statement('robot_motors', 'Motoren links %1 rechts %2 U/min', [number('LEFT'), number('RIGHT')], 210),
   statement('robot_motor', 'Motor %1 auf %2 U/min', [motor, number('SPEED')], 210),
   statement('robot_forward', 'Vorwärts mit %1 U/min', [number('SPEED')], 210),
   statement('robot_backward', 'Rückwärts mit %1 U/min', [number('SPEED')], 210),
   statement('robot_stop', 'Stoppe Motoren', [], 210),
-  reading('robot_distance', 'Ultraschallabstand in cm', [], 'Number'),
+  reading('robot_distance', 'Ultraschall (cm)', [], 'Number'),
   reading('robot_color', 'Farbe von Bodensensor %1', [sensor], 'String'),
   reading('robot_brightness', 'Helligkeit von Bodensensor %1', [sensor], 'Number'),
   reading('robot_line', 'Bodensensor %1 erkennt Linie', [sensor], 'Boolean'),
@@ -27,7 +40,7 @@ Blockly.defineBlocksWithJsonArray([
   reading('robot_gyro', 'Gyroskopwinkel in °', [], 'Number'),
   statement('robot_reset_encoder', 'Encoder %1 zurücksetzen', [motor], 175),
   statement('robot_reset_gyro', 'Gyroskop zurücksetzen', [], 175),
-  { type: 'robot_forever', message0: 'Wiederhole fortlaufend %1', args0: [{ type: 'input_statement', name: 'DO' }], previousStatement: null, nextStatement: null, colour: 120 },
+  { type: 'robot_forever', message0: 'Wiederhole fortlaufend', message1: '%1', args1: [{ type: 'input_statement', name: 'DO' }], previousStatement: null, nextStatement: null, colour: 120 },
   statement('robot_wait', 'Warte %1 Sekunden', [number('SECONDS')], 290),
   reading('robot_time', 'Simulationszeit in Sekunden', [], 'Number'),
 ]);
@@ -54,6 +67,7 @@ const category = (name: string, colour: string, types: string[]) => ({
 export const toolbox = {
   kind: 'categoryToolbox',
   contents: [
+    category('Ereignisse', '#9c6100', eventTypes),
     category('Bewegung', '210', ['robot_motors', 'robot_motor', 'robot_forward', 'robot_backward', 'robot_stop']),
     category('Sensoren', '175', ['robot_distance', 'robot_color', 'robot_brightness', 'robot_line', 'robot_encoder', 'robot_gyro', 'robot_reset_encoder', 'robot_reset_gyro']),
     category('Zeit', '290', ['robot_wait', 'robot_time']),
@@ -62,6 +76,7 @@ export const toolbox = {
       contents: [
         { kind: 'block', type: 'text_print', inputs: { TEXT: { shadow: { type: 'text', fields: { TEXT: 'Hallo!' } } } } },
         { kind: 'block', type: 'text' },
+        { kind: 'block', type: 'robot_led' },
       ],
     },
     category('Schleifen', '120', ['controls_repeat_ext', 'robot_forever', 'controls_whileUntil']),
@@ -72,15 +87,18 @@ export const toolbox = {
 };
 
 export const supportedTypes = new Set([
-  'robot_start', 'variables_get', 'variables_set', 'math_change',
+  'variables_get', 'variables_set', 'math_change',
   ...toolbox.contents.flatMap(category => category.contents?.map(block => block.type) ?? []),
 ]);
 
-export function programEntry(workspace: Blockly.Workspace) {
-  const entries = workspace.getTopBlocks(false).filter(block => block.type === 'robot_start');
-  if (entries.length !== 1) throw new Error('Das Programm benötigt genau einen Startblock.');
-  for (const block of entries[0].getDescendants(false)) {
-    if (!supportedTypes.has(block.type)) throw new Error('Nicht unterstützter Block: ' + block.type);
+export function programEntries(workspace: Blockly.Workspace) {
+  // Blockly also serializes in insertion order. Moving a stack has no effect.
+  const entries = workspace.getTopBlocks(false).filter(block => eventTypes.includes(block.type));
+  if (!entries.length) throw new Error('Füge mindestens einen Ereignisblock hinzu, um das Programm zu starten.');
+  for (const entry of entries) {
+    for (const block of entry.getDescendants(false)) {
+      if (!supportedTypes.has(block.type)) throw new Error('Nicht unterstützter Block: ' + block.type);
+    }
   }
-  return entries[0];
+  return entries;
 }

@@ -7,6 +7,7 @@
 #include "py/gc.h"
 #include "py/runtime.h"
 #include "py/stackctrl.h"
+#include "events.h"
 
 // Fixed numeric I/O and bounded UTF-8 output are the only host capabilities.
 EM_JS(double, read_input, (int key), { return Module['readInput'](key); });
@@ -14,11 +15,13 @@ EM_JS(void, write_output, (int key, double value), { Module['writeOutput'](key, 
 EM_JS(void, send_text, (int channel, const char *s, size_t n), {
     Module['sendText'](channel, HEAPU8.subarray(s, s + n));
 });
-EM_ASYNC_JS(void, next_tick, (int line), { await Module['nextTick'](line); });
+EM_ASYNC_JS(void, next_tick, (const int *lines, int count, int waiting), {
+    await Module['nextTick'](HEAP32.slice(lines >> 2, (lines >> 2) + count), !!waiting);
+});
 
 static bool tracing;
 static qstr user_file;
-static mp_code_state_t *user_frame;
+mp_code_state_t *user_frame;
 mp_vm_return_kind_t inner_execute_bytecode(mp_code_state_t *state, volatile mp_obj_t inject_exc);
 
 mp_vm_return_kind_t mp_execute_bytecode(mp_code_state_t *state, volatile mp_obj_t inject_exc) {
@@ -34,7 +37,7 @@ mp_vm_return_kind_t mp_execute_bytecode(mp_code_state_t *state, volatile mp_obj_
 
 // Decode only on an existing yield, following MicroPython py/vm.c's
 // traceback lookup (MIT). Skip the function name and argument qstrs.
-static int current_line(void) {
+int current_line(void) {
     if (!user_frame) {
         return 0;
     }
@@ -49,17 +52,8 @@ static int current_line(void) {
     return mp_bytecode_get_source_line(ip, line_info_top, user_frame->ip - bytecode_start);
 }
 
-static int budget = 1000;
-void poll_vm(void) {
-    if (--budget == 0) {
-        budget = 1000;
-        next_tick(current_line());
-    }
-}
-
-static mp_obj_t step(void) {
-    budget = 1000;
-    next_tick(current_line());
+static mp_obj_t step(mp_obj_t deadline) {
+    suspend_task(mp_obj_get_float(deadline));
     return mp_const_none;
 }
 static mp_obj_t read_pin(mp_obj_t key) {
@@ -75,12 +69,14 @@ static mp_obj_t display(mp_obj_t text) {
     send_text(2, s, len);
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_0(step_obj, step);
+static MP_DEFINE_CONST_FUN_OBJ_1(step_obj, step);
+static MP_DEFINE_CONST_FUN_OBJ_2(register_obj, register_event);
 static MP_DEFINE_CONST_FUN_OBJ_1(read_obj, read_pin);
 static MP_DEFINE_CONST_FUN_OBJ_2(write_obj, write_pin);
 static MP_DEFINE_CONST_FUN_OBJ_1(display_obj, display);
 static const mp_rom_map_elem_t pins[] = {
     { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR__robot) },
+    { MP_ROM_QSTR(MP_QSTR_register), MP_ROM_PTR(&register_obj) },
     { MP_ROM_QSTR(MP_QSTR_step), MP_ROM_PTR(&step_obj) },
     { MP_ROM_QSTR(MP_QSTR_read), MP_ROM_PTR(&read_obj) },
     { MP_ROM_QSTR(MP_QSTR_write), MP_ROM_PTR(&write_obj) },
@@ -103,6 +99,7 @@ static void scan(void *begin, void *end) {
 }
 void gc_collect(void) {
     gc_collect_start();
+    collect_events();
     emscripten_scan_stack(scan);
     emscripten_scan_registers(scan);
     gc_collect_end();
@@ -119,16 +116,22 @@ EMSCRIPTEN_KEEPALIVE void init_python(int trace) {
     mp_init();
 }
 
+void report_exception(void *exception, int handler) {
+    channel = 1;
+    if (handler) {
+        mp_printf(&mp_plat_print, "Ereignis %d\n", handler);
+    }
+    mp_obj_print_exception(&mp_plat_print, MP_OBJ_FROM_PTR(exception));
+}
+
 EMSCRIPTEN_KEEPALIVE int execute(const char *name, const char *source) {
     mp_stack_ctrl_init();
     mp_stack_set_limit(160 * 1024);
     nlr_buf_t nlr;
     if (nlr_push(&nlr) == 0) {
-        if (*name) {
-            mp_obj_dict_t *globals = mp_obj_module_get_globals(mp_obj_new_module(qstr_from_str(name)));
-            mp_globals_set(globals);
-            mp_locals_set(globals);
-        }
+        mp_obj_dict_t *globals = mp_obj_module_get_globals(mp_obj_new_module(qstr_from_str(name)));
+        mp_globals_set(globals);
+        mp_locals_set(globals);
         bool is_main = strcmp(name, "__main__") == 0;
         qstr file = qstr_from_str(is_main ? "main.py" : name);
         if (is_main && tracing) {
@@ -138,9 +141,11 @@ EMSCRIPTEN_KEEPALIVE int execute(const char *name, const char *source) {
         mp_parse_tree_t tree = mp_parse(lex, MP_PARSE_FILE_INPUT);
         mp_call_function_0(mp_compile(&tree, file, false));
         nlr_pop();
+        if (is_main) {
+            run_events();
+        }
         return 0;
     }
-    channel = 1;
-    mp_obj_print_exception(&mp_plat_print, MP_OBJ_FROM_PTR(nlr.ret_val));
+    report_exception(nlr.ret_val, 0);
     return 1;
 }

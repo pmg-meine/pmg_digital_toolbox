@@ -1,6 +1,6 @@
-import type { Block, Workspace } from 'blockly/core';
+import { Names, type Block, type Workspace } from 'blockly/core';
 import { pythonGenerator, PythonGenerator, Order } from 'blockly/python';
-import { programEntry } from './blocks';
+import { programEntries } from './blocks';
 import type { ExecutionLocation } from '../program';
 
 interface Statement {
@@ -18,6 +18,10 @@ export interface GeneratedProgram {
 // can still change. Only indices enter the formatter, never workspace IDs.
 class MappedGenerator extends PythonGenerator {
   readonly statements: Statement[] = [];
+
+  handlerName(name: string) {
+    return this.nameDB_!.getDistinctName(name, Names.NameType.PROCEDURE);
+  }
 
   override scrub_(block: Block, code: string, thisOnly?: boolean): string {
     if (block.outputConnection) return super.scrub_(block, code, thisOnly);
@@ -72,6 +76,14 @@ function reading(type: string, code: (block: Block) => string) {
 // Keep embedded newlines and control characters inside one literal.
 generator.forBlock.text = block => [JSON.stringify(block.getFieldValue('TEXT')), Order.ATOMIC];
 
+statement('robot_led', b => {
+  switch (b.getFieldValue('COLOR')) {
+    case 'red': return 'cyberpi.led.on(255, 0, 0)';
+    case 'green': return 'cyberpi.led.on(0, 255, 0)';
+    case 'blue': return 'cyberpi.led.on(0, 0, 255)';
+    default: return 'cyberpi.led.off()';
+  }
+});
 statement('robot_motors', b => `mbot2.drive_speed(${value(b, 'LEFT')}, ${mirroredSpeed(b, 'RIGHT')})`);
 statement('robot_motor', b => {
   const speed = b.getFieldValue('MOTOR') === 'left' ? value(b, 'SPEED') : mirroredSpeed(b, 'SPEED');
@@ -100,23 +112,31 @@ reading('robot_encoder', b => b.getFieldValue('MOTOR') === 'left'
 reading('robot_gyro', () => '(-cyberpi.get_rotation("z"))');
 reading('robot_time', () => 'cyberpi.timer.get()');
 
-export function generatePython(workspace: Workspace): GeneratedProgram {
-  const start = programEntry(workspace);
-  const first = start.getNextBlock();
-  generator.statements.length = 0;
-  generator.init(workspace);
-  const body = generator.finish(first ? String(generator.blockToCode(first)) : '').trim();
-  const lines = ['import event, time, cyberpi, mbot2, mbuild', ''];
-  if (first?.getDescendants(false).some(block => block.type === 'robot_color')) {
-    lines.push('farben = {"black": "schwarz", "white": "weiß", "red": "rot", "green": "grün", "blue": "blau"}', '');
-  }
+function generateHandler(entry: Block, counts: Map<string, number>) {
+  const first = entry.getNextBlock();
+  const key = entry.getFieldValue('KEY');
+  const prefix = entry.type === 'robot_start' ? 'on_start' : entry.type === 'robot_button'
+    ? 'on_button_' + key : 'on_joystick_' + key;
+  const number = (counts.get(prefix) ?? 0) + 1;
+  counts.set(prefix, number);
+  const name = generator.handlerName(prefix + '_' + number);
+  const decorator = key ? '@event.is_press(' + JSON.stringify(key) + ')' : '@event.start';
+  const blocks = entry.getDescendants(false);
+  const writes = blocks.filter(b => b.type === 'variables_set' || b.type === 'math_change');
+  const globals = new Set(writes.map(b => generator.getVariableName(b.getFieldValue('VAR'))));
+  const body = first ? String(generator.blockToCode(first)).trimEnd() : '';
+  return { entry, name, decorator, globals, body, usesColor: blocks.some(b => b.type === 'robot_color') };
+}
 
-  const sourceMap = new Map<number, Statement>();
-  const entry = { blockId: start.id };
-  for (const line of ['@event.start', 'def on_start():']) {
+function appendHandler(handler: ReturnType<typeof generateHandler>, lines: string[], sourceMap: Map<number, Statement>) {
+  const { name, decorator, globals, body } = handler;
+  const entry = { blockId: handler.entry.id };
+  lines.push('');
+  for (const line of [decorator, 'def ' + name + '():']) {
     lines.push(line);
     sourceMap.set(lines.length, entry);
   }
+  if (globals.size) lines.push(generator.INDENT + 'global ' + [...globals].join(', '));
 
   const stack: Statement[] = [];
   for (const line of (body || 'pass').split('\n')) {
@@ -130,6 +150,23 @@ export function generatePython(workspace: Workspace): GeneratedProgram {
     const owner = stack.at(-1) ?? (line === 'pass' ? entry : undefined);
     if (owner && line.trim() && !line.trimStart().startsWith('#')) sourceMap.set(lines.length, owner);
   }
+}
+
+export function generatePython(workspace: Workspace): GeneratedProgram {
+  const entries = programEntries(workspace);
+  generator.statements.length = 0;
+  generator.init(workspace);
+  const counts = new Map<string, number>();
+  const handlers = entries.map(entry => generateHandler(entry, counts));
+  // finish() gathers all imports, helpers and initial values at module scope.
+  const definitions = generator.finish('').trim();
+  const lines = ['import event, time, cyberpi, mbot2, mbuild'];
+  if (definitions) lines.push(...definitions.split('\n'));
+  if (handlers.some(handler => handler.usesColor)) {
+    lines.push('farben = {"black": "schwarz", "white": "weiß", "red": "rot", "green": "grün", "blue": "blau"}');
+  }
+  const sourceMap = new Map<number, Statement>();
+  for (const handler of handlers) appendHandler(handler, lines, sourceMap);
   return { source: lines.join('\n') + '\n', sourceMap };
 }
 

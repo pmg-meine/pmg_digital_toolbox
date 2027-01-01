@@ -18,11 +18,16 @@ function explain(trace: string) {
     TypeError: 'Prüfe die Anzahl und den Typ der Werte.',
     ZeroDivisionError: 'Du kannst nicht durch null teilen.',
     MemoryError: 'Der Speicher des simulierten CyberPi ist voll.',
+    RuntimeError: 'Prüfe die Aufruftiefe und den Speicherbedarf deines Programms.',
     IndexError: 'Der Index liegt außerhalb des gültigen Bereichs.',
   };
   const errorType = detail.split(':')[0];
   const hint = hints[errorType] ?? 'Prüfe den angegebenen Wert.';
-  const message = (line ? 'Fehler in Zeile ' + line : 'MicroPython-Fehler') + '. ' + hint + ' ' + detail;
+  const handler = trace.match(/^Ereignis \d+/)?.[0];
+  const name = trace.match(/"main\.py", line \d+, in (\S+)/)?.[1];
+  const context = handler ? handler + (name ? ' (' + name + ')' : '') + ' · ' : '';
+  const location = line ? 'Fehler in Zeile ' + line : 'MicroPython-Fehler';
+  const message = context + location + '. ' + hint + ' ' + detail;
   return { message, errorType, line: Number(line ?? 0) };
 }
 
@@ -41,10 +46,10 @@ export async function runMicroPython(source: string, initial: number[],
   const panel = { display: '', leds: [...emptyPanel.leds] };
   const decoder = new TextDecoder();
 
-  function frame(status: Frame['status'], message = '', line = 0): Frame {
+  function frame(status: Frame['status'], message = '', lines: ArrayLike<number> = []): Frame {
     if (status !== 'running' && partial) output.push(partial);
     return { status, message,
-      executionLocations: line > 0 ? [{ filename: 'main.py', line }] : [],
+      executionLocations: Array.from(lines).filter(line => line > 0).map(line => ({ filename: 'main.py', line })),
       motors: [pins[0], pins[1]], resets, panel: { ...panel, leds: [...panel.leds] },
       output: output.slice(-100) };
   }
@@ -55,8 +60,10 @@ export async function runMicroPython(source: string, initial: number[],
 
   const vm = await init({
     wasmBinary,
-    async nextTick(line) {
-      const next = await exchange(frame('running', '', line));
+    async nextTick(lines, waiting) {
+      const update = frame('running', waiting ? 'Warte auf Ereignis …' : '', lines);
+      update.waiting = waiting;
+      const next = await exchange(update);
       next[0] = pins[0];
       next[1] = pins[1];
       next[26] = next[4] + yawOffset;
@@ -95,12 +102,12 @@ export async function runMicroPython(source: string, initial: number[],
     },
   });
   vm._init_python(Number(traceExecution));
-  const modules = { time, mbot2, mbuild, cyberpi, event, __main__: source, '': 'import event\nevent._run()' };
+  const modules = { time, mbot2, mbuild, cyberpi, event, __main__: source };
   for (const [name, code] of Object.entries(modules)) {
     const failed = await vm.ccall('execute', 'number', ['string', 'string'], [name, code], { async: true });
-    if (failed) {
+    if (failed || trace) {
       const { message, line, errorType } = explain(trace);
-      return { ...frame('error', message, line), errorType };
+      return { ...frame('error', message, [line]), errorType };
     }
   }
   return frame('finished', 'Programm beendet.');

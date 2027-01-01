@@ -141,7 +141,11 @@ export function SettingsDropdown({ title, icon, caption, children }: DropdownPro
 
 export function Help() {
   return <ToolDialog title="Hilfe" trigger={<Icon name="help" />}>
-    <p>Wähle ein Szenario und eine Steuerung. Mit Blockly verbindest du deine Blöcke mit dem Startblock.
+    <p>Wähle ein Szenario und eine Steuerung. In Blockly beginnt jeder Stapel mit einem Block aus „Ereignisse“.
+      Alle Startstapel laufen gleichzeitig. Bei „Warte“ läuft der Rest weiter. Lose Blöcke bleiben liegen.
+      Variablen und Motoren gehören allen Stapeln gemeinsam. Bei zwei Motorbefehlen gilt der letzte.
+      Mit A, B oder dem Joystick am CyberPi startest du weitere Stapel. Halten wiederholt die Aktion nicht.
+      Bei der Joystick-Steuerung fährt der Roboter nach dem Loslassen weiter. Drücke die Mitte zum Stoppen.
       Stoppe das Programm vor dem Bearbeiten. Zurücksetzen stellt den Roboter an den Start.</p>
     <p>Mit „gib aus“ unter Ausgabe schreibst du Texte und Messwerte in die Programmausgabe.</p>
     <p>„MicroPython-Vorschau“ zeigt dir den Text, den die Simulation ausführt. Bei einer Wartezeit

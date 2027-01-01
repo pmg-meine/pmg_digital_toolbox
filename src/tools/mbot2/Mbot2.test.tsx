@@ -380,7 +380,7 @@ it('releases pending workers on reset, scenario and language changes and teardow
   fireEvent.change(controller, { target: { value: 'python' } });
   expect(runs[2].terminate).toHaveBeenCalledOnce();
   click('Simulation starten');
-  expect(runs[3].postMessage).toHaveBeenCalledWith(expect.objectContaining({ traceExecution: false }));
+  expect(runs[3].postMessage).toHaveBeenCalledWith(expect.objectContaining({ traceExecution: true }));
   fireEvent.change(controller, { target: { value: 'blockly' } });
   expect(runs[3].terminate).toHaveBeenCalledOnce();
   click('Simulation starten');

@@ -16,6 +16,7 @@ export interface Frame {
   status: 'running' | 'finished' | 'error';
   message: string;
   errorType?: string;
+  waiting?: boolean;
 }
 
 export const emptyPanel: PanelState = { display: '', leds: [0, 0, 0, 0, 0] };

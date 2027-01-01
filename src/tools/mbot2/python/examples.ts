@@ -75,4 +75,125 @@ def aus():
     cyberpi.display.clear()
 `,
   },
+  parallel: {
+    title: 'Zwei Aufgaben gleichzeitig',
+    source: `import event, cyberpi, time
+
+@event.start
+def blinken():
+    while True:
+        cyberpi.led.on(0, 0, 255)
+        time.sleep(0.5)
+        cyberpi.led.on(0, 255, 0)
+        time.sleep(0.5)
+
+@event.start
+def zaehlen():
+    zahl = 0
+    while True:
+        zahl += 1
+        print(zahl)
+        time.sleep(1)
+`,
+  },
+  driveButtons: {
+    title: 'Roboter mit Tasten steuern',
+    source: `import event, mbot2
+
+# Der Roboter fährt nach dem Loslassen weiter. Mit B hältst du an.
+@event.is_press("a")
+def losfahren():
+    mbot2.forward(40)
+
+@event.is_press("b")
+def anhalten():
+    mbot2.EM_stop("all")
+`,
+  },
+  joystick: {
+    title: 'Joystick-Steuerung',
+    source: `import event, mbot2
+
+# Die Bewegung bleibt bis zum nächsten Befehl aktiv.
+# Drücke die Mitte, um anzuhalten.
+@event.is_press("up")
+def vor():
+    mbot2.forward(40)
+
+@event.is_press("down")
+def zurueck():
+    mbot2.backward(40)
+
+@event.is_press("left")
+def links():
+    mbot2.turn_left(25)
+
+@event.is_press("right")
+def rechts():
+    mbot2.turn_right(25)
+
+@event.is_press("middle")
+def anhalten():
+    mbot2.EM_stop("all")
+`,
+  },
+  counter: {
+    title: 'Gemeinsamer Zähler',
+    source: `import event, time, cyberpi
+
+zaehler = 0
+
+@event.start
+def zaehlen():
+    global zaehler
+    while True:
+        zaehler += 1
+        time.sleep(1)
+
+@event.start
+def anzeigen():
+    while True:
+        print(zaehler)
+        time.sleep(0.5)
+
+@event.is_press("a")
+def zuruecksetzen():
+    global zaehler
+    zaehler = 0
+
+@event.is_press("b")
+def leuchten():
+    cyberpi.led.on(255, 0, 0)
+    time.sleep(0.5)
+    cyberpi.led.off()
+`,
+  },
+  monitor: {
+    title: 'Hindernisüberwachung',
+    source: `import event, time, cyberpi, mbot2, mbuild
+
+# Wähle das Szenario „Hindernis“.
+fahrt_erlaubt = False
+
+@event.start
+def pruefen():
+    global fahrt_erlaubt
+    while True:
+        fahrt_erlaubt = mbuild.ultrasonic2.get(1) > 15
+        if fahrt_erlaubt:
+            cyberpi.led.on(0, 255, 0)
+        else:
+            cyberpi.led.on(255, 0, 0)
+        time.sleep(0.05)
+
+@event.start
+def fahren():
+    while True:
+        if fahrt_erlaubt:
+            mbot2.forward(40)
+        else:
+            mbot2.EM_stop("all")
+        time.sleep(0.05)
+`,
+  },
 };

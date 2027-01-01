@@ -7,6 +7,7 @@ export class PythonProgram {
   private pending?: Frame;
   private feedback: ProgramFeedback = idleFeedback;
   private lastPanel = emptyPanel;
+  private runningMessage = 'Programm läuft.';
   private held = 0;
   private pressed = 0;
 
@@ -32,7 +33,8 @@ export class PythonProgram {
     api.stop();
     this.lastPanel = emptyPanel;
     this.panel(emptyPanel);
-    this.feedback = { status: 'running', message: 'Programm läuft.', executionLocations: [] };
+    this.runningMessage = 'Programm läuft.';
+    this.feedback = { status: 'running', message: this.runningMessage, executionLocations: [] };
     this.report(this.feedback);
     const failed = () => {
       this.pending = { status: 'error', message: 'MicroPython konnte nicht ausgeführt werden. Prüfe den Speicherbedarf und lade die Seite bei Bedarf neu.',
@@ -81,8 +83,11 @@ export class PythonProgram {
     const moved = previous.length !== locations.length || locations.some(({ filename, line }, i) =>
       previous[i].filename !== filename || previous[i].line !== line);
     if (moved) this.feedback = { ...this.feedback, executionLocations: locations };
-    if (moved || frame.output.length || frame.status !== 'running') {
-      this.publish(frame.status, frame.message || 'Programm läuft.');
+    if (frame.waiting !== this.feedback.waiting) this.feedback = { ...this.feedback, waiting: frame.waiting };
+    const message = frame.message || 'Programm läuft.';
+    if (frame.status === 'running') this.runningMessage = message;
+    if (moved || frame.output.length || frame.status !== 'running' || this.feedback.message !== message) {
+      this.publish(frame.status, message);
     }
   };
 
@@ -96,12 +101,12 @@ export class PythonProgram {
   }
 
   pause() { if (this.feedback.status === 'running') this.publish('paused', 'Programm pausiert.'); }
-  resume() { if (this.feedback.status === 'paused') this.publish('running', 'Programm läuft.'); }
+  resume() { if (this.feedback.status === 'paused') this.publish('running', this.runningMessage); }
 
   stop(api: RobotAPI) {
     this.dispose();
     api.stop();
-    this.feedback = { ...this.feedback, executionLocations: [] };
+    this.feedback = { ...this.feedback, waiting: false, executionLocations: [] };
     this.publish('stopped', 'Programm gestoppt.');
   }
 
@@ -113,6 +118,7 @@ export class PythonProgram {
     }
     this.worker = undefined;
     this.pending = undefined;
+    this.held = 0;
     this.pressed = 0;
   }
 }

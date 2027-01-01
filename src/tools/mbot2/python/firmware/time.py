@@ -10,19 +10,12 @@ def ticks_diff(end, start):
     return end - start
 
 def _tick():
-    step()
-    import event
-    event._poll()
+    step(0)
 
 def sleep(seconds):
     if seconds < 0:
         raise ValueError("Die Wartezeit darf nicht negativ sein")
-    if seconds == 0:
-        _tick()
-        return
-    deadline = time() + seconds
-    while time() + 1e-9 < deadline:
-        _tick()
+    step(time() + seconds)
 
 def sleep_ms(ms):
     sleep(ms / 1000)

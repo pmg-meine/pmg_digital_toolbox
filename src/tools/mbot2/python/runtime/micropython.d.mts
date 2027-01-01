@@ -6,7 +6,7 @@ interface MicroPython {
 
 export default function init(options: {
   wasmBinary?: Uint8Array;
-  nextTick(line: number): Promise<void>;
+  nextTick(lines: Int32Array, waiting: boolean): Promise<void>;
   readInput(pin: number): number;
   writeOutput(pin: number, value: number): void;
   sendText(channel: number, bytes: Uint8Array): void;

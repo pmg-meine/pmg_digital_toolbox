@@ -103,7 +103,10 @@ uses local assets, and releases its scene resources on unmount.
 ## Blockly programming
 
 The simulator opens in **Blockly**. The **Steuerung** menu also offers [MicroPython](python/README.md) and three
-built-in demos. Only blocks connected to the mandatory start block run. The editor and interpreter
+built-in demos. A new workspace starts with one removable start block.
+The [Ereignisse toolbox](screenshots/events.png) also offers button and joystick
+entries. Only stacks attached to an event run. Drafts with no events can be
+saved and reloaded. Execution requires at least one entry. The editor and interpreter
 are lazy-loaded. The workspace survives changes of scenario and visualization.
 Changing control mode or resetting the environment cancels execution.
 The editor is locked while running or paused.
@@ -122,7 +125,7 @@ in the real VM. Both editors share the CyberPi panel.
 
 - `PythonProgram` owns one disposable worker per start. `program.ts` describes
   status, diagnostics, output and an array of active source locations.
-  The worker runs the source unchanged. Only Blockly requests live line samples.
+  The worker runs the source unchanged. Both editors receive live line samples.
   The firmware exchanges motor commands, sensors and simulated time through
   `python/bridge.ts` and the public RobotAPI. The simulation owns the 60 Hz
   clock. Rendering has its own schedule.
@@ -130,20 +133,30 @@ in the real VM. Both editors share the CyberPi panel.
   before Blockly adds indentation, comments, imports and variable definitions.
   It consumes these boundaries while assembling the final lines. The innermost
   statement owns each executable line, including empty suites and branch headers.
-  Decorator and function header belong to the start block. Imports, automatic
+  Decorator and function header belong to their event block. Imports, automatic
   declarations and colour lookup tables have no block. Neither the indices
   nor workspace IDs are written to the source. A division by zero selects the
   division expression when the statement contains exactly one.
 - Blockly resolves samples against the snapshot captured at Start. Pause holds
-  the current highlight and any pending reply. Stop, completion, collision,
+  all current highlights and any pending reply. Stop, completion, collision,
   reset, a change of scenario or controller, and unmount terminate the worker.
   A stale reply cannot affect the next run. A runtime error stops the motors
   and retains its highlight until editing, stopping or starting again.
   Generation errors are reported before creating a worker.
-- The map can associate different entry points with different lines.
-  A future scheduler could report several locations together and share module
-  globals and robot state. Today there is one start block, one interpreter
-  and no parallel handler scheduling.
+- Each event becomes a decorated function in Blockly insertion order
+  (`getTopBlocks(false)`, also used by the version 1 serializer). Moving a
+  stack preserves that order. The generator counts entries per event and
+  reserves function names through Blockly’s name database. It collects
+  imports, helpers and module-level variable initializers once. Each stack
+  declaring assignments or changes gets a corresponding `global` declaration.
+  The original `robot_start` type and saved IDs are retained. The importer
+  clears legacy deletion locks on event blocks.
+- [Concurrent execution](screenshots/concurrent.png) uses one interpreter,
+  shared globals and one set of simulated peripherals. Every suspended
+  handler contributes its last user line to the same tick response. Blockly
+  updates only changed highlights. CodeMirror marks the unique active lines.
+  See [the port and scheduling notes](python/README.md#ereignisse-im-interpreter)
+  for limits and differences from the device.
 - **Ausgabe → gib aus** uses MicroPython `print`. **Programmausgabe** retains
   the last 100 lines of up to 512 characters until reset or a new run.
 - `blockly/serialization.ts` uses Blockly JSON serialization inside a version 1
@@ -159,6 +172,8 @@ in the real VM. Both editors share the CyberPi panel.
   ultrasonic stopping and a four-probe line follower. The last two use only
   simulated sensor readings and public motor operations. **Abstand ausgeben**
   prints a label followed by the current ultrasonic distance in cm.
+  Both editors include five event examples for independent LED and counter
+  loops, buttons, joystick control, shared variables and obstacle monitoring.
 
 See the [runtime notes and measurements](python/README.md) for tracing,
 timing, compatibility limits and reproducible builds.

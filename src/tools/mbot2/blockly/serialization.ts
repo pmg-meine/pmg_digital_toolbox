@@ -1,5 +1,5 @@
 import * as Blockly from 'blockly/core';
-import { supportedTypes } from './blocks';
+import { eventTypes, supportedTypes } from './blocks';
 
 export const storageKey = 'pmg-mbot2-blockly-program-v1';
 export type WorkspaceState = ReturnType<typeof Blockly.serialization.workspaces.save>;
@@ -16,7 +16,6 @@ export function decodeProgram(text: string): WorkspaceState {
     throw new Error('Unbekanntes Programmformat.');
   }
   let count = 0;
-  let entries = 0;
   function validateBlock(block: unknown, depth: number, top: boolean) {
     if (!block || typeof block !== 'object' || depth > 200 || ++count > 1000) throw new Error('Ungültige Blockstruktur.');
     const state = block as Blockly.serialization.blocks.State;
@@ -31,9 +30,10 @@ export function decodeProgram(text: string): WorkspaceState {
         throw new Error('Ungültige Blockerweiterung.');
       }
     }
-    if (state.type === 'robot_start') {
-      if (!top) throw new Error('Startblock muss frei stehen.');
-      entries++;
+    if (eventTypes.includes(state.type)) {
+      if (!top) throw new Error('Ein Ereignisblock muss frei stehen.');
+      // Old projects locked the original start block.
+      delete state.deletable;
     }
     for (const input of Object.values(state.inputs ?? {})) {
       if (input.block) validateBlock(input.block, depth + 1, false);
@@ -43,10 +43,9 @@ export function decodeProgram(text: string): WorkspaceState {
   }
   const variables = document.workspace.variables ?? [];
   if (!Array.isArray(variables) || variables.length > 1000) throw new Error('Ungültige Variablenliste.');
-  const roots = document.workspace.blocks?.blocks;
+  const roots = document.workspace.blocks?.blocks ?? [];
   if (!Array.isArray(roots)) throw new Error('Keine Blöcke in der Programmdatei.');
   for (const root of roots) validateBlock(root, 0, true);
-  if (entries !== 1) throw new Error('Genau ein Startblock ist erforderlich.');
   const temporary = new Blockly.Workspace();
   try {
     Blockly.serialization.workspaces.load(document.workspace, temporary);
