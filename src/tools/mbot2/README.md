@@ -109,11 +109,15 @@ entries. Only stacks attached to an event run. Drafts with no events can be
 saved and reloaded. Execution requires at least one entry. The editor and interpreter
 are lazy-loaded. The workspace survives changes of scenario and visualization.
 Changing control mode or resetting the environment cancels execution.
-The editor is locked while running or paused.
+The editor is locked while running or paused. A yellow outline marks each active
+block. A red outline identifies the source of a runtime error. See the
+[Blockly renderer guide and screenshot gallery](blockly/appearance/README.md)
+for the category palette, example layout, compatibility tests and measurements.
 
 ### One program for simulation and hardware
 
-`blockly/blocks.ts` defines the German toolbox. `blockly/pythonGenerator.ts`
+`blockly/blocks.ts` lists the supported types by category.
+`blockly/appearance/toolbox.ts` builds the German toolbox. `blockly/pythonGenerator.ts`
 uses Blockly’s Python generators and the Makeblock Upload API. It returns
 a source string and a separate one-based line map. The workspace caches
 this pair by its serialized state, including block IDs. Preview, **Im Editor
@@ -157,7 +161,7 @@ in the real VM. Both editors share the CyberPi panel.
   updates only changed highlights. CodeMirror marks the unique active lines.
   See [the port and scheduling notes](python/README.md#ereignisse-im-interpreter)
   for limits and differences from the device.
-- **Ausgabe → gib aus** uses MicroPython `print`. **Programmausgabe** retains
+- **Aussehen → gib aus** uses MicroPython `print`. **Programmausgabe** retains
   the last 100 lines of up to 512 characters until reset or a new run.
 - `blockly/serialization.ts` uses Blockly JSON serialization inside a version 1
   wrapper. Imports are bounded to 500 KB and 1,000 supported blocks, validated

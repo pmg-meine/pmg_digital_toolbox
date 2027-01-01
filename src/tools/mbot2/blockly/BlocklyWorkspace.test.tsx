@@ -17,7 +17,7 @@ vi.mock('blockly/core', async importOriginal => {
   const { default: core } = await importOriginal<{ default: typeof Blockly }>();
   return { ...core, inject() {
     workspace = new core.Workspace();
-    return Object.assign(workspace, { setTheme: vi.fn(), scroll: vi.fn(), highlightBlock: highlight });
+    return Object.assign(workspace, { getToolbox: () => null, setTheme: vi.fn(), scroll: vi.fn(), highlightBlock: highlight });
   } };
 });
 

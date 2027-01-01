@@ -13,10 +13,10 @@ const program = (body?: Block) => ({
   blocks: { languageVersion: 0, blocks: [{ type: 'robot_start', x: 25, y: 25, ...(body ? { next: { block: body } } : {}) }] },
 });
 
-const start = (y: number, body: Block): Block => ({ ...chain(block('robot_start'), body), x: 25, y });
-const press = (key: string, y: number, body: Block): Block => {
+const start = (body: Block): Block => chain(block('robot_start'), body);
+const press = (key: string, body: Block): Block => {
   const type = key === 'a' || key === 'b' ? 'robot_button' : 'robot_joystick';
-  return { ...chain(block(type, {}, { KEY: key }), body), x: 25, y };
+  return chain(block(type, {}, { KEY: key }), body);
 };
 const display = (text: string) => block('robot_display', { TEXT: block('text', {}, { TEXT: text }) });
 const led = (color: string) => block('robot_led', {}, { COLOR: color });
@@ -66,28 +66,28 @@ export const examples = {
   )) },
   line: { title: 'Linie folgen', state: program(forever(chain(lineBranches, wait(0.016)))) },
   parallel: { title: 'Zwei Aufgaben gleichzeitig', state: events('Zahl',
-    start(25, forever(chain(led('blue'), wait(0.5), led('green'), wait(0.5)))),
-    start(405, forever(chain(increment(), printValue(), wait(1)))),
+    start(forever(chain(led('blue'), wait(0.5), led('green'), wait(0.5)))),
+    start(forever(chain(increment(), printValue(), wait(1)))),
   ) },
   driveButtons: { title: 'Roboter mit Tasten steuern', state: events(null,
-    press('a', 25, block('robot_forward', { SPEED: num(40) })),
-    press('b', 180, block('robot_stop')),
+    press('a', block('robot_forward', { SPEED: num(40) })),
+    press('b', block('robot_stop')),
   ) },
   joystick: { title: 'Joystick-Steuerung', state: events(null,
-    press('up', 25, chain(motors(40, 40), display('Vorwärts'))),
-    press('down', 225, chain(motors(-40, -40), display('Rückwärts'))),
-    press('left', 425, chain(motors(-25, 25), display('Links'))),
-    press('right', 625, chain(motors(25, -25), display('Rechts'))),
-    press('middle', 825, chain(block('robot_stop'), display('Stopp'))),
+    press('up', chain(motors(40, 40), display('Vorwärts'))),
+    press('down', chain(motors(-40, -40), display('Rückwärts'))),
+    press('left', chain(motors(-25, 25), display('Links'))),
+    press('right', chain(motors(25, -25), display('Rechts'))),
+    press('middle', chain(block('robot_stop'), display('Stopp'))),
   ) },
   counter: { title: 'Gemeinsamer Zähler', state: events('Zaehler',
-    start(25, forever(chain(increment(), wait(1)))),
-    start(305, forever(chain(printValue(), wait(0.5)))),
-    press('a', 585, assign(num(0))),
-    press('b', 740, chain(led('red'), wait(0.5), led('off'))),
+    start(forever(chain(increment(), wait(1)))),
+    start(forever(chain(printValue(), wait(0.5)))),
+    press('a', assign(num(0))),
+    press('b', chain(led('red'), wait(0.5), led('off'))),
   ) },
   monitor: { title: 'Hindernisüberwachung', state: events('Frei',
-    start(25, forever(chain(
+    start(forever(chain(
       choose(
         block('logic_compare', { A: block('robot_distance'), B: num(15) }, { OP: 'GT' }),
         chain(assign(block('logic_boolean', {}, { BOOL: 'TRUE' })), led('green')),
@@ -95,7 +95,7 @@ export const examples = {
       ),
       wait(0.05),
     ))),
-    start(575, forever(chain(
+    start(forever(chain(
       choose(read(), block('robot_forward', { SPEED: num(40) }), block('robot_stop')), wait(0.05),
     ))),
   ) },

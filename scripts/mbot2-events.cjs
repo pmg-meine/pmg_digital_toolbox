@@ -68,7 +68,7 @@ async function test(browserName) {
   try {
     await page.goto(base);
     await page.locator('a[href$="/werkzeuge/mbot2-simulator"]').first().click();
-    await page.locator('.mbot-blockly-host .zelos-renderer').waitFor();
+    await page.locator('.mbot-blockly-host .mbot-renderer').waitFor();
     await page.locator('.blocklyToolboxCategory').filter({ hasText: 'Ereignisse' }).click();
     await page.locator('.blocklyFlyout').getByText(/Joystick/).first().waitFor();
     await capture('events');

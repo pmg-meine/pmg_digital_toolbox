@@ -147,13 +147,17 @@ export function Help() {
       Mit A, B oder dem Joystick am CyberPi startest du weitere Stapel. Halten wiederholt die Aktion nicht.
       Bei der Joystick-Steuerung fährt der Roboter nach dem Loslassen weiter. Drücke die Mitte zum Stoppen.
       Stoppe das Programm vor dem Bearbeiten. Zurücksetzen stellt den Roboter an den Start.</p>
+    <p>Ziehe Befehle aus „Bewegung“ unter dein Ereignis. Unter „Steuerung“ findest du Wartezeiten,
+      Schleifen und Bedingungen. „Sensoren“ liefert Messwerte und die Simulationszeit.
+      Mit „Operatoren“ kannst du rechnen, vergleichen und Texte einfügen. Unter „Variablen“ legst du eigene Werte an.
+      Klicke erneut auf die Kategorie, um die Palette zu schließen.</p>
     <p>Bei laufender Simulation steuern die Pfeiltasten den Joystick. X drückt die Mitte, A und B die Tasten.
       Öffne „CyberPi“ neben dem Szenario für die Bildschirmtasten und das Display.
       Unter „Sensoren“ kannst du abfragen, ob eine Taste gerade gedrückt ist.</p>
-    <p>Unter „Ausgabe“ zeigt „Zeige … auf dem Display“ Texte und Messwerte auf dem CyberPi.
+    <p>Unter „Aussehen“ zeigt „Zeige … auf dem Display“ Texte und Messwerte auf dem CyberPi.
       Mit „gib aus“ schreibst du in die Programmausgabe.</p>
     <p>„MicroPython-Vorschau“ zeigt dir den Text, den die Simulation ausführt. Bei einer Wartezeit
-      bleibt der Warteblock markiert. Bei einem Fehler prüfe den markierten Block und die Programmausgabe.
+      bleibt der Warteblock gelb umrandet. Bei einem Fehler prüfe den rot umrandeten Block und die Programmausgabe.
       Öffne eine Kopie im
       Editor oder wähle unter „Steuerung“ direkt MicroPython. Textänderungen ändern deine Blöcke nicht.
       Lade den Text über „Datei“ als main.py herunter, bevor du die Seite verlässt.</p>

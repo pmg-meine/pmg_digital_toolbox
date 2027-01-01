@@ -365,29 +365,14 @@
   .mbot-output .mbot-pane-header .mbot-dropdown svg:first-child { display: none; }
 }
 .mbot-blockly-host { flex: 1; min-height: 0; overflow: hidden; }
-.mbot-programming .blocklyToolboxCategory { min-height: 44px; line-height: 44px; font-size: 14px; }
-.mbot-programming .blocklyToolboxDiv { background: var(--soft); }
-.mbot-programming .blocklyMainBackground { stroke: none; }
-.mbot-programming .blocklyFlyoutBackground { fill-opacity: 1; }
-/* Zelos forces white dropdown text, even on yellow and orange blocks. */
-.mbot-programming :is(.robot_start, .robot_button, .robot_joystick, .text_print, .variables_get, .variables_set, .math_change):not(.blocklyHighlighted)
-  > :is(.blocklyLabelField, .blocklyDropdownField) > .blocklyText {
-  fill: #392400 !important;
-}
-.mbot-programming .blocklyHighlighted > .blocklyPath {
-  filter: none;
-  stroke: #ffd343;
-  stroke-width: 4px;
-  fill: #47216b;
-}
 .mbot-editor-zoom { display: flex; margin-left: auto; }
 @container pane (max-width: 645px) {
   .mbot-editor-zoom {
     position: absolute;
     bottom: 18px;
-    left: 134px;
+    left: 90px;
     z-index: 1;
-    border-radius: 6px;
+    border-radius: 24px;
     background: var(--surface);
     box-shadow: 0 1px 5px #251d3026;
   }
@@ -584,7 +569,6 @@
 @container pane (max-width: 330px) {
   .mbot .mbot-zoom button { padding: 0; }
   .mbot-output .mbot-pane-header { padding: 0; }
-  .mbot-editor-zoom { left: 128px; }
 }
 
 /* Native dialogs keep secondary actions accessible above either pane. */

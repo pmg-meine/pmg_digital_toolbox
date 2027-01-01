@@ -10,6 +10,7 @@ it.each(Object.keys(examples) as (keyof typeof examples)[])('round trips %s with
   try {
     Blockly.serialization.workspaces.load(examples[example].state, workspace);
     const program = generatePython(workspace);
+    expect(program.source).toMatchSnapshot();
     expect(generatePython(workspace)).toEqual(program);
     Blockly.serialization.workspaces.load(decodeProgram(encodeProgram(workspace)), workspace);
     expect(generatePython(workspace)).toEqual(program);

@@ -1,7 +1,10 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import * as Blockly from 'blockly/core';
 import { Icon, ToolDialog } from '../Controls';
-import { toolbox } from './blocks';
+import { registerRenderer, rendererName } from './appearance/renderer';
+import { workspaceTheme } from './appearance/theme';
+import { RobotFlyout, toolbox } from './appearance/toolbox';
+import './appearance/appearance.css';
 import { examples } from './examples';
 import { exportPython } from '../python/file';
 import { executingBlocks, generatePython, type GeneratedProgram } from './pythonGenerator';
@@ -13,21 +16,19 @@ export interface ProgrammingHandle {
   prepareRun(): string | undefined;
 }
 
-const lightTheme = Blockly.Theme.defineTheme('mbot-light', {
-  name: 'mbot-light', base: Blockly.Themes.Zelos, startHats: true,
-});
-
-const darkTheme = Blockly.Theme.defineTheme('mbot-dark', {
-  name: 'mbot-dark', base: lightTheme, startHats: true,
-  componentStyles: {
-    workspaceBackgroundColour: '#28212e', toolboxBackgroundColour: '#392f42',
-    toolboxForegroundColour: '#fff', flyoutBackgroundColour: '#493b53',
-    flyoutForegroundColour: '#fff', scrollbarColour: '#91829e',
-  },
-});
-
-function workspaceTheme() {
-  return document.documentElement.dataset.theme === 'dark' ? darkTheme : lightTheme;
+// Only built-in examples opt into layout. Never move a student's saved stacks.
+function arrangeExample(workspace: Blockly.WorkspaceSvg) {
+  let top = 25;
+  Blockly.Events.disable();
+  try {
+    for (const stack of workspace.getTopBlocks(false)) {
+      const bounds = stack.getBoundingRectangle();
+      stack.moveBy(25 - bounds.left, top - bounds.top);
+      top += bounds.bottom - bounds.top + 32;
+    }
+  } finally {
+    Blockly.Events.enable();
+  }
 }
 
 function load(workspace: Blockly.WorkspaceSvg, state: WorkspaceState) {
@@ -69,6 +70,7 @@ export default forwardRef<ProgrammingHandle, {
     getPython: () => currentProgram().source,
     prepareRun() {
       try {
+        workspace.current?.getToolbox()?.clearSelection();
         run.current = currentProgram();
         return run.current.source;
       } catch (error) {
@@ -79,8 +81,11 @@ export default forwardRef<ProgrammingHandle, {
   }), [onFeedback]);
 
   useEffect(() => {
+    registerRenderer();
     const editor = Blockly.inject(host.current!, {
-      renderer: 'zelos', theme: workspaceTheme(),
+      renderer: rendererName, theme: workspaceTheme(),
+      plugins: { flyoutsVerticalToolbox: RobotFlyout },
+      grid: { spacing: 36, length: 1, colour: 'var(--mbot-grid)', snap: false },
       toolbox, media: import.meta.env.BASE_URL + 'mbot2-blockly-media/', sounds: false,
       maxBlocks: 1000, trashcan: true, zoom: { controls: false, wheel: true, pinch: true, startScale: 0.85 },
       move: { scrollbars: true, drag: true, wheel: true },
@@ -97,6 +102,7 @@ export default forwardRef<ProgrammingHandle, {
       const { scrollX, scrollY } = hiddenOffset ?? editor;
       hiddenOffset = undefined;
       Blockly.svgResize(editor);
+      if (editor.getFlyout()?.isVisible()) editor.getFlyout()?.reflow();
       editor.scroll(scrollX, scrollY);
     });
     resize.observe(host.current!);
@@ -138,9 +144,10 @@ export default forwardRef<ProgrammingHandle, {
     highlights.current = ids;
   }, [feedback.executionLocations, feedback.errorType]);
 
-  function replace(state: WorkspaceState) {
+  function replace(state: WorkspaceState, example = false) {
     if (!workspace.current) return;
     load(workspace.current, state);
+    if (example && workspace.current.rendered) arrangeExample(workspace.current);
     workspace.current.scroll(0, 0);
     setMessage('');
     onFeedback(idleFeedback);
@@ -239,12 +246,12 @@ export default forwardRef<ProgrammingHandle, {
         <button aria-label="Blöcke vergrößern" onClick={() => workspace.current?.zoomCenter(1)}><Icon name="plus" /></button>
       </div>
       <select aria-label="Beispiele" title="Beispiel laden" value="" disabled={locked} onChange={event => {
-        replace(examples[event.target.value as keyof typeof examples].state);
+        replace(examples[event.target.value as keyof typeof examples].state, true);
       }}>
         <option value="" disabled>Beispiele</option>
         {Object.entries(examples).map(([key, item]) => <option key={key} value={key}>{item.title}</option>)}
       </select>
     </div>
-    <div className="mbot-blockly-host" inert={locked} ref={host} aria-label="Blockly-Programmierfläche" />
+    <div className="mbot-blockly-host" inert={locked} data-error={hasError.current} ref={host} aria-label="Blockly-Programmierfläche" />
   </section>;
 });

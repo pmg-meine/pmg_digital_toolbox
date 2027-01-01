@@ -4,7 +4,7 @@
 2. Mit **Im Editor öffnen** übernimmst du eine Kopie. Deine Blöcke bleiben erhalten. Änderungen am Text werden nicht in Blöcke zurückübersetzt. Mit **Steuerung → MicroPython** kannst du auch direkt mit Text anfangen.
 3. Wähle **Programmausgabe**, drücke **Start** und vergleiche die Ausgabe mit dem Messwert für Ultraschall. Stoppe vor dem Bearbeiten. **Stopp** lässt den Roboter an seiner Position, **Zurücksetzen** bringt ihn zurück zum Start.
 4. Probiere das Beispiel **CyberPi bedienen**. Mit dem CyberPi-Symbol neben dem Szenario öffnest du das [Bedienfeld](../screenshots/cyberpi.png). Drücke A, B oder die Mitte des Joysticks. Während die Simulation läuft, funktionieren auch bei geschlossenem Bedienfeld die Pfeiltasten, X für die Mitte und A und B für die Tasten. Im Texteditor bleiben die Tasten für die Bearbeitung frei. Mit der Tastatur erreichst du die Tasten über Tab und betätigst sie mit der Leertaste. Im Editor verlässt du die Einrückung mit Esc, dann Tab.
-5. Probiere **Joystick-Steuerung**. Auf dem Display erscheint die gewählte Richtung. Unter **Ausgabe** findest du Blöcke zum Anzeigen und Löschen von Text. **Sensoren → Ist … gedrückt?** prüft den aktuellen Zustand, auch wenn du eine Taste länger hältst.
+5. Probiere **Joystick-Steuerung**. Auf dem Display erscheint die gewählte Richtung. Unter **Aussehen** findest du Blöcke zum Anzeigen und Löschen von Text. **Sensoren → Ist … gedrückt?** prüft den aktuellen Zustand, auch wenn du eine Taste länger hältst.
 6. Über **Datei** kannst du eine UTF-8-Datei bis 100 kB laden oder dein Programm als **main.py** herunterladen. Die Vorschau bietet denselben Download. Speichere den Text vor dem Verlassen der Seite. Das optionale automatische Speichern in Blockly gilt nur für die Blöcke.
 
 ```python
@@ -110,7 +110,7 @@ Der feste lineare Wasm-Speicher umfasst 16 MiB einschließlich 2 MiB Python-Heap
 
 ### Wie die Markierung funktioniert
 
-Starte das Blockly-Beispiel **Geradeaus fahren** und drücke während der Fahrt auf **Pause**. Der [markierte Warteblock](../screenshots/blockly-pause.png) zeigt, wo das Programm weiterläuft. Bei einer [Division durch null](../screenshots/blockly-error.png) bleibt der Rechenblock markiert. Öffne **Fehler** oder **Programmausgabe**, um die Ursache zu lesen.
+Starte das Blockly-Beispiel **Geradeaus fahren** und drücke während der Fahrt auf **Pause**. Der [gelb umrandete Warteblock](../screenshots/blockly-pause.png) zeigt, wo das Programm weiterläuft. Bei einer [Division durch null](../screenshots/blockly-error.png) bleibt der Rechenblock rot umrandet. Öffne **Fehler** oder **Programmausgabe**, um die Ursache zu lesen.
 
 Der Port umschließt mit `MICROPY_WRAP_MP_EXECUTE_BYTECODE` die Ausführung eines Bytecode-Rahmens. Bei aktivierter Markierung hält er den innersten Aufruf aus `main.py` fest. Nach dessen Rückkehr ist wieder der aufrufende Rahmen aktiv. Bei einer Wartezeit in der Firmware bleibt deshalb die Aufrufstelle im eigenen Programm sichtbar. Beim Unterbrechen einer Aufgabe liest `current_line` die Zeilentabelle des Bytecodes nach dem Vorbild von `py/vm.c`. Der Texteditor markiert alle betroffenen Zeilen. Bei Fehlern liefert der letzte Eintrag für `main.py` im Traceback die Zeile, auch wenn der Fehler in einem Firmware-Modul auftritt.
 

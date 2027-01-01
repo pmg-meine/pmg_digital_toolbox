@@ -1,0 +1,100 @@
+.mbot-blockly-host {
+  --mbot-grid: #c1c8d6;
+  --mbot-edge: #d7dce5;
+  --mbot-selected: #e6efff;
+  --mbot-focus: #164db0;
+  --mbot-hover: #f2f5fa;
+  --mbot-label: #434e66;
+}
+[data-theme="dark"] .mbot-blockly-host {
+  --mbot-grid: #655b74;
+  --mbot-edge: #51465c;
+  --mbot-selected: #454362;
+  --mbot-focus: #a0dfff;
+  --mbot-hover: #3c3547;
+  --mbot-label: #f3eef9;
+}
+
+.mbot-renderer .blocklyMainBackground { stroke: none; }
+.mbot-renderer .blocklyToolbox {
+  border-right: 1px solid var(--mbot-edge);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.mbot-renderer .blocklyToolboxCategory {
+  padding: 0 !important;
+  border: none !important;
+  line-height: normal;
+  height: auto;
+  margin: 0;
+}
+.mbot-renderer .blocklyTreeRowContentContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: clamp(46px, calc((100cqh - 64px) / 7), 53px);
+  min-width: 76px;
+}
+.mbot-renderer .blocklyTreeRowContentContainer > [role="presentation"] {
+  width: 23px;
+  height: 23px;
+  background: var(--block-primary);
+  border: 1px solid;
+  border-radius: 50%;
+}
+.mbot-renderer .blocklyToolboxCategory .blocklyToolboxCategoryLabel {
+  font: 500 12px/1.2 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  color: var(--mbot-label);
+}
+.mbot-renderer .blocklyToolboxCategory:not(.blocklyToolboxSelected):hover { background: var(--mbot-hover); }
+.mbot-renderer .blocklyToolboxSelected { background: var(--mbot-selected) !important; }
+.mbot-renderer .blocklyToolboxSelected .blocklyToolboxCategoryLabel { color: var(--mbot-focus); font-weight: bold; }
+.mbot-renderer .blocklyToolboxCategoryContainer:focus-visible {
+  outline: 2px solid var(--mbot-focus);
+  outline-offset: -2px;
+}
+.mbot-renderer .blocklyFlyoutBackground { stroke: var(--mbot-edge); }
+.mbot-renderer .blocklyFlyout .blocklyFlyoutLabelText { font-weight: bold; fill: var(--mbot-label); }
+.mbot-renderer .blocklyScrollbarHandle:hover { fill: var(--mbot-focus); }
+.mbot-programming .mbot-editor-zoom button { border-radius: 50%; }
+
+/* Blockly moves field editors and menus outside the injection div. They
+   still carry the renderer class, unlike menus in other Blockly tools. */
+.mbot-renderer g[data-id] > :is(.blocklyLabelField, .blocklyDropdownField) > .blocklyText {
+  fill: var(--block-ink) !important;
+}
+.mbot-renderer .blocklyDropdownField > .blocklyDropdownRect[fill="transparent"] {
+  fill: var(--block-secondary);
+}
+.mbot-renderer .blocklyDropdownField > image { filter: brightness(.22); }
+.mbot-renderer .blocklyInputField > .blocklyText { fill: #34425c; }
+.mbot-renderer.blocklyDropDownDiv .blocklyDropdownMenu .blocklyMenuItemContent { color: #10152a; }
+.mbot-renderer.blocklyDropDownDiv .blocklyMenuItemHighlight { background: #ffffff70; }
+.mbot-renderer.blocklyWidgetDiv .blocklyHtmlInput { background: white; color: #182238; outline: 2px solid #215bc8; }
+.mbot-renderer.blocklyWidgetDiv .blocklyMenu { border-radius: 8px; }
+[data-theme="dark"] .mbot-renderer.blocklyWidgetDiv .blocklyMenu { background: #302938; color: #f3eef9; }
+[data-theme="dark"] .mbot-renderer.blocklyWidgetDiv .blocklyMenuItemHighlight { background: #51465c; }
+
+.mbot-renderer .blocklyDragging > .blocklyPath { filter: drop-shadow(1px 3px 3px #16223d44); }
+.mbot-renderer .blocklyHighlighted > .blocklyPath:not(.blocklyPathSelected) {
+  stroke: #fff200;
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 1.5px #7f5500);
+}
+.mbot-blockly-host[data-error="true"] .blocklyHighlighted > .blocklyPath:not(.blocklyPathSelected) {
+  stroke: #e30736;
+  filter: drop-shadow(0 0 2px #fff);
+}
+.mbot-renderer .text > .blocklyPath { fill: white; }
+.mbot-renderer .text .blocklyInputField > rect { stroke: none; }
+.mbot-renderer .blocklyFlyoutButtonBackground {
+  fill: var(--mbot-focus);
+  stroke: var(--mbot-focus);
+  stroke-width: 12px;
+}
+.mbot-renderer .blocklyFlyoutButtonShadow { fill: none; }
+.mbot-renderer .blocklyFlyoutButton:hover { opacity: .85; }
+[data-theme="dark"] .mbot-renderer .blocklyFlyoutButton .blocklyText { fill: #182238; }

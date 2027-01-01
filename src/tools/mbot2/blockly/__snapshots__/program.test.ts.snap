@@ -1,0 +1,198 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`round trips counter without changing source or mappings 1`] = `
+"import event, time, cyberpi, mbot2, mbuild
+Zaehler = None
+
+@event.start
+def on_start_1():
+    global Zaehler
+    while True:
+        Zaehler = (Zaehler if isinstance(Zaehler, (int, float)) else 0) + (1)
+        time.sleep(1)
+
+@event.start
+def on_start_2():
+    while True:
+        print(Zaehler)
+        time.sleep(0.5)
+
+@event.is_press("a")
+def on_button_a_1():
+    global Zaehler
+    Zaehler = 0
+
+@event.is_press("b")
+def on_button_b_1():
+    cyberpi.led.on(255, 0, 0)
+    time.sleep(0.5)
+    cyberpi.led.off()
+"
+`;
+
+exports[`round trips distance without changing source or mappings 1`] = `
+"import event, time, cyberpi, mbot2, mbuild
+
+@event.start
+def on_start_1():
+    print("Abstand in cm")
+    print(mbuild.ultrasonic2.get(1))
+"
+`;
+
+exports[`round trips driveButtons without changing source or mappings 1`] = `
+"import event, time, cyberpi, mbot2, mbuild
+
+@event.is_press("a")
+def on_button_a_1():
+    mbot2.forward(abs(40))
+
+@event.is_press("b")
+def on_button_b_1():
+    mbot2.EM_stop("all")
+"
+`;
+
+exports[`round trips empty without changing source or mappings 1`] = `
+"import event, time, cyberpi, mbot2, mbuild
+
+@event.start
+def on_start_1():
+    pass
+"
+`;
+
+exports[`round trips joystick without changing source or mappings 1`] = `
+"import event, time, cyberpi, mbot2, mbuild
+
+@event.is_press("up")
+def on_joystick_up_1():
+    mbot2.drive_speed(40, -40)
+    cyberpi.display.show_label(str("Vorwärts"), 16, "center")
+
+@event.is_press("down")
+def on_joystick_down_1():
+    mbot2.drive_speed(-40, 40)
+    cyberpi.display.show_label(str("Rückwärts"), 16, "center")
+
+@event.is_press("left")
+def on_joystick_left_1():
+    mbot2.drive_speed(-25, -25)
+    cyberpi.display.show_label(str("Links"), 16, "center")
+
+@event.is_press("right")
+def on_joystick_right_1():
+    mbot2.drive_speed(25, 25)
+    cyberpi.display.show_label(str("Rechts"), 16, "center")
+
+@event.is_press("middle")
+def on_joystick_middle_1():
+    mbot2.EM_stop("all")
+    cyberpi.display.show_label(str("Stopp"), 16, "center")
+"
+`;
+
+exports[`round trips line without changing source or mappings 1`] = `
+"import event, time, cyberpi, mbot2, mbuild
+
+@event.start
+def on_start_1():
+    while True:
+        if mbuild.quad_rgb_sensor.is_line("L2", 1):
+            mbot2.drive_speed(5, -65)
+        elif mbuild.quad_rgb_sensor.is_line("R2", 1):
+            mbot2.drive_speed(65, -5)
+        elif mbuild.quad_rgb_sensor.is_line("L1", 1) and not mbuild.quad_rgb_sensor.is_line("R1", 1):
+            mbot2.drive_speed(25, -45)
+        elif mbuild.quad_rgb_sensor.is_line("R1", 1) and not mbuild.quad_rgb_sensor.is_line("L1", 1):
+            mbot2.drive_speed(45, -25)
+        else:
+            mbot2.drive_speed(35, -35)
+        time.sleep(0.016)
+"
+`;
+
+exports[`round trips monitor without changing source or mappings 1`] = `
+"import event, time, cyberpi, mbot2, mbuild
+Frei = None
+
+@event.start
+def on_start_1():
+    global Frei
+    while True:
+        if mbuild.ultrasonic2.get(1) > 15:
+            Frei = True
+            cyberpi.led.on(0, 255, 0)
+        else:
+            Frei = False
+            cyberpi.led.on(255, 0, 0)
+        time.sleep(0.05)
+
+@event.start
+def on_start_2():
+    while True:
+        if Frei:
+            mbot2.forward(abs(40))
+        else:
+            mbot2.EM_stop("all")
+        time.sleep(0.05)
+"
+`;
+
+exports[`round trips movement without changing source or mappings 1`] = `
+"import event, time, cyberpi, mbot2, mbuild
+
+@event.start
+def on_start_1():
+    mbot2.drive_speed(50, -50)
+    time.sleep(2)
+    mbot2.EM_stop("all")
+"
+`;
+
+exports[`round trips obstacle without changing source or mappings 1`] = `
+"import event, time, cyberpi, mbot2, mbuild
+
+@event.start
+def on_start_1():
+    mbot2.drive_speed(50, -50)
+    while not mbuild.ultrasonic2.get(1) < 15:
+        time.sleep(0.02)
+    mbot2.EM_stop("all")
+"
+`;
+
+exports[`round trips parallel without changing source or mappings 1`] = `
+"import event, time, cyberpi, mbot2, mbuild
+Zahl = None
+
+@event.start
+def on_start_1():
+    while True:
+        cyberpi.led.on(0, 0, 255)
+        time.sleep(0.5)
+        cyberpi.led.on(0, 255, 0)
+        time.sleep(0.5)
+
+@event.start
+def on_start_2():
+    global Zahl
+    while True:
+        Zahl = (Zahl if isinstance(Zahl, (int, float)) else 0) + (1)
+        print(Zahl)
+        time.sleep(1)
+"
+`;
+
+exports[`round trips square without changing source or mappings 1`] = `
+"import event, time, cyberpi, mbot2, mbuild
+
+@event.start
+def on_start_1():
+    for count in range(4):
+        mbot2.drive_speed(50, -50)
+        time.sleep(2)
+        mbot2.drive_speed(50, 50)
+        time.sleep(0.53)
+"
+`;
