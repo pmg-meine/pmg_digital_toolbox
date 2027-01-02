@@ -74,6 +74,7 @@ export async function runMicroPython(source: string, initial: number[],
     wasmBinary,
     async nextTick(lines, waiting) {
       const update = frame('running', waiting ? 'Warte auf Ereignis …' : '', lines);
+      if (waiting) display.beginInteraction();
       update.waiting = waiting;
       const next = await exchange(update);
       next[0] = pins[0];

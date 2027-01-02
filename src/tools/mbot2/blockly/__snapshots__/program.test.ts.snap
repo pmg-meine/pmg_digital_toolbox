@@ -42,6 +42,7 @@ def on_start_1():
 
 exports[`round trips drawJoystick without changing source or mappings 1`] = `
 "import event, time, cyberpi, mbot2, mbuild
+cyberpi.screen.enable_autorender()
 
 @event.start
 def on_start_1():
@@ -100,6 +101,7 @@ def on_start_1():
 
 exports[`round trips hello without changing source or mappings 1`] = `
 "import event, time, cyberpi, mbot2, mbuild
+cyberpi.screen.enable_autorender()
 
 @event.start
 def on_start_1():
@@ -261,6 +263,8 @@ exports[`round trips polygon without changing source or mappings 1`] = `
 "import event, time, cyberpi, mbot2, mbuild
 Ecken = None
 
+cyberpi.screen.enable_autorender()
+
 @event.start
 def on_start_1():
     global Ecken
@@ -285,6 +289,7 @@ def on_start_1():
 
 exports[`round trips shapes without changing source or mappings 1`] = `
 "import event, time, cyberpi, mbot2, mbuild
+cyberpi.screen.enable_autorender()
 
 # Linienfarbe, Füllfarbe, Strichbreite, Füllung
 zeichenstil = [(255, 255, 255), (0, 170, 255), 1, False]
@@ -351,6 +356,8 @@ def on_start_1():
 exports[`round trips spiral without changing source or mappings 1`] = `
 "import event, time, cyberpi, mbot2, mbuild
 Laenge = None
+
+cyberpi.screen.enable_autorender()
 
 @event.start
 def on_start_1():

@@ -11,6 +11,7 @@ interface Graphic {
   tooltip: string;
   inputs: Input[];
   python: (...args: string[]) => string;
+  draws?: boolean;
   output?: 'Number' | 'Colour' | 'Boolean';
 }
 
@@ -38,6 +39,12 @@ function graphic(type: string, label: string, tooltip: string, inputs: Input[],
   return { type: 'robot_' + type, label, tooltip, inputs, python, output };
 }
 
+// Mark operations that can draw, independently of their toolbox category.
+// Reporters, style settings and explicit rendering controls need no setup.
+function draw(...args: Parameters<typeof graphic>): Graphic {
+  return { ...graphic(...args), draws: true };
+}
+
 function call(path: string) {
   return (...args: string[]) => 'cyberpi.' + path + '(' + args.join(', ') + ')';
 }
@@ -49,7 +56,7 @@ const display = [
     [text, ...xy(), size, index], (t, x, y, s, i) => `cyberpi.display.show_label(str(${t}), ${s}, ${x}, ${y}, index=${i})`),
   graphic('erase_label', 'Lösche Beschriftung Nr. %1', 'Entfernt nur den Text mit dieser Nummer.', [index], call('display.clear_label')),
   graphic('brush', 'Textfarbe %1', 'Farbe für neue Texte und Diagrammwerte.', [color], c => `cyberpi.display.set_brush(*${c})`),
-  graphic('background', 'Hintergrundfarbe %1', 'Färbt den Hintergrund hinter der Zeichnung.', [color],
+  draw('background', 'Hintergrundfarbe %1', 'Färbt den Hintergrund hinter der Zeichnung.', [color],
     c => `cyberpi.screen.set_background_color(*${c})`),
   graphic('light', 'Displayhelligkeit %1 %%', '0 ist dunkel, 100 ist die volle Helligkeit.',
     [number('VALUE', 100)], call('display.set_bri')),
@@ -72,22 +79,22 @@ const drawing = [
   graphic('rgb', 'Rot %1 Grün %2 Blau %3', 'Mischt drei Farbanteile von 0 bis 255.',
     [number('R', 255), number('G', 80), number('B', 0)], (r, g, b) => `(${r}, ${g}, ${b})`, 'Colour'),
   graphic('led_color', 'LEDs %1', 'Setzt alle fünf LEDs auf dieselbe Farbe.', [color], c => `cyberpi.led.on(*${c})`),
-  graphic('pixel', 'Pixel x %1 y %2 auf %3', 'Färbt einen Bildpunkt. Links oben ist (0, 0).',
+  draw('pixel', 'Pixel x %1 y %2 auf %3', 'Färbt einen Bildpunkt. Links oben ist (0, 0).',
     [...xy(), color], (x, y, c) => `cyberpi.screen.set_pixel(${x}, ${y}, *${c})`),
   graphic('pixel_value', 'Pixelfarbe x %1 y %2', 'Liest die RGB-Farbe an dieser Stelle.',
     xy(), (x, y) => `pixelfarbe(${x}, ${y})`, 'Colour'),
   graphic('pixel_check', 'Pixel x %1 y %2 ist %3 ?', 'Vergleicht den Bildpunkt mit der gewählten Farbe.',
     [...xy(), color], (x, y, c) => `cyberpi.screen.is_color(${x}, ${y}, *${c})`, 'Boolean'),
-  graphic('fill', 'Fülle Display mit %1', 'Färbt alle Hintergrundpixel.', [color], c => `cyberpi.background.fill(*${c})`),
-  graphic('shape_line', 'Linie x %1 y %2 bis x %3 y %4', 'Verbindet die Punkte in der Linienfarbe.',
+  draw('fill', 'Fülle Display mit %1', 'Färbt alle Hintergrundpixel.', [color], c => `cyberpi.background.fill(*${c})`),
+  draw('shape_line', 'Linie x %1 y %2 bis x %3 y %4', 'Verbindet die Punkte in der Linienfarbe.',
     [...xy(), number('X2', 127), number('Y2', 127)], shape('Linie')),
-  graphic('shape_rect', 'Rechteck x %1 y %2 Breite %3 Höhe %4', 'Startet links oben. Maße in Pixeln.',
+  draw('shape_rect', 'Rechteck x %1 y %2 Breite %3 Höhe %4', 'Startet links oben. Maße in Pixeln.',
     [...xy(10, 10), number('W', 40), number('H', 30)], shape('Rechteck')),
-  graphic('shape_circle', 'Kreis x %1 y %2 Radius %3', 'Zeichnet um den Mittelpunkt (x, y).',
+  draw('shape_circle', 'Kreis x %1 y %2 Radius %3', 'Zeichnet um den Mittelpunkt (x, y).',
     [...xy(64, 64), number('R', 20)], shape('Kreis')),
-  graphic('shape_ellipse', 'Ellipse x %1 y %2 Radien %3 und %4', 'Waagerechter und senkrechter Radius in Pixeln.',
+  draw('shape_ellipse', 'Ellipse x %1 y %2 Radien %3 und %4', 'Waagerechter und senkrechter Radius in Pixeln.',
     [...xy(64, 64), number('RX', 30), number('RY', 15)], shape('Ellipse')),
-  graphic('shape_triangle', 'Dreieck (%1, %2) (%3, %4) (%5, %6)', 'Drei Eckpunkte, jeweils x und y.',
+  draw('shape_triangle', 'Dreieck (%1, %2) (%3, %4) (%5, %6)', 'Drei Eckpunkte, jeweils x und y.',
     [...xy(64, 10), number('X2', 10), number('Y2', 110), number('X3', 118), number('Y3', 110)], shape('Dreieck')),
   graphic('shape_stroke', 'Linienfarbe %1', 'Farbe der Umrisse.', [color], c => 'zeichenstil[0] = ' + c),
   graphic('shape_color', 'Füllfarbe %1', 'Farbe im Inneren bei eingeschalteter Füllung.', [color], c => 'zeichenstil[1] = ' + c),
@@ -105,28 +112,28 @@ function shape(name: string) {
 
 const radius = number('R', 20);
 const pen = [
-  graphic('pen_start', 'Starte das Zeichnen', 'Senkt den Stift.', [], call('sketch.start')),
+  draw('pen_start', 'Starte das Zeichnen', 'Senkt den Stift.', [], call('sketch.start')),
   graphic('pen_end', 'Beende das Zeichnen', 'Hebt den Stift an.', [], call('sketch.end')),
-  graphic('pen_move', 'Gehe %1 Schritte %2', 'Ein Schritt ist ein Pixel.', [number('N', 20),
+  draw('pen_move', 'Gehe %1 Schritte %2', 'Ein Schritt ist ein Pixel.', [number('N', 20),
     choice('WAY', [['vorwärts', 'forward'], ['rückwärts', 'backward']])],
     (n, way) => call('sketch.move')(way === 'forward' ? n : `-(${n})`)),
   graphic('pen_turn', 'Drehe um %1 ° nach %2', 'Ändert die Richtung ohne Bewegung.', [number('ANGLE', 90),
     choice('WAY', [['rechts', 'cw'], ['links', 'ccw']])], (angle, way) => call('sketch.' + way)(angle)),
-  graphic('pen_to', 'Gehe zu x %1 y %2', 'Bewegt den Stift zum angegebenen Punkt.', xy(64, 64), call('sketch.move_to')),
-  graphic('pen_dx', 'Ändere x um %1', 'Positive Werte gehen nach rechts.', [number('N', 5)], call('sketch.move_x')),
-  graphic('pen_dy', 'Ändere y um %1', 'Positive Werte gehen nach unten.', [number('N', 5)], call('sketch.move_y')),
+  draw('pen_to', 'Gehe zu x %1 y %2', 'Bewegt den Stift zum angegebenen Punkt.', xy(64, 64), call('sketch.move_to')),
+  draw('pen_dx', 'Ändere x um %1', 'Positive Werte gehen nach rechts.', [number('N', 5)], call('sketch.move_x')),
+  draw('pen_dy', 'Ändere y um %1', 'Positive Werte gehen nach unten.', [number('N', 5)], call('sketch.move_y')),
   graphic('pen_color', 'Stiftfarbe %1', 'Wählt die Farbe der nächsten Linie.', [color], c => `cyberpi.sketch.set_color(*${c})`),
   graphic('pen_width', 'Stiftbreite %1', 'Breite von 1 bis 10 Pixeln.', [number('W', 2)], call('sketch.set_size')),
   graphic('pen_speed', 'Zeichengeschwindigkeit %1', '1 ist langsam, 10 ist schnell.', [number('SPEED', 10)], call('sketch.set_speed')),
   graphic('pen_angle', 'Richtung %1 °', '0 zeigt nach oben, 90 nach rechts.', [number('ANGLE', 90)], call('sketch.set_angle')),
-  graphic('pen_circle', 'Kreis mit Radius %1', 'Ein ganzer Kreis rechts vom Stift.', [radius], r => call('sketch.circle')(r, '360')),
-  graphic('pen_arc', 'Bogen Radius %1 Winkel %2 °', 'Dreht beim Zeichnen um diesen Winkel.',
+  draw('pen_circle', 'Kreis mit Radius %1', 'Ein ganzer Kreis rechts vom Stift.', [radius], r => call('sketch.circle')(r, '360')),
+  draw('pen_arc', 'Bogen Radius %1 Winkel %2 °', 'Dreht beim Zeichnen um diesen Winkel.',
     [radius, number('ANGLE', 90)], call('sketch.circle')),
   graphic('pen_x', 'Stift x', 'Waagerechte Position.', [], call('sketch.get_x'), 'Number'),
   graphic('pen_y', 'Stift y', 'Senkrechte Position.', [], call('sketch.get_y'), 'Number'),
   graphic('pen_heading', 'Stiftrichtung', 'Winkel im Uhrzeigersinn ab oben.', [], call('sketch.get_angle'), 'Number'),
-  graphic('pen_clear', 'Lösche die Zeichnung', 'Entfernt die Stiftspuren.', [], call('sketch.clear')),
-  graphic('pen_reset', 'Setze den Stift zurück', 'Stift anheben und zur Mitte zurückkehren.', [], call('sketch.reset')),
+  draw('pen_clear', 'Lösche die Zeichnung', 'Entfernt die Stiftspuren.', [], call('sketch.clear')),
+  draw('pen_reset', 'Setze den Stift zurück', 'Stift anheben und zur Mitte zurückkehren.', [], call('sketch.reset')),
 ];
 
 function chart(name: string, title: string) {

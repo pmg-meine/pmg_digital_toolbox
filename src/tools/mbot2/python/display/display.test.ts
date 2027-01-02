@@ -6,6 +6,7 @@ import { graphicBlocks, graphicShadows } from '../../blockly/graphics';
 import { run } from '../runTestProgram';
 import { displayExamples as python } from './examples';
 import { Display } from './Display';
+import joystickProbe from './probes/joystick.py?raw';
 import { fitWindow } from './useWindow';
 
 const execute = (body: string) => run('import cyberpi as c, time\n' + body);
@@ -210,8 +211,11 @@ it.each(Object.keys(displayExamples) as (keyof typeof displayExamples)[])('rende
   const workspace = new Blockly.Workspace();
   try {
     Blockly.serialization.workspaces.load(displayExamples[id].state, workspace);
+    const draws = id !== 'meter' && id !== 'table';
     const { source } = generatePython(workspace);
     async function example(code: string) {
+      const setup = 'cyberpi.screen.enable_autorender()';
+      expect(code.split('\n').filter(line => line.includes(setup))).toEqual(draws ? [setup] : []);
       let tick = 0;
       const result = await run(code, 'empty', 240, () => ++tick === 3 ? 32 : 0);
       expect(result.status, result.message).toBe(['meter', 'table', 'drawJoystick'].includes(id) ? 'running' : 'finished');
@@ -251,7 +255,10 @@ it('executes all palette defaults together and reserves helper names', async () 
   } finally { workspace.dispose(); }
 });
 
-const probes = import.meta.glob('./probes/*.py', { eager: true, import: 'default', query: '?raw' });
+// The interactive probe remains registered for input and needs a scripted sequence.
+const probes = import.meta.glob(['./probes/*.py', '!./probes/joystick.py'], {
+  eager: true, import: 'default', query: '?raw',
+});
 it.each(Object.entries(probes))('runs the self-contained hardware probe %s in the simulator', async (_, source) => {
   const result = await run(String(source));
   expect(result.status, result.message).toBe('finished');
@@ -301,4 +308,70 @@ c.led.on("red")
   expect(result.panel).toEqual({ leds: Array(5).fill(0xff0000), display: 'Hallo' });
   expect(result.screen!.pixels[0]).toBe(0xff00);
   expect(result.screen!.brightness).toBe(60);
+});
+
+it('stages joystick ink until render and redraws subsequent presses in automatic mode', async () => {
+  // Right, A, B, Right. Without an explicit mode, the pen moves before the
+  // second segment becomes visible. A publishes it. B enables live updates.
+  const inputs = [0, 32, 0, 1, 0, 2, 0, 32, 0];
+  const frames: number[][] = [];
+  const publishedAt: string[] = [];
+  const result = await run(joystickProbe, 'empty', 12, () => inputs.shift() ?? 0, frame => {
+    if (frame.screen?.pixels) {
+      publishedAt.push(...frame.output);
+      const row = frame.screen.pixels.subarray(40 * 128);
+      frames.push([row[64], row[70], row[78]]);
+    }
+  });
+  expect(result.output).toEqual(['Start 40', 'Rechts 72', 'Bild', 'Automatik', 'Rechts 80']);
+  expect(publishedAt).toEqual(['Start 40', 'Bild', 'Rechts 80']);
+  expect(frames).toEqual([[0xdcff, 0, 0], [0xdcff, 0xdcff, 0], [0xdcff, 0xdcff, 0xdcff]]);
+  expect(result.waiting).toBe(true);
+});
+
+it('keeps sprite-only changes pending until an explicit refresh or automatic mode', async () => {
+  const frames: number[] = [];
+  const result = await run(`import cyberpi, time
+s = cyberpi.sprite()
+s.draw_pixel([0xff0000], 1, 1)
+time.sleep(0.1)
+print("render")
+cyberpi.screen.render()
+s.set_pixel(0, 0, 0xff00)
+time.sleep(0.1)
+print("auto")
+cyberpi.screen.enable_autorender()
+time.sleep(0.1)
+`, 'empty', 40, undefined, frame => {
+    if (!frame.screen?.pixels) return;
+    expect(frame.output).toEqual([frames.length ? 'auto' : 'render']);
+    frames.push(frame.screen.pixels[64 * 128 + 64]);
+  });
+  expect(result.status, result.message).toBe('finished');
+  expect(frames).toEqual([0xff0000, 0xff00]);
+});
+
+it('keeps labels, console, pixels, charts and tables live after waiting for input', async () => {
+  let tick = 0;
+  const updates: string[] = [];
+  const result = await run(`import event, time, cyberpi as c
+@event.is_press("a")
+def show():
+    c.display.show_label("Text")
+    time.sleep(0.05)
+    c.console.print("Hallo")
+    time.sleep(0.05)
+    c.screen.set_pixel(127, 1, 255)
+    time.sleep(0.05)
+    c.linechart.add(50)
+    c.linechart.add(50)
+    time.sleep(0.05)
+    c.table.add(1, 1, "Wert")
+`, 'empty', 24, () => ++tick === 3 ? 1 : 0, frame => {
+    if (frame.screen) updates.push(frame.panel.display);
+  });
+  expect(updates).toEqual(['Text', 'Text\nHallo', 'Text\nHallo', 'Text\nHallo', 'Wert\nText\nHallo']);
+  expect(result.panel.display).toBe('Wert\nText\nHallo');
+  expect(result.screen!.pixels[128 + 127]).toBe(255);
+  expect(result.screen!.pixels[63 * 128 + 127]).toBe(0xffffff);
 });

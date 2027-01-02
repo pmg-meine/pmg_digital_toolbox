@@ -45,6 +45,8 @@ it('shares the exact preview with the worker, editor, download and upload and us
   const button = workspace.newBlock('robot_button');
   const stop = workspace.newBlock('robot_stop');
   button.nextConnection!.connect(stop.previousConnection!);
+  const pixel = workspace.newBlock('robot_pixel');
+  stop.nextConnection!.connect(pixel.previousConnection!);
   const trigger = screen.getByRole('button', { name: 'MicroPython-Vorschau' });
   const dialog = trigger.nextElementSibling as HTMLDialogElement;
   dialog.showModal = () => { dialog.open = true; };
@@ -53,6 +55,8 @@ it('shares the exact preview with the worker, editor, download and upload and us
   const source = dialog.querySelector('pre')!.textContent!;
   expect(source).toContain('  Grüße 💡  ');
   expect(source).not.toContain(print.id);
+  expect(source.match(/cyberpi\.screen\.enable_autorender\(\)/g)).toHaveLength(1);
+  expect(source).toContain('cyberpi.screen.set_pixel(');
   expect(source).toContain('@event.is_press("a")');
   expect(ref.current!.getPython()).toBe(source);
   fireEvent.click(screen.getByText('main.py herunterladen'));
@@ -68,12 +72,13 @@ it('shares the exact preview with the worker, editor, download and upload and us
   const program = new PythonProgram(vi.fn(), vi.fn());
   program.start(ref.current!.prepareRun()!, simulation, true);
   expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ source, traceExecution: true }));
-  const executionLocations = [{ filename: 'main.py', line: 5 }];
+  const location = (code: string) => ({ filename: 'main.py', line: source.split('\n').findIndex(line => line.includes(code)) + 1 });
+  const executionLocations = [location('print(')];
   rerender(<BlocklyWorkspace {...props} locked feedback={{ status: 'running', message: '', executionLocations }} />);
   expect(highlight).toHaveBeenLastCalledWith(print.id, true);
   rerender(<BlocklyWorkspace {...props} locked feedback={{ status: 'paused', message: '', executionLocations }} />);
   expect(highlight).toHaveBeenLastCalledWith(print.id, true);
-  const other = { filename: 'main.py', line: source.split('\n').findIndex(line => line.includes('EM_stop')) + 1 };
+  const other = location('EM_stop');
   const both = { ...idleFeedback, executionLocations: [...executionLocations, other] };
   highlight.mockClear();
   rerender(<BlocklyWorkspace {...props} locked feedback={{ ...both, status: 'running' }} />);

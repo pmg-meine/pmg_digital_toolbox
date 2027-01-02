@@ -277,3 +277,81 @@ it('reads the held joystick and writes and clears the CyberPi display independen
     expect(result.output).toEqual([]);
   } finally { workspace.dispose(); }
 });
+
+const autorender = 'cyberpi.screen.enable_autorender()';
+
+it('prepares drawing once before all entries in a saved multi-stack project', async () => {
+  const workspace = new Blockly.Workspace();
+  try {
+    const stacks = ['robot_pixel', 'robot_shape_line'].map((type, i) => ({
+      type: 'robot_start', deletable: false, next: { block: {
+        type: 'controls_repeat_ext', inputs: {
+          TIMES: number(2), DO: { block: { type, id: 'draw' + i, next: {
+            block: { type: 'robot_wait', id: 'wait' + i, inputs: { SECONDS: number(0.1) } },
+          } } },
+        },
+      } },
+    }));
+    const saved = JSON.stringify({ version: 1, workspace: { blocks: { languageVersion: 0, blocks: stacks } } });
+    Blockly.serialization.workspaces.load(decodeProgram(saved), workspace);
+    const program = generatePython(workspace);
+    const lines = program.source.split('\n');
+    expect(lines.filter(line => line.includes(autorender))).toEqual([autorender]);
+    expect(lines.indexOf(autorender)).toBeLessThan(lines.indexOf('@event.start'));
+    expect(program.sourceMap.has(lines.indexOf(autorender) + 1)).toBe(false);
+    expect(program.source).not.toContain('screen.render()');
+    for (const [i, code] of ['cyberpi.screen.set_pixel(', 'zeichne_form("Linie"'].entries()) {
+      const line = lines.findIndex(line => line.includes(code)) + 1;
+      expect(program.sourceMap.get(line)?.blockId).toBe('draw' + i);
+    }
+    const active: string[][] = [];
+    const result = await run(program.source, 'empty', 60, undefined, frame => {
+      active.push(executingBlocks(program, frame.executionLocations));
+    });
+    expect(result.status, result.message).toBe('finished');
+    expect(active).toContainEqual(['wait0', 'wait1']);
+  } finally { workspace.dispose(); }
+});
+
+it('initialises an event-only drawing program and ignores disconnected graphics', async () => {
+  const workspace = new Blockly.Workspace();
+  try {
+    const right = workspace.newBlock('robot_joystick');
+    right.setFieldValue('right', 'KEY');
+    const pixel = workspace.newBlock('robot_pixel');
+    expect(generatePython(workspace).source).not.toContain(autorender);
+    right.nextConnection!.connect(pixel.previousConnection!);
+    const { source } = generatePython(workspace);
+    expect(source.split(autorender)).toHaveLength(2);
+    expect(source.indexOf(autorender)).toBeLessThan(source.indexOf('@event.is_press'));
+    let tick = 0;
+    const result = await run(source, 'empty', 8, () => ++tick === 3 ? 32 : 0);
+    expect(result.screen!.pixels[0]).toBe(0xffffff);
+  } finally { workspace.dispose(); }
+});
+
+it('leaves text, LED, chart, table, colour and read-only programs alone', () => {
+  const program = generate(
+    input('robot_console').block, input('robot_display').block, input('robot_led_color').block,
+    input('robot_line_add').block, input('robot_bar_add').block, input('robot_cell').block,
+    print(input('robot_pen_x')), print(input('robot_pixel_value')), print(input('robot_rgb')),
+  );
+  expect(program.source).not.toContain(autorender);
+});
+
+it('respects manual Blockly frame boundaries and an explicit later return to automatic mode', async () => {
+  const mode = (MODE: string) => input('robot_auto', { MODE }).block;
+  const fill = (NAME: string) => input('robot_fill', {}, { COLOR: input('robot_paint', { NAME }) }).block;
+  const wait = input('robot_wait', {}, { SECONDS: number(0.1) }).block;
+  const { source } = generate(mode('off'), fill('red'), wait, input('robot_render').block,
+    fill('green'), wait, mode('on'), wait, fill('blue'), wait);
+  expect(source.split('\n').filter(line => line.includes('cyberpi.screen.'))).toEqual([
+    autorender, '    cyberpi.screen.disable_autorender()', '    cyberpi.screen.render()', '    ' + autorender,
+  ]);
+  const frames: number[] = [];
+  const result = await run(source, 'empty', 60, undefined, frame => {
+    if (frame.screen?.pixels) frames.push(frame.screen.pixels[0]);
+  });
+  expect(result.status, result.message).toBe('finished');
+  expect(frames).toEqual([0xff0000, 0x00ff00, 0x0000ff]);
+});

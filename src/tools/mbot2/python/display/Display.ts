@@ -127,8 +127,10 @@ export class Display {
   private power = true;
   private brightness = 100;
   private rotation = 0;
-  private auto = true;
+  private mode: 'default' | 'automatic' | 'manual' = 'default';
+  private interactive = false;
   private dirty = false;
+  private refreshRequested = false;
   private pending?: ScreenFrame;
   private manualSurface?: Surface;
   private published?: ScreenFrame;
@@ -153,7 +155,23 @@ export class Display {
   setPixel(x: number, y: number, color: number) {
     if (this.background.get(x, y) === color) return;
     this.background.set(x, y, color);
+    this.changed('pixel');
+  }
+
+  // The first wait for input separates startup from later joystick drawing.
+  // This is a conservative approximation only for programs without a mode.
+  beginInteraction() {
+    this.interactive = true;
+  }
+
+  private changed(operation: string) {
     this.dirty = true;
+    if (this.mode === 'manual') return;
+    if (this.mode === 'default') {
+      if (operation === 'sprite') return;
+      if (this.interactive && (operation === 'pen' || operation === 'wipe')) return;
+    }
+    this.refreshRequested = true;
   }
 
   private compose(target = new Surface()): ScreenFrame {
@@ -179,8 +197,9 @@ export class Display {
   // At most one immutable update per simulation tick. In manual mode a render
   // freezes the current picture even if drawing continues in the same slice.
   takeFrame(): ScreenUpdate | undefined {
-    const frame = this.auto && this.dirty ? this.compose() : this.pending;
-    if (this.auto) this.dirty = false;
+    const frame = this.refreshRequested ? this.compose() : this.pending;
+    if (this.refreshRequested) this.dirty = false;
+    this.refreshRequested = false;
     this.pending = undefined;
     this.manualSurface = undefined;
     if (!frame) return;
@@ -209,11 +228,12 @@ export class Display {
     if (op === 'sprite' && args.length < 4) return;
     switch (op) {
       case 'auto':
-        if (!a && this.auto && this.dirty) this.commit();
-        this.auto = !!a;
+        if (!a && this.refreshRequested) this.commit();
+        this.mode = a ? 'automatic' : 'manual';
+        this.refreshRequested = !!a && this.dirty;
         return;
       case 'render':
-        if (!this.auto && this.dirty) this.commit();
+        if (this.dirty) this.commit();
         return;
       case 'clear':
         this.labels.clear();
@@ -256,7 +276,7 @@ export class Display {
       case 'sprite': this.sprite(args, text); break;
       default: return;
     }
-    this.dirty = true;
+    this.changed(op);
   }
 
   private commit() {
@@ -264,6 +284,7 @@ export class Display {
     this.manualSurface ??= new Surface();
     this.pending = this.compose(this.manualSurface);
     this.dirty = false;
+    this.refreshRequested = false;
   }
 
   private sprite([id, stroke, weight, fill, ...points]: number[], action: string) {

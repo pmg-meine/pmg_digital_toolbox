@@ -85,8 +85,11 @@ it.each(['native', 'broker'])('sends canonical Blockly source through the %s tra
     Blockly.serialization.workspaces.load(examples.distance.state, workspace);
     workspace.getBlocksByType('text', false)[0].setFieldValue('  Größe 💡  ', 'TEXT');
     workspace.newBlock('robot_start');
-    workspace.newBlock('robot_joystick').setFieldValue('up', 'KEY');
+    const joystick = workspace.newBlock('robot_joystick');
+    joystick.setFieldValue('up', 'KEY');
+    joystick.nextConnection!.connect(workspace.newBlock('robot_pen_clear').previousConnection!);
     const { source } = generatePython(workspace);
+    expect(source).toContain('cyberpi.screen.enable_autorender()');
     expect(source).toContain('def on_start_2():');
     expect(source).toContain('@event.is_press("up")');
     const program = snapshot(session.read().connection!, 'Blockly', () => source);

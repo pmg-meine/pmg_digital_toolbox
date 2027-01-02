@@ -51,15 +51,52 @@ Löschen der CyberPi-Konsole lässt den Verlauf im Browser bestehen.
 Das Fenster zeigt ausschließlich die Simulation. Die Ausgabe eines verbundenen
 Roboters hat eine eigene Quelle in der Programmausgabe.
 
+## Wann erscheint die Zeichnung?
+
+In Blockly kannst du direkt loszeichnen. Für Pixel, Hintergrund, Formen und
+Stiftzeichnungen setzt Blockly einmal `cyberpi.screen.enable_autorender()`
+vor alle Ereignisstapel. Damit wird auch eine Bewegung mit dem Joystick
+sichtbar. Bereits gespeicherte Projekte erhalten die Zeile bei der nächsten
+Übersetzung. In einem früher exportierten Python-Programm kannst du sie
+direkt nach den Importen einfügen. Für reine Textausgabe, LEDs, Diagramme,
+Tabellen und das Auslesen von Farben ist die Zeile in Blockly entbehrlich.
+
+Für eine Animation möchtest du oft erst das fertige Bild zeigen. Wähle
+unter **Zeichnen** einmal **Automatisch aktualisieren → aus**. Zeichne
+alle Teile des Bildes und füge **Aktualisiere Display** ein. Erst dann
+erscheint das Bild. Mit **Automatisch aktualisieren → ein** schaltest du
+die Automatik wieder ein. Alle Stapel teilen sich diese Einstellung.
+
+```python
+import cyberpi, time
+
+bild = cyberpi.screen
+bild.disable_autorender()
+for x in range(128):
+    bild.fill(0, 0, 0)
+    bild.set_pixel(x, 64, 0, 220, 255)
+    bild.render()
+    time.sleep(0.03)
+bild.enable_autorender()
+```
+
+So wandert ein Punkt über den Bildschirm. Die leere Fläche zwischen Löschen
+und Zeichnen bleibt unsichtbar.
+
 ## Belege und Grenzen
 
 Referenz ist die in der Aufgabenbeschreibung untersuchte ESP32-Firmware
 `44.01.008-13-g6cc07873-dirty` vom 21.09.2022. Die gemeldete Introspektion
-bestätigt die aufgeführten Methodennamen. Ausgeführt wurden laut Gerätebericht
-der Konstruktor `cyberpi.sprite()` und der Identitätstest
-`cyberpi.screen is cyberpi.background`. Eigene Messungen an einem Gerät
-stehen aus. Eine vorhandene Methode allein belegt keine Aufrufsignatur.
+bestätigt die aufgeführten Methodennamen. Eine vorhandene Methode allein
+belegt keine Aufrufsignatur.
 
+- **G** steht für den [Gerätetest des Projektleiters](https://github.com/pmg-meine/pmg_digital_toolbox/issues/83#issuecomment-8295834992).
+  Der Joystick änderte die Stiftposition und die Zeichnung im Speicher.
+  Das Display zeigte die neue Linie erst nach `cyberpi.screen.render()`
+  zuverlässig an. Einmaliges `cyberpi.screen.enable_autorender()` im
+  Startstapel machte auch spätere Joystick-Bewegungen sichtbar. Der frühere
+  Gerätebericht bestätigt außerdem `cyberpi.sprite()` und die Identität
+  `cyberpi.screen is cyberpi.background`. Eigene Gerätemessungen stehen aus.
 - **D** steht für dokumentierte Aufrufe aus dem [Makeblock-API-Handbuch, S. 19–26](https://www.lbotics.at/images/mbot2/files/mBot2_API_cyberpi.pdf#page=19)
   und dem [CyberPi-Lehrbuch, S. 51–63](https://wro.hu/wp-content/uploads/2025/10/Kreativ_robotika_CyberPi.pdf#page=51).
   Die [CyberPi-Erweiterung für mBlock](https://storage-eu.mblock.cc/ext-eu/extlist/prod/extract/1991332745845940224/e4e57148-ca78-42af-ac0f-ccec7c941b9d/cyberpi/index.js)
@@ -69,6 +106,26 @@ stehen aus. Eine vorhandene Methode allein belegt keine Aufrufsignatur.
   Das gilt auch für entsprechende Blöcke, besonders Pixel, Helligkeit und
   erweiterte Diagrammeinstellungen. Die Tabelle beschreibt das simulierte
   Verhalten. Die Geräteskripte unten prüfen die offenen Annahmen.
+
+### Ohne ausdrückliche Moduswahl
+
+Der Gerätetest belegt keinen einheitlichen Einschaltzustand aller Funktionen.
+Der Simulator unterscheidet daher im Standardmodus die folgenden Fälle.
+
+| Änderung | Löst im Simulator eine Aktualisierung aus? | Grundlage |
+| --- | --- | --- |
+| Text, Konsole, Diagramm oder Tabelle | Ja, auch in Ereignisstapeln | Bisheriges Verhalten und Beispiele im API-Handbuch. Gerätestart prüfen. |
+| Stift beim Programmstart | Ja, bis alle Stapel erstmals auf Eingaben warten | Annäherung an die Zeichenbeispiele im Lehrbuch, S. 56–58 |
+| Stift nach dieser ersten Wartephase | Nein. Die Änderung bleibt bis zur nächsten Aktualisierung im Speicher. | G für den Joystick, Zeitpunkt des Übergangs im Simulator angenähert |
+| Pixel und Hintergrund | Ja | Bisheriges Verhalten. Auf dem Gerät kann eine zusätzliche Aktualisierung nötig sein. |
+| Sprite allein | Nein | [Lehrbuch, S. 60](https://wro.hu/wp-content/uploads/2025/10/Kreativ_robotika_CyberPi.pdf#page=60). Startmodus auf der Zielfirmware prüfen. |
+
+Ein Bild enthält immer alle Ebenen. Auch ein neuer Text kann dadurch eine
+wartende Zeichnung sichtbar machen. Der Simulator erkennt die erste
+Wartephase am gemeinsamen Zustand „Warte auf Ereignis“. Läuft ein Stapel
+dauerhaft, tritt diese Phase unter Umständen nie ein. Für verlässliches
+Verhalten in parallelen Programmen den Modus beim Start ausdrücklich wählen.
+Dann gilt er unabhängig vom Wartezustand für alle Ebenen.
 
 ## Kompatibilitätsmatrix
 
@@ -101,10 +158,12 @@ Kantenglättung und Umbruch können vom Gerät abweichen.
 | `screen.fill(farbe)`, `background.fill(farbe)` | Färbt die Hintergrundebene. Auf dem Gerät kann erst eine Skizze oder Aktualisierung die Farbe sichtbar machen. | D |
 | `screen.set_background_color(farbe)`, `get_background_color()`, `clean()` | Setzen, als RGB-int lesen oder Fläche in der gespeicherten Farbe löschen. Anfangs schwarz. | I |
 | `screen.set_pixel(x,y,farbe)`, `get_color(x,y)`, `get_background_pixel(x,y)`, `is_color(x,y,farbe)` | 0–127. Lesen liefert RGB-int für die Grafik bzw. nur den Hintergrund. Außerhalb −1, Schreiben wirkungslos. Vergleich liefert bool. Ohne Text, Diagramme, Helligkeit oder Drehung. | I |
-| `screen.disable_autorender()`, `enable_autorender()`, `render()` | Automatik aus/ein oder aktuelles Bild festhalten. Der Simulator startet für alle Ebenen automatisch. Auf dem Gerät Sprites ausdrücklich rendern. | D, Startmodus prüfen |
+| `screen.enable_autorender()` | Automatisch aktualisieren. Im Simulator werden auch ausstehende Änderungen sichtbar. | G beim Start mit nachfolgenden Joystick-Zeichnungen, D |
+| `screen.disable_autorender()` | Weitere Änderungen bis zum nächsten `render()` oder Wiedereinschalten sammeln. | D, Umfang am Gerät prüfen |
+| `screen.render()` | Aktuelles Bild festhalten, ohne den Modus zu wechseln. | G für ausstehende Stiftspuren, D |
 | `sketch.start()`, `end()`, `clear()` | Stift senken, anheben, Spuren löschen. Anfangs oben bei (64,64), weiß, Breite und Geschwindigkeit 1. | D |
 | `sketch.set_speed(speed)`, `set_size(size)`, `set_color(farbe)` | Geschwindigkeit und Breite 1–10. Langsame Bewegung gibt zwischen Teilschritten die Ausführung frei. 10 zeichnet direkt. Keine Kalibrierung der Dauer. | D |
-| `sketch.move(step)`, `move_x(step)`, `move_y(step)`, `move_to(x,y)` | Pixel in Blickrichtung, entlang einer Achse oder zu einem Ziel. Nur sichtbare Teile werden gezeichnet. | D |
+| `sketch.move(step)`, `move_x(step)`, `move_y(step)`, `move_to(x,y)` | Pixel in Blickrichtung, entlang einer Achse oder zu einem Ziel. Nur sichtbare Teile werden gezeichnet. | D, G für `move_y(-24)` beim Start und `move_x(8)` per Joystick |
 | `sketch.cw(angle)`, `ccw(angle)`, `set_angle(angle)` | Rechts, links, absolut. 0° oben, 90° rechts als Startwert. | D |
 | `sketch.get_x()`, `get_y()`, `get_size()`, `get_angle()` | Gerundete int-Werte, Richtung 0–359°. | D |
 | `sketch.circle(radius,angle=360)` | Bogen rechts vom Stift, Radius in Pixeln. Annäherung mit bis zu 720 Segmenten. | D für zwei Argumente, Vorzeichen und Endlage prüfen |
@@ -146,10 +205,11 @@ ein wichtiger Befund zur Signatur. Bei Fehlern spätere Schritte einzeln testen.
 | [Drehung](probes/rotation.py) | `Pixel 128 128`. Text wandert im Sekundentakt durch die Ecken. Ausgangslage des Roboters notieren. |
 | [Licht](probes/brightness.py) | Soll/Ist 100, 25, 50. Nach einer Sekunde Dunkelheit ist „Licht“ wieder sichtbar. |
 | [Konsole](probes/console.py) | „Hallo Welt“ steht in einer Zeile. Lange Zeilen brechen um und scrollen. Am Schluss bleibt „Ende“ in der Ausgabe. |
-| [Pixel](probes/pixels.py) | `Alias True`, zwei rote Ecken auf Dunkelblau. An den Ecken 16711680 und True für Rot, außerhalb −1 und False. Mitte 64. Auf Tupel oder andere Farbtiefe achten. |
+| [Pixel](probes/pixels.py) | `Alias True`, zwei rote Ecken auf Dunkelblau. Ist die erste Ecke schon in den zwei Sekunden vor `render()` sichtbar? An den Ecken 16711680 und True für Rot, außerhalb −1 und False. Mitte 64. Auf Tupel oder andere Farbtiefe achten. |
 | [Aktualisierung](probes/render.py) | Rot erst nach `render()`, anschließend Grün automatisch. |
+| [Joystick](probes/joystick.py) | Nach `Start 40` rechts drücken. `Rechts 72` meldet die neue Position. A zeigt die Linie mit `render()`. B schaltet die Automatik ein. Erneut rechts drücken. Bei `Rechts 80` verlängert sich die Linie ohne A. Zum Vergleich nach Neustart mit **Zeichnen mit dem Joystick** gleich rechts drücken. |
 | [Stift](probes/sketch.py) | Start `64 64 90 1 False`, danach (84,64), nach dem Bogen (68,80) in Richtung 270°. Letzte Ausgabe prüft x außerhalb des Bildes. |
-| [Bitmap](probes/bitmap.py) | Drei vergrößerte Farbfelder und eine transparente Ecke. Die Gruppe wandert von der Mitte zu (32,32), verschwindet und erscheint wieder. |
+| [Bitmap](probes/bitmap.py) | Zwei Sekunden vor dem ersten `render()` auf sichtbare Änderungen achten. Danach drei vergrößerte Farbfelder und eine transparente Ecke. Die Gruppe wandert von der Mitte zu (32,32), verschwindet und erscheint wieder. |
 | [Sprite-Formen](probes/shapes.py) | Gelbe Konturen und blaue Flächen. Pro Methode `ok` oder Fehler. Prüfe, ob die Formen zusammen sichtbar sind und wo der Ursprung liegt. |
 | [Linien](probes/line.py) | Kurve wächst von rechts, Werte am Rand begrenzt. Ausblenden, neu skalieren und leeren. |
 | [Balken](probes/bars.py) | 26 verschieden gefärbte Werte für 25 Plätze. Danach drei Balken mit 25, 50 und 75 % Höhe. |
@@ -185,7 +245,9 @@ enthalten keine Motorbefehle.
   maximale Sprite-Flächen belegen zusammen höchstens 640 KiB an Pixeln.
   Dazu kommen das zuletzt veröffentlichte und das vorbereitete Bild sowie
   begrenzte Text- und Messwertspeicher. Es gibt keine Befehlswarteschlange.
-- `takeFrame()` fasst Änderungen pro Simulationstakt zusammen. Im manuellen
+- `dirty` kennzeichnet Änderungen im Bildspeicher. `refreshRequested` zeigt
+  an, ob sie beim nächsten `takeFrame()` veröffentlicht werden sollen.
+  `takeFrame()` fasst Änderungen pro Simulationstakt zusammen. Im manuellen
   Modus hält `render()` eine Kopie des aktuellen Zustands fest. Weitere
   Aktualisierungen im selben Takt nutzen den Puffer erneut. Bei unverändertem
   Bild entfällt die Übertragung, bei reinen Text-, Drehungs- oder
@@ -200,7 +262,12 @@ enthalten keine Motorbefehle.
   Arbeitsbereich. Eine Größenänderung skaliert nur die Ansicht. Keine neue
   Speicherung, kein Netzabruf und keine Spiegelung physischer Displays.
 - [graphics.ts](../../blockly/graphics.ts) liefert Blockdefinitionen,
-  Standardwerte und Übersetzungen. Der [Generator](../../blockly/pythonGenerator.ts)
+  Standardwerte und Übersetzungen. Neue Zeichenbefehle mit `draw(...)`
+  kennzeichnen. Beim Übersetzen sammelt Blockly die Initialisierung unter
+  einem gemeinsamen Schlüssel in `definitions_`. Lose Blöcke tragen nichts
+  dazu bei. Die Initialisierung hat keine Blockzuordnung. Explizite
+  Moduswechsel behalten ihre Stelle und ihre Zuordnung im jeweiligen Stapel.
+  Der [Generator](../../blockly/pythonGenerator.ts)
   ergänzt den [Formenhelfer](shapes.py) nur bei Bedarf einmal je Programm.
   Er zeichnet Umrisse und horizontale Fülllinien mit dokumentierten
   `sketch`-Operationen. Kreise und Ellipsen haben 48 Segmente. Der Helfer

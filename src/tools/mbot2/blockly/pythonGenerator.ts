@@ -21,6 +21,11 @@ export interface GeneratedProgram {
 class MappedGenerator extends PythonGenerator {
   readonly statements: Statement[] = [];
 
+  requireAutorender() {
+    // Blockly collects definitions once per program, before all event decorators.
+    this.definitions_.autorender = 'cyberpi.screen.enable_autorender()';
+  }
+
   handlerName(name: string) {
     return this.nameDB_!.getDistinctName(name, Names.NameType.PROCEDURE);
   }
@@ -81,6 +86,7 @@ generator.forBlock.text = block => [JSON.stringify(block.getFieldValue('TEXT')),
 for (const item of graphicBlocks) {
   const register = item.output ? reading : statement;
   register(item.type, block => {
+    if (item.draws) generator.requireAutorender();
     const args = item.inputs.map(input => {
       if (input.kind === 'choice') {
         const selected = block.getFieldValue(input.name);

@@ -5,6 +5,7 @@ export const displayExamples = {
     title: 'Hallo CyberPi',
     source: `import cyberpi
 
+cyberpi.screen.enable_autorender()
 d = cyberpi.display
 d.clear()
 cyberpi.background.fill(0, 0, 255)
@@ -21,6 +22,7 @@ d.show_label("Grüße!", 16, "bottom_mid", index=2)
     title: 'Geometrische Formen',
     source: `import cyberpi
 
+cyberpi.screen.enable_autorender()
 ${shapes}
 zeichenstil[2] = 2
 zeichne_form("Linie", 8, 10, 120, 10)
@@ -38,6 +40,7 @@ zeichne_form("Dreieck", 18, 115, 64, 70, 110, 115)
     title: 'Quadrat und Vielecke',
     source: `import cyberpi
 
+cyberpi.screen.enable_autorender()
 stift = cyberpi.sketch
 stift.set_speed(10)
 stift.set_size(2)
@@ -61,6 +64,7 @@ vieleck(6, 24)
     title: 'Farbige Spirale',
     source: `import cyberpi, time
 
+cyberpi.screen.enable_autorender()
 stift = cyberpi.sketch
 stift.set_speed(10)
 stift.set_size(2)
@@ -76,6 +80,7 @@ for laenge in range(2, 89, 2):
     title: 'Zeichnen mit dem Joystick',
     source: `import cyberpi, event
 
+cyberpi.screen.enable_autorender()
 stift = cyberpi.sketch
 stift.set_speed(10)
 stift.set_size(2)
