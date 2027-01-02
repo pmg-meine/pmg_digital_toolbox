@@ -1,0 +1,12 @@
+[
+  ["awaitingConfirmation", "transferring"],
+  ["preparing", "executionConfirmed"],
+  ["transferring", "transferCompleted"],
+  ["finalizing", "cancelled"],
+  ["transferCompleted", "failed"],
+  ["executionUnverified", "executionConfirmed"],
+  ["cancelled", "preparing"],
+  ["failed", "restarting"],
+  ["rejected", "transferring"],
+  ["executionConfirmed", "reconnecting"]
+]

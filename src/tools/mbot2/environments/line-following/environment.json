@@ -1,0 +1,31 @@
+{
+  "version": 2,
+  "id": "line",
+  "title": "Linienparcours",
+  "width": 200,
+  "height": 150,
+  "groundTexture": "ground.svg",
+  "spawn": {
+    "x": 25,
+    "y": 75,
+    "heading": 0
+  },
+  "obstacles": [],
+  "zones": {
+    "target": {
+      "x": 150,
+      "y": 85,
+      "width": 20,
+      "height": 20
+    }
+  },
+  "goals": [
+    {
+      "type": "reach",
+      "zone": "target"
+    },
+    {
+      "type": "noCollision"
+    }
+  ]
+}

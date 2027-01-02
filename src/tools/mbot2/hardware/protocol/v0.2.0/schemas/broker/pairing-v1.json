@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pmg-meine.github.io/mbot2_protocol/0.2.0/schemas/broker/pairing-v1.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {"const": 1},
+    "type": {"const": "mbot2-pairing"},
+    "endpoint": {"$ref": "../common/types.json#/$defs/bridgeEndpoint"},
+    "sessionId": {"$ref": "../common/types.json#/$defs/id"},
+    "pairingToken": {"$ref": "../common/types.json#/$defs/token"},
+    "expiresIn": {"type": "integer", "minimum": 1, "maximum": 120}
+  },
+  "required": ["version", "type", "endpoint", "sessionId", "pairingToken", "expiresIn"]
+}

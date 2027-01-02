@@ -1,0 +1,21 @@
+[
+  {
+    "from": "client",
+    "to": "bridge",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": "r1",
+      "method": "bridge.hello",
+      "params": {
+        "versions": ["1.0.0"],
+        "limits": {"maxMessageBytes": 262144},
+        "component": {"name": "Toolbox", "version": "2.1", "platform": "web"}
+      }
+    }
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {"jsonrpc": "2.0", "id": "r1", "error": {"code": -32001, "message": "No common version"}}
+  }
+]

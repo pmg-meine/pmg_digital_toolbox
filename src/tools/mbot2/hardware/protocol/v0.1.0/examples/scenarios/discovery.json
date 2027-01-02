@@ -1,0 +1,174 @@
+[
+  {
+    "from": "client",
+    "to": "bridge",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": "r1",
+      "method": "bridge.hello",
+      "params": {
+        "versions": ["0.1.0"],
+        "limits": {"maxMessageBytes": 262144},
+        "component": {"name": "Toolbox", "version": "2.1", "platform": "web"}
+      }
+    }
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": "r1",
+      "result": {
+        "version": "0.1.0",
+        "limits": {"maxMessageBytes": 262144},
+        "component": {"name": "Bridge", "version": "1.0", "platform": "iPadOS"},
+        "capabilities": {
+          "features": ["robot", "program.upload", "console", "robot.reconnect"],
+          "languages": ["micropython"],
+          "maxProgramBytes": 65536
+        }
+      }
+    }
+  },
+  {
+    "from": "client",
+    "to": "bridge",
+    "message": {"jsonrpc": "2.0", "id": "r3", "method": "robot.scan.start", "params": {}}
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {"jsonrpc": "2.0", "id": "r3", "result": {"scanId": "scan-1"}}
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "robot.discovered",
+      "params": {"scanId": "scan-1", "robot": {"robotId": "robot-123", "name": "mBot2-A3F2"}}
+    }
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "robot.discoveryUpdated",
+      "params": {"scanId": "scan-1", "robot": {"robotId": "robot-123", "name": "mBot2-A3F2", "rssi": -54}}
+    }
+  },
+  {
+    "from": "client",
+    "to": "bridge",
+    "message": {"jsonrpc": "2.0", "id": "r7", "method": "robot.scan.stop", "params": {"scanId": "scan-1"}}
+  },
+  {"from": "bridge", "to": "client", "message": {"jsonrpc": "2.0", "id": "r7", "result": {}}},
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "robot.scan.completed",
+      "params": {"scanId": "scan-1", "reason": "stopped"}
+    }
+  },
+  {
+    "from": "client",
+    "to": "bridge",
+    "message": {"jsonrpc": "2.0", "id": "r10", "method": "robot.connect", "params": {"robotId": "robot-123"}}
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {"jsonrpc": "2.0", "id": "r10", "result": {"robotId": "robot-123", "connectionId": "link-1"}}
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "robot.connecting",
+      "params": {"robotId": "robot-123", "connectionId": "link-1"}
+    }
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "robot.connected",
+      "params": {"robotId": "robot-123", "connectionId": "link-1"}
+    }
+  },
+  {
+    "from": "client",
+    "to": "bridge",
+    "message": {"jsonrpc": "2.0", "id": "r14", "method": "robot.getStatus", "params": {}}
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": "r14",
+      "result": {
+        "scanId": null,
+        "connection": {"robotId": "robot-123", "connectionId": "link-1", "state": "connected"}
+      }
+    }
+  },
+  {
+    "from": "client",
+    "to": "bridge",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": "r16",
+      "method": "robot.disconnect",
+      "params": {"robotId": "robot-123", "connectionId": "link-1"}
+    }
+  },
+  {"from": "bridge", "to": "client", "message": {"jsonrpc": "2.0", "id": "r16", "result": {}}},
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "robot.disconnected",
+      "params": {"robotId": "robot-123", "connectionId": "link-1", "reason": "requested", "willReconnect": false}
+    }
+  },
+  {
+    "from": "client",
+    "to": "bridge",
+    "message": {"jsonrpc": "2.0", "id": "r19", "method": "robot.connect", "params": {"robotId": "robot-123"}}
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {"jsonrpc": "2.0", "id": "r19", "result": {"robotId": "robot-123", "connectionId": "link-2"}}
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "robot.connecting",
+      "params": {"robotId": "robot-123", "connectionId": "link-2"}
+    }
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "robot.connectionFailed",
+      "params": {
+        "robotId": "robot-123",
+        "connectionId": "link-2",
+        "error": {"code": -32015, "message": "Connection timeout"}
+      }
+    }
+  }
+]

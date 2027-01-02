@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pmg-meine.github.io/mbot2_protocol/0.1.0/schemas/program/api.json",
+  "$defs": {
+    "status": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "uploadId": {"$ref": "../common/types.json#/$defs/id"},
+        "robotId": {"$ref": "../common/types.json#/$defs/id"},
+        "state": {
+          "enum": [
+            "awaitingConfirmation",
+            "preparing",
+            "transferring",
+            "finalizing",
+            "transferCompleted",
+            "restarting",
+            "reconnecting",
+            "executionConfirmed",
+            "executionUnverified",
+            "cancelled",
+            "rejected",
+            "failed"
+          ]
+        },
+        "error": {"$ref": "../common/error.json"}
+      },
+      "required": ["uploadId", "robotId", "state"],
+      "allOf": [
+        {
+          "if": {"properties": {"state": {"enum": ["rejected", "failed", "cancelled"]}}},
+          "then": {"properties": {"error": {}}, "required": ["error"]},
+          "else": {"properties": {"error": false}}
+        },
+        {
+          "if": {"properties": {"state": {"enum": ["rejected"]}}},
+          "then": {"properties": {"error": {"type": "object", "properties": {"code": {"const": -32009}}}}}
+        },
+        {
+          "if": {"properties": {"state": {"enum": ["failed"]}}},
+          "then": {"properties": {"error": {"type": "object", "properties": {"code": {"const": -32010}}}}}
+        },
+        {
+          "if": {"properties": {"state": {"enum": ["cancelled"]}}},
+          "then": {"properties": {"error": {"type": "object", "properties": {"code": {"const": -32011}}}}}
+        }
+      ]
+    },
+    "program.upload.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "uploadId": {"$ref": "../common/types.json#/$defs/id"},
+        "robotId": {"$ref": "../common/types.json#/$defs/id"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 128},
+        "language": {"const": "micropython"},
+        "source": {"type": "string", "maxLength": 1048576}
+      },
+      "required": ["uploadId", "robotId", "name", "language", "source"]
+    },
+    "program.upload.result": {"$ref": "#/$defs/status"},
+    "program.upload.cancel.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"uploadId": {"$ref": "../common/types.json#/$defs/id"}},
+      "required": ["uploadId"]
+    },
+    "program.upload.cancel.result": {"$ref": "#/$defs/status"},
+    "program.upload.getStatus.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"uploadId": {"$ref": "../common/types.json#/$defs/id"}},
+      "required": ["uploadId"]
+    },
+    "program.upload.getStatus.result": {"$ref": "#/$defs/status"},
+    "program.upload.status.params": {"$ref": "#/$defs/status"},
+    "program.upload.progress.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "uploadId": {"$ref": "../common/types.json#/$defs/id"},
+        "transferredBytes": {"type": "integer", "minimum": 0, "maximum": 1048576},
+        "totalBytes": {"type": "integer", "minimum": 0, "maximum": 1048576}
+      },
+      "required": ["uploadId", "transferredBytes", "totalBytes"]
+    }
+  }
+}

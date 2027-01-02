@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pmg-meine.github.io/mbot2_protocol/0.1.0/schemas/robot/api.json",
+  "$defs": {
+    "robot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "robotId": {"$ref": "../common/types.json#/$defs/id"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 128},
+        "rssi": {"type": "integer", "minimum": -127, "maximum": 20}
+      },
+      "required": ["robotId", "name"]
+    },
+    "connection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "robotId": {"$ref": "../common/types.json#/$defs/id"},
+        "connectionId": {"$ref": "../common/types.json#/$defs/id"}
+      },
+      "required": ["robotId", "connectionId"]
+    },
+    "discovery": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"scanId": {"$ref": "../common/types.json#/$defs/id"}, "robot": {"$ref": "#/$defs/robot"}},
+      "required": ["scanId", "robot"]
+    },
+    "robot.scan.start.params": {"$ref": "../common/types.json#/$defs/empty"},
+    "robot.scan.start.result": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"scanId": {"$ref": "../common/types.json#/$defs/id"}},
+      "required": ["scanId"]
+    },
+    "robot.scan.stop.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"scanId": {"$ref": "../common/types.json#/$defs/id"}},
+      "required": ["scanId"]
+    },
+    "robot.scan.stop.result": {"$ref": "../common/types.json#/$defs/empty"},
+    "robot.connect.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"robotId": {"$ref": "../common/types.json#/$defs/id"}},
+      "required": ["robotId"]
+    },
+    "robot.connect.result": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "robotId": {"$ref": "../common/types.json#/$defs/id"},
+        "connectionId": {"$ref": "../common/types.json#/$defs/id"}
+      },
+      "required": ["robotId", "connectionId"]
+    },
+    "robot.disconnect.params": {"$ref": "#/$defs/connection"},
+    "robot.disconnect.result": {"$ref": "../common/types.json#/$defs/empty"},
+    "robot.getStatus.params": {"$ref": "../common/types.json#/$defs/empty"},
+    "robot.getStatus.result": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scanId": {"oneOf": [{"$ref": "../common/types.json#/$defs/id"}, {"type": "null"}]},
+        "connection": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "robotId": {"$ref": "../common/types.json#/$defs/id"},
+                "connectionId": {"$ref": "../common/types.json#/$defs/id"},
+                "state": {"enum": ["connecting", "connected", "reconnecting"]}
+              },
+              "required": ["robotId", "connectionId", "state"]
+            },
+            {"type": "null"}
+          ]
+        }
+      },
+      "required": ["scanId", "connection"]
+    },
+    "robot.discovered.params": {"$ref": "#/$defs/discovery"},
+    "robot.discoveryUpdated.params": {"$ref": "#/$defs/discovery"},
+    "robot.scan.completed.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scanId": {"$ref": "../common/types.json#/$defs/id"},
+        "reason": {"enum": ["stopped", "timeout", "unavailable"]}
+      },
+      "required": ["scanId", "reason"]
+    },
+    "robot.connecting.params": {"$ref": "#/$defs/connection"},
+    "robot.connected.params": {"$ref": "#/$defs/connection"},
+    "robot.connectionFailed.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "robotId": {"$ref": "../common/types.json#/$defs/id"},
+        "connectionId": {"$ref": "../common/types.json#/$defs/id"},
+        "error": {"$ref": "../common/error.json"}
+      },
+      "required": ["robotId", "connectionId", "error"]
+    },
+    "robot.disconnected.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "robotId": {"$ref": "../common/types.json#/$defs/id"},
+        "connectionId": {"$ref": "../common/types.json#/$defs/id"},
+        "reason": {"enum": ["requested", "lost", "restart", "unavailable"]},
+        "willReconnect": {"type": "boolean"}
+      },
+      "required": ["robotId", "connectionId", "reason", "willReconnect"]
+    },
+    "robot.reconnecting.params": {"$ref": "#/$defs/connection"},
+    "robot.reconnected.params": {"$ref": "#/$defs/connection"}
+  }
+}

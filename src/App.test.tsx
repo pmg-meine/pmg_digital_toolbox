@@ -4,12 +4,15 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { HashRouter } from "react-router-dom";
 import App from "./App";
 import { tools } from "./data/tools";
+import { stubResizeObserver } from "./tools/mbot2/resizeObserverStub";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 function open(path: string, base = "/pmg_digital_toolbox/") {
+  if (path === "/werkzeuge/mbot2-simulator") stubResizeObserver();
   history.replaceState(null, "", `${base}#${path}`);
   render(
     <HashRouter>
@@ -21,6 +24,7 @@ function open(path: string, base = "/pmg_digital_toolbox/") {
 describe("toolbox routes", () => {
   it("registers all tools with unique slugs and components", () => {
     expect(tools.map((tool) => tool.slug)).toEqual([
+      "mbot2-simulator",
       "binomische-formeln",
       "normalparabel-horizontal",
       "normalparabel-verschieben",

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "type": "mbot2-pairing",
+  "endpoint": "ws://192.168.1.23:8766",
+  "sessionId": "room-7",
+  "pairingToken": "ZXhhbXBsZS1wYWlyaW5nLXRva2VuLTE",
+  "expiresIn": 120
+}

@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pmg-meine.github.io/mbot2_protocol/0.1.0/schemas/broker/api.json",
+  "$defs": {
+    "status": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {"$ref": "../common/types.json#/$defs/id"},
+        "version": {"const": "0.1.0"},
+        "graceSeconds": {"type": "integer", "minimum": 1, "maximum": 600},
+        "expiresIn": {"type": "integer", "minimum": 1, "maximum": 86400},
+        "maxMessageBytes": {"$ref": "../common/types.json#/$defs/messageBytes"},
+        "client": {"enum": ["online", "offline"]},
+        "bridge": {"enum": ["absent", "online", "offline"]}
+      },
+      "required": ["sessionId", "version", "graceSeconds", "expiresIn", "maxMessageBytes", "client", "bridge"]
+    },
+    "session.create.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"versions": {"$ref": "../common/types.json#/$defs/versions"}},
+      "required": ["versions"]
+    },
+    "session.create.result": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {"$ref": "../common/types.json#/$defs/id"},
+        "version": {"const": "0.1.0"},
+        "graceSeconds": {"type": "integer", "minimum": 1, "maximum": 600},
+        "expiresIn": {"type": "integer", "minimum": 1, "maximum": 86400},
+        "maxMessageBytes": {"$ref": "../common/types.json#/$defs/messageBytes"},
+        "resumeToken": {"$ref": "../common/types.json#/$defs/token"},
+        "pairing": {"$ref": "pairing-v1.json"}
+      },
+      "required": ["sessionId", "version", "graceSeconds", "expiresIn", "maxMessageBytes", "resumeToken", "pairing"]
+    },
+    "session.pairing.renew.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"sessionId": {"$ref": "../common/types.json#/$defs/id"}},
+      "required": ["sessionId"]
+    },
+    "session.pairing.renew.result": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"pairing": {"$ref": "pairing-v1.json"}},
+      "required": ["pairing"]
+    },
+    "session.join.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "versions": {"$ref": "../common/types.json#/$defs/versions"},
+        "sessionId": {"$ref": "../common/types.json#/$defs/id"},
+        "pairingToken": {"$ref": "../common/types.json#/$defs/token"}
+      },
+      "required": ["versions", "sessionId", "pairingToken"]
+    },
+    "session.join.result": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {"$ref": "../common/types.json#/$defs/id"},
+        "version": {"const": "0.1.0"},
+        "graceSeconds": {"type": "integer", "minimum": 1, "maximum": 600},
+        "expiresIn": {"type": "integer", "minimum": 1, "maximum": 86400},
+        "maxMessageBytes": {"$ref": "../common/types.json#/$defs/messageBytes"},
+        "resumeToken": {"$ref": "../common/types.json#/$defs/token"}
+      },
+      "required": ["sessionId", "version", "graceSeconds", "expiresIn", "maxMessageBytes", "resumeToken"]
+    },
+    "session.resume.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "versions": {"$ref": "../common/types.json#/$defs/versions"},
+        "sessionId": {"$ref": "../common/types.json#/$defs/id"},
+        "role": {"enum": ["client", "bridge"]},
+        "resumeToken": {"$ref": "../common/types.json#/$defs/token"}
+      },
+      "required": ["versions", "sessionId", "role", "resumeToken"]
+    },
+    "session.resume.result": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {"$ref": "../common/types.json#/$defs/id"},
+        "version": {"const": "0.1.0"},
+        "graceSeconds": {"type": "integer", "minimum": 1, "maximum": 600},
+        "expiresIn": {"type": "integer", "minimum": 1, "maximum": 86400},
+        "maxMessageBytes": {"$ref": "../common/types.json#/$defs/messageBytes"},
+        "resumeToken": {"$ref": "../common/types.json#/$defs/token"}
+      },
+      "required": ["sessionId", "version", "graceSeconds", "expiresIn", "maxMessageBytes", "resumeToken"]
+    },
+    "session.leave.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"sessionId": {"$ref": "../common/types.json#/$defs/id"}},
+      "required": ["sessionId"]
+    },
+    "session.leave.result": {"$ref": "../common/types.json#/$defs/empty"},
+    "session.close.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"sessionId": {"$ref": "../common/types.json#/$defs/id"}},
+      "required": ["sessionId"]
+    },
+    "session.close.result": {"$ref": "../common/types.json#/$defs/empty"},
+    "session.getStatus.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"sessionId": {"$ref": "../common/types.json#/$defs/id"}},
+      "required": ["sessionId"]
+    },
+    "session.getStatus.result": {"$ref": "#/$defs/status"},
+    "session.participantChanged.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {"$ref": "../common/types.json#/$defs/id"},
+        "role": {"enum": ["client", "bridge"]},
+        "state": {"enum": ["joined", "offline", "resumed", "left"]}
+      },
+      "required": ["sessionId", "role", "state"]
+    },
+    "session.closed.params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {"$ref": "../common/types.json#/$defs/id"},
+        "reason": {"enum": ["closed", "expired", "graceElapsed", "clientLeft"]}
+      },
+      "required": ["sessionId", "reason"]
+    }
+  }
+}

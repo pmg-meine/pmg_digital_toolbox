@@ -1,0 +1,100 @@
+[
+  {
+    "from": "client",
+    "to": "bridge",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": "r1",
+      "method": "bridge.hello",
+      "params": {
+        "versions": ["0.1.0", "0.2.0"],
+        "limits": {"maxMessageBytes": 262144},
+        "component": {"name": "Toolbox", "version": "2.1", "platform": "web"}
+      }
+    }
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": "r1",
+      "result": {
+        "version": "0.1.0",
+        "limits": {"maxMessageBytes": 262144},
+        "component": {"name": "Bridge", "version": "1.0", "platform": "iPadOS"},
+        "capabilities": {
+          "features": ["robot", "program.upload", "console", "robot.reconnect"],
+          "languages": ["micropython"],
+          "maxProgramBytes": 65536
+        }
+      }
+    }
+  },
+  {
+    "from": "client",
+    "to": "bridge",
+    "message": {"jsonrpc": "2.0", "id": "r3", "method": "bridge.getCapabilities", "params": {}}
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": "r3",
+      "result": {
+        "features": ["robot", "program.upload", "console", "robot.reconnect"],
+        "languages": ["micropython"],
+        "maxProgramBytes": 65536
+      }
+    }
+  },
+  {
+    "from": "client",
+    "to": "bridge",
+    "message": {"jsonrpc": "2.0", "id": "r5", "method": "bridge.getStatus", "params": {}}
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": "r5",
+      "result": {"availability": "unavailable", "permission": "undetermined", "bluetooth": "off"}
+    }
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {"jsonrpc": "2.0", "method": "bridge.permissionChanged", "params": {"permission": "granted"}}
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {"jsonrpc": "2.0", "method": "bridge.bluetoothChanged", "params": {"bluetooth": "ready"}}
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {"jsonrpc": "2.0", "method": "bridge.availabilityChanged", "params": {"availability": "available"}}
+  },
+  {
+    "from": "bridge",
+    "to": "client",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "bridge.capabilitiesChanged",
+      "params": {
+        "features": ["robot", "program.upload", "console", "robot.reconnect"],
+        "languages": ["micropython"],
+        "maxProgramBytes": 32768
+      }
+    }
+  },
+  {
+    "from": "client",
+    "to": "bridge",
+    "message": {"jsonrpc": "2.0", "id": "r11", "method": "bridge.ping", "params": {}}
+  },
+  {"from": "bridge", "to": "client", "message": {"jsonrpc": "2.0", "id": "r11", "result": {}}}
+]
