@@ -1,3 +1,4 @@
+import { OutputHistory } from '../OutputHistory';
 import type { Chunk } from './protocol/api';
 import { bytes } from './protocol/wire';
 
@@ -6,6 +7,7 @@ const time = () => new Date().toLocaleTimeString('de-DE');
 const maxPending = 65536;
 
 export class ConsoleBuffer {
+  timestamps = true;
   clearedThrough = 0;
   simulationTimes: string[] = [];
   private count = 0;
@@ -27,10 +29,19 @@ export class ConsoleBuffer {
   private size = 0;
   private dropped = 0;
   private partial = new Map<string, Entry>();
-  private lines: Entry[] = [];
+  private history = new OutputHistory<Entry>(line => line.text);
+  private systemDiscarded = 0;
   private system: Entry[] = [];
   private listeners = new Set<() => void>();
-  private snapshot = { lines: this.lines, system: this.system };
+  private snapshot = this.getSnapshot();
+
+  private getSnapshot() {
+    return {
+      lines: this.history.snapshot(), discarded: this.history.discarded,
+      system: this.system, systemDiscarded: this.systemDiscarded,
+    };
+  }
+
   read = () => this.snapshot;
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -38,6 +49,7 @@ export class ConsoleBuffer {
   };
 
   log(text: string) {
+    if (this.system.length === 100) this.systemDiscarded++;
     this.system = [...this.system.slice(-99), { time: time(), text }];
     this.schedule();
   }
@@ -64,28 +76,24 @@ export class ConsoleBuffer {
     clearTimeout(this.timer);
     this.timer = undefined;
     const now = time();
-    const lines = [...this.lines];
     for (const { text, stream = '', droppedBytes } of this.pending) {
       const lost = this.dropped + droppedBytes;
       if (lost) {
-        lines.push({ time: now, text: '[' + lost + ' Byte fehlen]\n' });
+        this.history.append({ time: now, text: '[' + lost + ' Byte fehlen]\n' });
         this.partial.clear();
         this.dropped = 0;
       }
       for (const part of text.match(/[^\n]*\n|[^\n]+$/g) ?? []) {
         const previous = this.partial.get(stream);
         const line = { time: previous?.time ?? now, text: ((previous?.text ?? '') + part).slice(-4096), stream };
-        const index = previous ? lines.lastIndexOf(previous) : -1;
-        if (index >= 0) lines[index] = line;
-        else lines.push(line);
+        this.history.append(line, previous);
         if (part.endsWith('\n')) this.partial.delete(stream);
         else this.partial.set(stream, line);
       }
     }
     this.pending = [];
     this.size = 0;
-    this.lines = lines.slice(-200);
-    this.snapshot = { lines: this.lines, system: this.system };
+    this.snapshot = this.getSnapshot();
     for (const listener of this.listeners) listener();
   }
 
@@ -95,10 +103,13 @@ export class ConsoleBuffer {
   }
 
   clear(system: boolean) {
-    if (system) this.system = [];
-    else {
+    if (system) {
+      this.system = [];
+      this.systemDiscarded = 0;
+    } else {
       this.pending = [];
-      this.lines = [];
+      this.size = 0;
+      this.history = new OutputHistory<Entry>(line => line.text);
       this.partial.clear();
       this.dropped = 0;
     }

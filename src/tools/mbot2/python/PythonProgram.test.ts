@@ -89,15 +89,15 @@ it('bounds console history across frames, clears locations on completion and res
     current!.onmessage!({ data: {
       status: i < 100 ? 'running' : 'finished', message: '', motors: [10, 0],
       executionLocations: i < 100 ? [{ filename: 'main.py', line: 1 }] : [],
-      resets: [], panel: emptyPanel, output: [String(i)],
+      resets: [], panel: emptyPanel, output: Array.from({ length: 50 }, (_, j) => String(i * 50 + j)),
     } });
     program.tick(api);
   }
   expect(current!.terminate).toHaveBeenCalledOnce();
   expect(api.snapshot().left).toBe(0);
   expect(report).toHaveBeenLastCalledWith(expect.objectContaining({
-    status: 'finished', executionLocations: [], outputCount: 101,
-    output: Array.from({ length: 100 }, (_, i) => String(i + 1)),
+    status: 'finished', executionLocations: [], outputCount: 5050,
+    output: Array.from({ length: 5000 }, (_, i) => String(i + 50)),
   }));
   program.start('pass', api);
   expect(report.mock.calls.at(-1)![0].output).toBeUndefined();

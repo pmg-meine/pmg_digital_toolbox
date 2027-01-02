@@ -213,7 +213,8 @@ it('batches and bounds monitor-only output and ignores stale subscriptions and l
   expect(hardware.output.read().lines[0].text).toBe('<b>Wert</b>\n');
   print('x\n'.repeat(1000));
   await advance(150);
-  expect(hardware.output.read().lines.length).toBeLessThanOrEqual(200);
+  expect(hardware.output.read().lines.filter(line => line.text === 'x\n')).toHaveLength(1000);
+  expect(hardware.output.read().discarded).toBe(0);
   await hardware.monitor();
   hardware.output.clear(false);
   print('late');

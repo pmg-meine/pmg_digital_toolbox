@@ -224,7 +224,7 @@ it('keeps Blockly execution and workspace intact while switching views', async (
   fireEvent.click(screen.getByRole('button', { name: 'Simulation fortsetzen' }));
   act(() => { vi.advanceTimersByTime(500); });
   expect(screen.getByText('Programm beendet.')).toBeTruthy();
-  expect(screen.getByText('Startwert')).toBeTruthy();
+  expect(screen.getByText(/^\[\d{2}:\d{2}:\d{2}\] Startwert$/)).toBeTruthy();
   expect(screen.getByText('0.5 s')).toBeTruthy();
   click('Messwerte');
   expect(screen.getByText('150° / 150°')).toBeTruthy();
@@ -343,7 +343,7 @@ it('overlays recent prints only in window fullscreen and keeps console history a
   expect(screen.queryByText('Startwert')).toBeNull();
   click('Vollbild im Simulationsfenster verlassen');
   click('Programmausgabe');
-  expect(screen.getByText('Startwert')).toBeTruthy();
+  expect(screen.getByText(/^\[\d{2}:\d{2}:\d{2}\] Startwert$/)).toBeTruthy();
 });
 
 it('expires floating lines independently after three seconds even when paused or the log rolls over', () => {

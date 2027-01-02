@@ -13,6 +13,7 @@ export interface Frame {
   resets: number[];
   panel: PanelState;
   output: string[];
+  discardedLines?: number;
   status: 'running' | 'finished' | 'error';
   message: string;
   errorType?: string;

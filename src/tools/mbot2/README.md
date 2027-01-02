@@ -162,7 +162,8 @@ in the real VM. Both editors share the CyberPi panel.
   See [the port and scheduling notes](python/README.md#ereignisse-im-interpreter)
   for limits and differences from the device.
 - **Aussehen → gib aus** uses MicroPython `print`. **Programmausgabe** retains
-  the last 100 lines of up to 512 characters until reset or a new run.
+  up to 5,000 simulation lines of 512 characters each, limited to 2 MiB of
+  UTF-8 text including newlines, until reset or a new run.
 - `blockly/serialization.ts` uses Blockly JSON serialization inside a version 1
   wrapper. Imports are bounded to 500 KB and 1,000 supported blocks, validated
   in a temporary workspace and never run automatically. The editor initially
@@ -258,7 +259,7 @@ bottom of the window. Up to ten recent lines stack upwards as space permits.
 Each expires three seconds after printing, even while the program is paused
 or the window is outside fullscreen.
 Reduced motion skips the animation. The full **Programmausgabe** panel
-retains the last 100 lines independently of the overlay.
+retains its history independently of the overlay.
 
 Screenshots from the static preview in Chromium show the
 [desktop split at 1440 × 900](screenshots/desktop.png),

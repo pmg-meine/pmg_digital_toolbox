@@ -78,7 +78,8 @@
 .mbot-pair img { display: block; width: min(100%, 38dvh, 320px); margin: 12px auto 0; }
 .mbot-pair dl { text-align: left; }
 .mbot-pair dd { margin: 0 0 6px; font-family: monospace; overflow-wrap: anywhere; }
-.mbot-channel { padding: 4px 6px; flex-shrink: 0; }
+.mbot-channel { padding: 4px 6px; flex-shrink: 0; flex-wrap: wrap; }
+.mbot-output-note { padding: 0 12px 3px; font-size: 12px; color: var(--muted); }
 .mbot-channel select { min-width: 100px; }
 .mbot-channel .mbot-dropdown { margin-left: auto; }
 @container pane (max-width: 425px) {

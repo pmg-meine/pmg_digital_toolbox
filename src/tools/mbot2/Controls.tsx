@@ -3,6 +3,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 const paths = {
   settings: 'M3 7h3m4 0h11M3 17h11m4 0h3M6 4h4v6H6ZM14 14h4v6h-4Z',
   tablet: 'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2M11 18h2',
+  copy: 'M9 9h12v12H9zM15 5V3H3v12h2',
+  download: 'M12 3v12m-5-5 5 5 5-5M3 16v5h18v-5',
   upload: 'M12 16V3M6 9l6-6 6 6M3 15v5h18v-5',
   cyberpi: 'M2 5h20v14H2zM5 8h9v8H5zM17 10h2m-2 4h2',
   window: 'M2 4H22V20H2ZM11 11H19V17H11Z',

@@ -219,7 +219,8 @@ it('bounds tight nested loops and output while tracking the user line', async ()
   const result = await run('while True:\n    while True:\n        print("x" * 800)', 'empty', 3, undefined, () => {});
   expect(result.status).toBe('running');
   expect(result.executionLocations[0].line).toBeGreaterThanOrEqual(2);
-  expect(result.output).toHaveLength(300);
+  expect(result.output.length).toBeGreaterThan(300);
+  expect(result.output.length).toBeLessThanOrEqual(3 * Math.floor(2 * 1024 * 1024 / 513));
   expect(result.output.every(line => line.length === 512)).toBe(true);
 });
 

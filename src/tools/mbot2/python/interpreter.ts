@@ -1,3 +1,4 @@
+import { simulationHistory } from '../OutputHistory';
 import init from './runtime/micropython.mjs';
 import time from './firmware/time.py?raw';
 import mbot2 from './firmware/mbot2.py?raw';
@@ -40,18 +41,18 @@ export async function runMicroPython(source: string, initial: number[],
   pins[26] = pins[4];
   let yawOffset = 0;
   let resets: number[] = [];
-  let output: string[] = [];
+  let output = simulationHistory();
   let partial = '';
   let trace = '';
   const panel = { display: '', leds: [...emptyPanel.leds] };
   const decoder = new TextDecoder();
 
   function frame(status: Frame['status'], message = '', lines: ArrayLike<number> = []): Frame {
-    if (status !== 'running' && partial) output.push(partial);
+    if (status !== 'running' && partial) output.append(partial);
     return { status, message,
       executionLocations: Array.from(lines).filter(line => line > 0).map(line => ({ filename: 'main.py', line })),
       motors: [pins[0], pins[1]], resets, panel: { ...panel, leds: [...panel.leds] },
-      output: output.slice(-100) };
+      output: output.snapshot(), discardedLines: output.discarded };
   }
 
   if (source.includes('\0') || new TextEncoder().encode(source).length > sourceLimit) {
@@ -69,7 +70,7 @@ export async function runMicroPython(source: string, initial: number[],
       next[26] = next[4] + yawOffset;
       pins = next;
       resets = [];
-      output = [];
+      output = simulationHistory();
     },
     readInput(pin) { return pins[pin] ?? 0; },
     writeOutput(pin, value) {
@@ -94,10 +95,7 @@ export async function runMicroPython(source: string, initial: number[],
         const lines = text.replaceAll('\r', '').split('\n');
         lines[0] = partial + lines[0];
         partial = lines.pop()!.slice(0, 512);
-        for (const line of lines.slice(-100)) {
-          if (output.length === 100) output.shift();
-          output.push(line.slice(0, 512));
-        }
+        for (const line of lines) output.append(line.slice(0, 512));
       }
     },
   });
