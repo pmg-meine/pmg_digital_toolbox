@@ -4,7 +4,7 @@ const { readFile } = require('node:fs/promises');
 const playwright = require('playwright');
 const base = process.env.PREVIEW_URL || 'http://127.0.0.1:4173/pmg_digital_toolbox/';
 const viewports = [[1920, 1080], [1440, 900], [1366, 768], [1024, 768], [768, 1024]];
-const groups = ['Bewegung', 'Aussehen', 'Ereignisse', 'Steuerung', 'Sensoren', 'Operatoren', 'Variablen'];
+const groups = ['Bewegung', 'Aussehen', 'Ereignisse', 'Steuerung', 'Sensoren', 'Operatoren', 'Display', 'Zeichnen', 'Zeichenstift', 'Diagramme', 'Variablen'];
 const canvas = '.blocklyWorkspace > .blocklyBlockCanvas';
 const frame = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 const button = (page, name) => page.getByRole('button', { name, exact: true });
@@ -20,7 +20,7 @@ async function screenshot(page, name) {
 async function layouts(page) {
   const examples = await page.getByLabel('Beispiele', { exact: true }).locator('option:enabled')
     .evaluateAll(options => options.map(option => option.value));
-  assert.equal(examples.length, 11);
+  assert.equal(examples.length, 18);
   for (const [width, height] of viewports) {
     await page.setViewportSize({ width, height });
     await frame(page);
@@ -50,7 +50,7 @@ async function palettes(page) {
   const sidebar = page.locator('.blocklyToolboxCategoryLabel');
   assert.deepEqual(await sidebar.allTextContents(), groups);
   const flyout = page.locator('.blocklyFlyout:visible').first();
-  const ids = ['motion', 'looks', 'events', 'control', 'sensing', 'operators', 'variables'];
+  const ids = ['motion', 'looks', 'events', 'control', 'sensing', 'operators', 'display', 'drawing', 'pen', 'charts', 'variables'];
   for (const [i, name] of groups.entries()) {
     if (name === 'Variablen') await select(page, 'counter');
     await category(page, name).click();

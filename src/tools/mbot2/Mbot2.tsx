@@ -277,8 +277,9 @@ export default function Mbot2() {
           </Suspense>
         </div>}
       </>}
-      output={visible => <Output visible={visible} programming={isProgram}
-        cyberPi={isProgram ? { state: panel, onButton: python.button, running } : undefined}
+      cyberPi={isProgram ? { state: panel, onButton: python.button, running } : undefined}
+      output={(visible, slot) => <Output visible={visible} programming={isProgram}
+        cyberPi={isProgram ? slot : undefined}
         feedback={feedback} environment={environments[scenario]}
         onScenarioChange={index => {
           setScenario(index);

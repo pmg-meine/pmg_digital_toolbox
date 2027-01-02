@@ -125,7 +125,9 @@ this pair by its serialized state, including block IDs. Preview, **Im Editor
 use the same text. Editing the copy in the text editor leaves the blocks intact.
 To add a block, register its inputs, toolbox entry and MicroPython mapping,
 check the [firmware coverage](python/README.md) and test the generated program
-in the real VM. Both editors share the CyberPi panel.
+in the real VM. Both editors share the [CyberPi display and controls](python/display/README.md).
+The window moves and scales independently of the output. The display guide includes
+the API matrix, graphics examples, screenshots, test commands and device probes.
 
 - `PythonProgram` owns one disposable worker per start. `program.ts` describes
   status, diagnostics, output and an array of active source locations.

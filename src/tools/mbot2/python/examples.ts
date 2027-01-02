@@ -1,3 +1,5 @@
+import { displayExamples } from './display/examples';
+
 export const pythonExamples = {
   movement: {
     title: 'Geradeaus fahren',
@@ -201,4 +203,5 @@ def fahren():
         time.sleep(0.05)
 `,
   },
+  ...displayExamples,
 };

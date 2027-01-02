@@ -4,8 +4,9 @@
 2. Mit **Im Editor öffnen** übernimmst du eine Kopie. Deine Blöcke bleiben erhalten. Änderungen am Text werden nicht in Blöcke zurückübersetzt. Mit **Steuerung → MicroPython** kannst du auch direkt mit Text anfangen.
 3. Wähle **Programmausgabe**, drücke **Start** und vergleiche die Ausgabe mit dem Messwert für Ultraschall. Stoppe vor dem Bearbeiten. **Stopp** lässt den Roboter an seiner Position, **Zurücksetzen** bringt ihn zurück zum Start.
 4. Probiere das Beispiel **CyberPi bedienen**. Mit dem CyberPi-Symbol neben dem Szenario öffnest du das [Bedienfeld](../screenshots/cyberpi.png). Drücke A, B oder die Mitte des Joysticks. Während die Simulation läuft, funktionieren auch bei geschlossenem Bedienfeld die Pfeiltasten, X für die Mitte und A und B für die Tasten. Im Texteditor bleiben die Tasten für die Bearbeitung frei. Mit der Tastatur erreichst du die Tasten über Tab und betätigst sie mit der Leertaste. Im Editor verlässt du die Einrückung mit Esc, dann Tab.
-5. Probiere **Joystick-Steuerung**. Auf dem Display erscheint die gewählte Richtung. Unter **Aussehen** findest du Blöcke zum Anzeigen und Löschen von Text. **Sensoren → Ist … gedrückt?** prüft den aktuellen Zustand, auch wenn du eine Taste länger hältst.
-6. Über **Datei** kannst du eine UTF-8-Datei bis 100 kB laden oder dein Programm als **main.py** herunterladen. Die Vorschau bietet denselben Download. Speichere den Text vor dem Verlassen der Seite. Das optionale automatische Speichern in Blockly gilt nur für die Blöcke.
+5. Unter [CyberPi-Grafik](display/README.md) findest du sieben Beispiele zu Text, Farben, Stift, Diagrammen und Tabellen sowie Prüfprogramme für das Gerät. Ziehe das Fenster am Titel und ändere die Größe unten links.
+6. Probiere **Joystick-Steuerung**. Auf dem Display erscheint die gewählte Richtung. Unter **Aussehen** findest du Blöcke zum Anzeigen und Löschen von Text. **Sensoren → Ist … gedrückt?** prüft den aktuellen Zustand, auch wenn du eine Taste länger hältst.
+7. Über **Datei** kannst du eine UTF-8-Datei bis 100 kB laden oder dein Programm als **main.py** herunterladen. Die Vorschau bietet denselben Download. Speichere den Text vor dem Verlassen der Seite. Das optionale automatische Speichern in Blockly gilt nur für die Blöcke.
 
 ```python
 import event, mbot2, mbuild, time
@@ -76,10 +77,10 @@ C, M und S bezeichnen dokumentierte Schnittstellen, R eine Ableitung aus Beispie
 | time | time, ticks_ms, ticks_diff | `()`, `()`, `(end, start)` | float, int, int | s, ms, ms | P Simulationszeit ohne Kalender und Zählerüberlauf | nein |
 | eingebaut | print | `(*values, sep=" ", end="\\n")` | – | Text | R Standardausgabe, zeilenweise | nein |
 | cyberpi | console.print, println, clear | `(message)`, `(message="")`, `()` | – | Text | C Display, zusätzlich Programmausgabe | nein |
-| cyberpi | display.show_label, clear | `(message, size=16, x="center", y=None, index=0)`, `()` | – | Text | C, R, P Text pro Index, ohne Schriftgröße und Pixelposition | nein |
+| cyberpi | display.show_label, clear | `(message, size=None, x="center", y=None, index=0)`, `()` | – | Text | C, R, P [Grafik, Text und Kompatibilitätsmatrix](display/README.md) | nein |
 | cyberpi | led.on, led.off | `(r, g=0, b=0, id="all")`, `(id="all")` | – | RGB 0–255 | C, R fünf LEDs, Nummer 1–5 oder alle, auch Farbnamen | nein |
 | cyberpi | controller.is_press | `(name)` | bool | – | C A, B und Joystick | nein |
-| cyberpi u. a. | Audio, Funk, Cloud, Grafik, weitere Ereignisse und Sensoren | – | – | – | nicht unterstützt | nein |
+| cyberpi u. a. | Audio, Funk, Cloud, weitere Ereignisse und Sensoren | – | – | – | nicht unterstützt | nein |
 
 - Bei Motoren sind `1` und `"EM1"` links, `2` und `"EM2"` rechts, `"all"` beide. Vorwärts entspricht EM1 positiv und EM2 negativ. Blockly und die Messwerte verwenden für beide Räder positiv vorwärts und für Winkel positiv nach rechts. Der Generator berücksichtigt die Vorzeichen, übersetzt Farbnamen und skaliert Grau auf 0–255 zurück. Rundung, minimale Entfernung, Zeitauflösung und Zahlendarstellung können abweichen. Leistung ist auf ±100 % begrenzt. Trägheit, Schlupf und Last fehlen.
 - Es gibt je einen Sensor mit Index 1. Von links nach rechts gelten L2, L1, R1, R2 bzw. 4, 3, 2, 1. Beim Linienstatus ist L2 das höchste Bit, Hintergrund ist 1. Zwei mittlere schwarze Sensoren ergeben 9. Die drei Prüffunktionen akzeptieren auch `"any"`. Die Farberkennung nutzt Schwellwerte. Uneindeutige Farben ergeben `"unknown"`. Die Kalibrierung der echten Sensoren fehlt.

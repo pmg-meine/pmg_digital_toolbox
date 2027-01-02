@@ -1,3 +1,6 @@
+import { createPortal } from 'react-dom';
+import { Screen } from './display/Screen';
+import { useWindow } from './display/useWindow';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PanelState } from './bridge';
 import { Icon } from '../Controls';
@@ -6,6 +9,7 @@ export interface CyberPiProps {
   state: PanelState;
   onButton: (index: number, down: boolean) => void;
   running: boolean;
+  slot?: HTMLElement | null;
 }
 
 // Bit order follows the simulated CyberPi controller.
@@ -89,30 +93,47 @@ function useController(running: boolean, onButton: CyberPiProps['onButton']) {
   return { pressed, update, releasePanel };
 }
 
-export function CyberPi({ state, onButton, running }: CyberPiProps) {
+export function CyberPi({ state, onButton, running, slot }: CyberPiProps) {
   const [open, setOpen] = useState(false);
   const { pressed, update, releasePanel } = useController(running, onButton);
   const preview = !open && state.display.trim();
 
-  return <>
-    <button aria-expanded={open} aria-label="CyberPi" title="CyberPi" className="mbot-cyber-toggle"
-      onClick={() => {
-        if (open) releasePanel();
-        setOpen(!open);
-      }}><Icon name="cyberpi" />
+  const { anchor, rect, handle, maximized, maximize, reset, drag } = useWindow();
+  const expand = maximized ? 'CyberPi wiederherstellen' : 'CyberPi maximieren';
+  function close() {
+    releasePanel();
+    drag.current = null;
+    setOpen(false);
+  }
+
+  const toggle = <button aria-expanded={open} aria-label="CyberPi" title="CyberPi" className="mbot-cyber-toggle"
+      onClick={() => open ? close() : setOpen(true)}><Icon name="cyberpi" />
       {preview ? <span className="mbot-display-preview" title={state.display}>{preview}</span> : <span>CyberPi</span>}
-    </button>
-    {open && <section className="mbot-cyber" aria-label="CyberPi-Bedienfeld">
+    </button>;
+  return <>
+    <span ref={anchor} hidden />
+    {slot ? createPortal(toggle, slot) : toggle}
+    {open && <section className="mbot-cyber" aria-label="CyberPi-Bedienfeld" style={rect}>
+      <div className="mbot-cyber-header">
+        <button {...handle(false)}><Icon name="move" />CyberPi</button>
+        <button aria-label="CyberPi-Fenster zurücksetzen" title="Position und Größe zurücksetzen" onClick={reset}>
+          <Icon name="reset" />
+        </button>
+        <button aria-label={expand} title={expand} onClick={() => maximize(!maximized)}>
+          <Icon name={maximized ? 'restore' : 'expand'} />
+        </button>
+        <button aria-label="CyberPi schließen" title="Schließen" onClick={close}><Icon name="close" /></button>
+      </div>
+      <Screen frame={state.screen} text={state.display} />
       <div className="mbot-leds">
         {state.leds.map((rgb, i) => {
           const color = '#' + rgb.toString(16).padStart(6, '0');
           return <span key={i} style={{ background: color }} role="img" aria-label={`LED ${i + 1} ${color}`} />;
         })}
       </div>
-      <pre aria-label="CyberPi-Display">{state.display}</pre>
       <div className="mbot-buttons">
         {controls.map(({ label, name, key }, index) => <button key={key} aria-label={name}
-          aria-keyshortcuts={key} data-held={pressed.includes(index)}
+          title={name + ' (' + key + ')'} aria-keyshortcuts={key} data-held={pressed.includes(index)}
           onPointerDown={event => {
             event.currentTarget.setPointerCapture(event.pointerId);
             update('pointer' + event.pointerId, index);
@@ -126,7 +147,7 @@ export function CyberPi({ state, onButton, running }: CyberPiProps) {
           }}
           onBlur={() => update('focus' + index)}>{label}</button>)}
       </div>
-      <p>Pfeiltasten für die Richtung<br />X für die Mitte · A und B für die Tasten</p>
+      <button className="mbot-cyber-grip" {...handle(true)}><Icon name="resize" /></button>
     </section>}
   </>;
 }

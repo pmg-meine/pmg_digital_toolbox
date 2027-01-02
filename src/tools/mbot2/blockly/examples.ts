@@ -46,6 +46,74 @@ const lineBranches: Block = {
   extraState: { elseIfCount: 3, hasElse: true },
 };
 
+const text = (value: string) => block('text', {}, { TEXT: value });
+const paint = (name: string) => block('robot_paint', {}, { NAME: name });
+const color = (type: string, name: string) => block('robot_' + type, { COLOR: paint(name) });
+const label = (value: Block, position: string, size: number, index: number) =>
+  block('robot_label', { TEXT: value, INDEX: num(index) }, { POSITION: position, SIZE: String(size) });
+const repeat = (times: Block, body: Block) => block('controls_repeat_ext', { TIMES: times, DO: body });
+const turn = (angle: Block) => block('robot_pen_turn', { ANGLE: angle });
+const move = (n: Block) => block('robot_pen_move', { N: n });
+const to = (x: number, y: number) => block('robot_pen_to', { X: num(x), Y: num(y) });
+const speed = () => block('robot_pen_speed', { SPEED: num(10) });
+const width = () => block('robot_pen_width', { W: num(2) });
+const down = () => block('robot_pen_start');
+const math = (op: string, a: Block, b: Block) => block('math_arithmetic', { A: a, B: b }, { OP: op });
+const cell = (row: number, column: number, value: Block) =>
+  block('robot_cell', { TEXT: value, ROW: num(row), COL: num(column) });
+const distance = () => block('math_round', { NUM: block('robot_distance') });
+const step = (x: number, y: number) => block(x ? 'robot_pen_dx' : 'robot_pen_dy', { N: num(x || y) });
+
+export const displayExamples = {
+  hello: { title: 'Hallo CyberPi', state: program(chain(
+    block('robot_clear_display'), color('fill', 'blue'), block('robot_pen_clear'),
+    color('brush', 'yellow'), label(text('Hallo'), 'top_mid', 16, 0),
+    color('brush', 'white'), label(text('CyberPi'), 'center', 24, 1),
+    color('brush', 'cyan'), label(text('Grüße!'), 'bottom_mid', 16, 2),
+  )) },
+  shapes: { title: 'Geometrische Formen', state: program(chain(
+    block('robot_shape_width', { W: num(2) }),
+    block('robot_shape_line', { X: num(8), Y: num(10), X2: num(120), Y2: num(10) }),
+    color('shape_stroke', 'cyan'),
+    block('robot_shape_rect', { X: num(10), Y: num(24), W: num(45), H: num(36) }),
+    block('robot_shape_fill', {}, { MODE: 'on' }), color('shape_color', 'blue'),
+    block('robot_shape_circle', { X: num(93), Y: num(42), R: num(20) }),
+    color('shape_stroke', 'yellow'), color('shape_color', 'orange'),
+    block('robot_shape_triangle', { X: num(18), Y: num(115), X2: num(64), Y2: num(70), X3: num(110), Y3: num(115) }),
+  )) },
+  polygon: { title: 'Quadrat und Vielecke', state: events('Ecken', start(chain(
+    speed(), width(), color('pen_color', 'cyan'), to(14, 14), down(),
+    repeat(num(4), chain(move(num(40)), turn(num(90)))),
+    block('robot_pen_end'), assign(num(6)), color('pen_color', 'yellow'), to(74, 66), down(),
+    repeat(read(), chain(move(num(24)), turn(math('DIVIDE', num(360), read())))),
+  ))) },
+  spiral: { title: 'Farbige Spirale', state: events('Laenge', start(chain(
+    speed(), width(), assign(num(2)), down(), repeat(num(44), chain(
+      block('robot_pen_color', { COLOR: block('robot_rgb', {
+        R: math('MULTIPLY', read(), num(2)), G: num(110), B: num(255),
+      }) }),
+      move(read()), turn(num(91)), block('math_change', { DELTA: num(2) }, variable), wait(0.03),
+    )),
+  ))) },
+  drawJoystick: { title: 'Zeichnen mit dem Joystick', state: events(null,
+    start(chain(speed(), width(), color('pen_color', 'cyan'), down())),
+    press('up', step(0, -8)), press('down', step(0, 8)), press('left', step(-8, 0)), press('right', step(8, 0)),
+    press('a', color('pen_color', 'yellow')), press('b', block('robot_pen_clear')),
+  ) },
+  meter: { title: 'Ultraschall-Abstandsmesser', state: events('Abstand', start(chain(
+    block('robot_line_step', { STEP: num(5) }),
+    label(text('Abstand (cm)'), 'top_mid', 16, 0),
+    forever(chain(assign(distance()), block('robot_label_xy', { TEXT: read(), INDEX: num(1), X: num(42), Y: num(20) }, { SIZE: '24' }),
+      color('brush', 'cyan'), block('robot_line_add', { VALUE: math('DIVIDE', read(), num(6)) }), wait(0.2))),
+  ))) },
+  table: { title: 'Sensordaten in einer Tabelle', state: program(chain(
+    color('brush', 'cyan'), cell(1, 1, text('cm')), cell(2, 1, text('L1')), cell(3, 1, text('EM1')),
+    color('brush', 'white'), forever(chain(cell(1, 2, distance()),
+      cell(2, 2, block('robot_brightness', {}, { SENSOR: '1' })),
+      cell(3, 2, block('math_round', { NUM: block('robot_encoder') })), wait(0.25))),
+  )) },
+};
+
 export const examples = {
   empty: { title: 'Leeres Programm', state: program() },
   movement: { title: 'Geradeaus fahren', state: program(chain(motors(50, 50), wait(2), block('robot_stop'))) },
@@ -99,4 +167,5 @@ export const examples = {
       choose(read(), block('robot_forward', { SPEED: num(40) }), block('robot_stop')), wait(0.05),
     ))),
   ) },
+  ...displayExamples,
 };

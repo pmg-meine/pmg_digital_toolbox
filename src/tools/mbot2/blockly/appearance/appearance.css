@@ -34,7 +34,7 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  min-height: clamp(46px, calc((100cqh - 64px) / 7), 53px);
+  min-height: clamp(46px, calc((100cqh - 64px) / 11), 53px);
   min-width: 76px;
 }
 .mbot-renderer .blocklyTreeRowContentContainer > [role="presentation"] {

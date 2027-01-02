@@ -1,5 +1,6 @@
 import * as Blockly from 'blockly/core';
 import 'blockly/blocks';
+import { graphicDefinitions, graphics } from './graphics';
 import * as German from 'blockly/msg/de';
 
 Blockly.setLocale(Object.fromEntries(Object.entries(German).filter((entry): entry is [string, string] => typeof entry[1] === 'string')));
@@ -16,6 +17,7 @@ export const eventTypes = ['robot_start', 'robot_button', 'robot_joystick'];
 const key = (options: string[][]) => ({ type: 'field_dropdown', name: 'KEY', options });
 
 Blockly.defineBlocksWithJsonArray([
+  ...graphicDefinitions,
   { type: 'robot_start', message0: 'Wenn das Programm startet', nextStatement: null },
   { type: 'robot_button', message0: 'Wenn Taste %1 gedrückt wird', nextStatement: null,
     args0: [key([['A', 'a'], ['B', 'b']])] },
@@ -64,6 +66,10 @@ export const categories = {
     'math_number', 'math_arithmetic', 'math_single', 'math_round', 'math_trig',
     'logic_compare', 'logic_boolean', 'logic_operation', 'logic_negate', 'text',
   ],
+  display: graphics.display.map(block => block.type),
+  drawing: graphics.drawing.map(block => block.type),
+  pen: graphics.pen.map(block => block.type),
+  charts: graphics.charts.map(block => block.type),
   variables: ['variables_get', 'variables_set', 'math_change'],
 };
 

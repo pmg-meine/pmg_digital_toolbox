@@ -15,6 +15,10 @@ export const palette = {
   control: category('Steuerung', '#FFAB19', '#EC9C13', '#CF8B17'),
   sensing: category('Sensoren', '#5CB1D6', '#47A8D1', '#2E8EB8'),
   operators: category('Operatoren', '#59C059', '#46B946', '#389438'),
+  display: category('Display', '#E990DA', '#DE79CB', '#BC5DB0'),
+  drawing: category('Zeichnen', '#3DD5CD', '#2ABBB4', '#138D84'),
+  pen: category('Zeichenstift', '#9AD962', '#84C64F', '#63A02D'),
+  charts: category('Diagramme', '#A9A1FF', '#958CEC', '#7766CB'),
   variables: category('Variablen', '#FF8C1A', '#FF8000', '#DB6E00'),
 } satisfies Record<Category, ReturnType<typeof category>>;
 

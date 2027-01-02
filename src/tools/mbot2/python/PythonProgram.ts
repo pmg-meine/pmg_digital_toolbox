@@ -1,7 +1,7 @@
 import { simulationHistory } from '../OutputHistory';
 import { idleFeedback, type ProgramFeedback } from '../program';
 import type { RobotAPI } from '../simulation';
-import { applyFrame, emptyPanel, readPins, type Frame, type PanelState } from './bridge';
+import { applyFrame, emptyPanel, readPins, updatePanel, type Frame, type PanelState } from './bridge';
 
 export class PythonProgram {
   private history = simulationHistory();
@@ -65,10 +65,10 @@ export class PythonProgram {
     if (!frame || this.feedback.status !== 'running') return;
     this.pending = undefined;
     applyFrame(api, frame);
-    const { display, leds } = frame.panel;
-    if (display !== this.lastPanel.display || leds.some((color, i) => color !== this.lastPanel.leds[i])) {
-      this.lastPanel = frame.panel;
-      this.panel(frame.panel);
+    const panel = updatePanel(this.lastPanel, frame);
+    if (panel !== this.lastPanel) {
+      this.lastPanel = panel;
+      this.panel(panel);
     }
     if (frame.output.length) {
       if (frame.discardedLines) this.history = simulationHistory();

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Group, Panel, Separator, useGroupRef } from 'react-resizable-panels';
+import { CyberPi, type CyberPiProps } from './python/CyberPi';
 import { OutputWindow } from './OutputWindow';
 import { Help, Icon, VisibilityMenu, type Selection } from './Controls';
 
@@ -20,11 +21,13 @@ interface WorkspaceProps {
   toolbar: ReactNode;
   programming: boolean;
   editor: ReactNode;
-  output: (visible: boolean) => ReactNode;
+  cyberPi?: CyberPiProps;
+  output: (visible: boolean, slot: (node: HTMLSpanElement | null) => void) => ReactNode;
 }
 
-export function Workspace({ toolbar, programming, editor, output }: WorkspaceProps) {
+export function Workspace({ toolbar, programming, editor, output, cyberPi }: WorkspaceProps) {
   const space = useRef<HTMLDivElement>(null);
+  const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
   const group = useGroupRef();
   const preferences = useRef({ horizontal: 50, vertical: 50 });
   const [direction, setDirection] = useState<Direction | null>('horizontal');
@@ -95,10 +98,11 @@ export function Workspace({ toolbar, programming, editor, output }: WorkspacePro
             restoreFocus.current = true;
             setWindowOpen(false);
           }}>
-            {output(outputVisible)}
+            {output(outputVisible, setSlot)}
           </OutputWindow>
         </Panel>
       </Group>
+      {cyberPi && <CyberPi {...cyberPi} slot={outputVisible ? slot : null} />}
       {programOnly && !floating && <button ref={launcher} className="primary-button mbot-launcher"
         aria-label="Simulationsfenster öffnen" aria-haspopup="dialog"
         onClick={() => setWindowOpen(true)}>

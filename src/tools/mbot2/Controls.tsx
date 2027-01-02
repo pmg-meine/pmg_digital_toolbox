@@ -158,6 +158,10 @@ export function Help() {
       Unter „Sensoren“ kannst du abfragen, ob eine Taste gerade gedrückt ist.</p>
     <p>Unter „Aussehen“ zeigt „Zeige … auf dem Display“ Texte und Messwerte auf dem CyberPi.
       Mit „gib aus“ schreibst du in die Programmausgabe.</p>
+    <p>Ziehe das CyberPi-Fenster an der Titelleiste und ändere seine Größe unten links.
+      Unter „Display“ platzierst du bis zu acht Texte. Der Punkt (0, 0) liegt links oben.
+      „Zeichnen“ enthält Farben und Formen. Unter „Zeichenstift“ bewegst du den Stift wie eine Schildkröte.
+      Unter „Diagramme“ findest du auch die Tabelle. Probiere „Hallo CyberPi“ oder „Farbige Spirale“.</p>
     <p>„MicroPython-Vorschau“ zeigt dir den Text, den die Simulation ausführt. Bei einer Wartezeit
       bleibt der Warteblock gelb umrandet. Bei einem Fehler prüfe den rot umrandeten Block und die Programmausgabe.
       Öffne eine Kopie im

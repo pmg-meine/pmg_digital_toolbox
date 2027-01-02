@@ -1,6 +1,5 @@
 import { lazy, Suspense, useContext, useEffect, useState } from 'react';
 import { Icon, VisibilityMenu, type Selection } from './Controls';
-import { CyberPi, type CyberPiProps } from './python/CyberPi';
 import { WindowMode } from './OutputWindow';
 import { environments } from './environments';
 import type { Pose } from './simulation';
@@ -15,7 +14,7 @@ const ThreeSimulationView = lazy(() => import('./three/ThreeSimulationView'));
 interface OutputProps extends Omit<VisualizationProps, 'overlays'> {
   visible: boolean;
   programming: boolean;
-  cyberPi?: CyberPiProps;
+  cyberPi?: (node: HTMLSpanElement | null) => void;
   feedback: ProgramFeedback;
   onScenarioChange: (index: number) => void;
   onPlace?: (pose: Pose) => boolean;
@@ -55,7 +54,7 @@ export function Output({ visible, programming, cyberPi, feedback, frameRate, ove
   }
 
   return <div className="mbot-output">
-    {fullscreen && visible && cyberPi && <CyberPi {...cyberPi} />}
+    {fullscreen && visible && cyberPi && <span className="mbot-cyber-slot" ref={cyberPi} />}
     {!fullscreen && <div className="mbot-pane-header">
       <label className="mbot-scenario"><span>Szenario</span>
         <select aria-label="Szenario" value={environments.indexOf(environment)}
@@ -63,7 +62,7 @@ export function Output({ visible, programming, cyberPi, feedback, frameRate, ove
           {environments.map((item, index) => <option value={index} key={item.id}>{item.title}</option>)}
         </select>
       </label>
-      {visible && cyberPi && <CyberPi {...cyberPi} />}
+      {visible && cyberPi && <span className="mbot-cyber-slot" ref={cyberPi} />}
       <VisibilityMenu title="Ansicht" icon="views" caption={mode === 'both' ? '2D + 3D' : mode}
         options={['2D', '3D']} value={mode} onChange={selectMode} />
     </div>}

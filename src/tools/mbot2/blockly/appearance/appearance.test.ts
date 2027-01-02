@@ -29,10 +29,14 @@ it('keeps all supported blocks in their intended categories, with a dynamic vari
       'robot_encoder', 'robot_gyro', 'robot_reset_encoder', 'robot_reset_gyro', 'robot_time']],
     ['Operatoren', ['math_number', 'math_arithmetic', 'math_single', 'math_round', 'math_trig',
       'logic_compare', 'logic_boolean', 'logic_operation', 'logic_negate', 'text']],
+    ['Display', categories.display],
+    ['Zeichnen', categories.drawing],
+    ['Zeichenstift', categories.pen],
+    ['Diagramme', categories.charts],
     ['Variablen', 'VARIABLE'],
   ]);
   expect(categories.variables).toEqual(['variables_get', 'variables_set', 'math_change']);
-  expect(supportedTypes.size).toBe(40);
+  expect(supportedTypes.size).toBe(101);
   for (const type of supportedTypes) expect(Blockly.Blocks[type], type).toBeDefined();
 });
 

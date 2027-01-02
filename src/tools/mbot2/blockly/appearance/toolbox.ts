@@ -1,4 +1,5 @@
 import * as Blockly from 'blockly/core';
+import { graphicShadows } from '../graphics';
 import { categories } from '../blocks';
 import { palette, type Category } from './theme';
 
@@ -12,6 +13,8 @@ const numericDefaults: Record<string, Record<string, number>> = {
 };
 
 function block(type: string) {
+  const defaults = graphicShadows(type);
+  if (defaults) return { kind: 'block', type, gap: 16, inputs: defaults };
   if (type === 'text_print' || type === 'robot_display') {
     return { kind: 'block', type, gap: 16, inputs: { TEXT: { shadow: { type: 'text', fields: { TEXT: 'Hallo!' } } } } };
   }

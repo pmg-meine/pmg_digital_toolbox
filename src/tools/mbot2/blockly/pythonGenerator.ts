@@ -1,5 +1,7 @@
 import { Names, type Block, type Workspace } from 'blockly/core';
 import { pythonGenerator, PythonGenerator, Order } from 'blockly/python';
+import { graphicBlocks } from './graphics';
+import shapes from '../python/display/shapes.py?raw';
 import { programEntries } from './blocks';
 import type { ExecutionLocation } from '../program';
 
@@ -39,7 +41,7 @@ class MappedGenerator extends PythonGenerator {
 const generator = new MappedGenerator();
 Object.assign(generator.forBlock, pythonGenerator.forBlock);
 
-generator.addReservedWords('event,time,cyberpi,mbot2,mbuild,on_start,farben,math');
+generator.addReservedWords('event,time,cyberpi,mbot2,mbuild,on_start,farben,math,zeichenstil,zeichne_form,pixelfarbe');
 generator.INDENT = '    ';
 
 function value(block: Block, name: string) {
@@ -75,6 +77,21 @@ function reading(type: string, code: (block: Block) => string) {
 
 // Keep embedded newlines and control characters inside one literal.
 generator.forBlock.text = block => [JSON.stringify(block.getFieldValue('TEXT')), Order.ATOMIC];
+
+for (const item of graphicBlocks) {
+  const register = item.output ? reading : statement;
+  register(item.type, block => {
+    const args = item.inputs.map(input => {
+      if (input.kind === 'choice') {
+        const selected = block.getFieldValue(input.name);
+        return input.options.find(([, id]) => id === selected)?.[1] ?? input.options[0][1];
+      }
+      if (input.kind === 'Colour' && !block.getInputTargetBlock(input.name)) return '(255, 255, 255)';
+      return value(block, input.name);
+    });
+    return item.python(...args);
+  });
+}
 
 statement('robot_display', b => `cyberpi.display.show_label(str(${value(b, 'TEXT')}), 16, "center")`);
 statement('robot_clear_display', () => 'cyberpi.display.clear()');
@@ -167,6 +184,13 @@ export function generatePython(workspace: Workspace): GeneratedProgram {
   if (definitions) lines.push(...definitions.split('\n'));
   if (handlers.some(handler => handler.usesColor)) {
     lines.push('farben = {"black": "schwarz", "white": "weiß", "red": "rot", "green": "grün", "blue": "blau"}');
+  }
+  const types = entries.flatMap(entry => entry.getDescendants(false).map(block => block.type));
+  if (types.some(type => type.startsWith('robot_shape_'))) lines.push('', ...shapes.trimEnd().split('\n'));
+  if (types.includes('robot_pixel_value')) {
+    lines.push('', 'def pixelfarbe(x, y):', '    rgb = cyberpi.screen.get_color(x, y)',
+      '    if isinstance(rgb, int):', '        return ((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255)',
+      '    return rgb');
   }
   const sourceMap = new Map<number, Statement>();
   for (const handler of handlers) appendHandler(handler, lines, sourceMap);

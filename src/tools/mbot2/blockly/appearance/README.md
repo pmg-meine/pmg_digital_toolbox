@@ -12,6 +12,10 @@
 | [Steuerung](../../screenshots/control.png) | Wait, loops and branches |
 | [Sensoren](../../screenshots/sensing.png) | Inputs, readings, resets and simulated time |
 | [Operatoren](../../screenshots/operators.png) | Numbers, arithmetic, logic and text |
+| Display | Labels, rotation, brightness and the CyberPi console |
+| Zeichnen | RGB, LEDs, pixels, shapes and rendering |
+| Zeichenstift | Turtle movement, direction, colour and pen width |
+| Diagramme | Line charts, bar charts and tables |
 | [Variablen](../../screenshots/variables.png) | Create, read, assign and change a variable |
 
 ## Implementation
@@ -57,6 +61,11 @@
 
 ## Maintenance and references
 
+[Graphics blocks](../graphics.ts) define their German labels, tooltips, ordered
+inputs, palette defaults and Python calls together. The same records populate
+the four categories, JSON definitions, allowlist and generator. See the
+[display guide](../../python/display/README.md) for hardware assumptions.
+
 For a new block, define its connections and fields in [blocks.ts](../blocks.ts)
 and add the type to one category there. This also supplies its named style and
 adds it to the allowlist. Add any default shadows to the toolbox. Review the
@@ -99,13 +108,13 @@ node scripts/mbot2-blockly-performance.cjs
 
 Set `PREVIEW_URL` to override the local Pages base URL. Use
 `SCREENSHOTS=images node scripts/mbot2-appearance.cjs chromium` to capture
-the gallery. Use a separate directory for each browser. All 11 examples are
+the gallery. Use a separate directory for each browser. All 18 examples are
 measured at 1920 × 1080, 1440 × 900, 1366 × 768,
 [1024 × 768](../../screenshots/landscape.png) and
 [768 × 1024](../../screenshots/portrait.png). The tests also exercise a narrower
 pane, scrolling and theme changes during execution. Chromium adds field editing,
 mouse connections, variable management and synthetic touch drag and pinch.
-The Vitest snapshots record the pre-change MicroPython for all 11 examples.
+The Vitest snapshots record the original 11 programs and the seven graphics examples.
 
 ### Performance sample
 

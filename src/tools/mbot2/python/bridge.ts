@@ -1,9 +1,11 @@
+import type { ScreenFrame, ScreenUpdate } from './display/Display';
 import type { ExecutionLocation } from '../program';
 import { simulationStep } from '../runtime';
 import { robotModel, type RobotAPI } from '../simulation';
 
 export interface PanelState {
   display: string;
+  screen?: ScreenFrame;
   leds: number[];
 }
 
@@ -11,7 +13,9 @@ export interface Frame {
   executionLocations: readonly ExecutionLocation[];
   motors: [number, number];
   resets: number[];
-  panel: PanelState;
+  panel: Pick<PanelState, 'leds'>;
+  // A missing screen is a delta. It leaves the last published image intact.
+  screen?: ScreenUpdate;
   output: string[];
   discardedLines?: number;
   status: 'running' | 'finished' | 'error';
@@ -21,6 +25,16 @@ export interface Frame {
 }
 
 export const emptyPanel: PanelState = { display: '', leds: [0, 0, 0, 0, 0] };
+export function updatePanel(previous: PanelState, frame: Frame): PanelState {
+  const { leds } = frame.panel;
+  const update = frame.screen;
+  if (!update && leds.every((color, i) => previous.leds[i] === color)) return previous;
+  const pixels = update?.pixels ?? previous.screen?.pixels;
+  const screen = update && pixels ? { ...update, pixels } : previous.screen;
+  const display = screen?.on ? screen.captions.map(item => item.text).join('\n') : '';
+  return { leds, screen, display };
+}
+
 export const sourceLimit = 100_000;
 const colors = ['unbekannt', 'schwarz', 'weiß', 'rot', 'grün', 'blau'];
 
